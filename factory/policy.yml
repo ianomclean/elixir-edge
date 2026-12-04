@@ -1,0 +1,58 @@
+# Factory policy: risk tiers and autonomy. TIER 3: only Ian may change this file.
+# The highest-risk file in a PR sets the PR's tier. Paths not listed default to tier 2.
+
+autonomy_level: 1          # L1 assisted | L2 T0 auto | L3 T0-T1 auto | L4 self-directed
+
+tiers:
+  3:   # Ian approves after reading the diff; agent approvals do not count
+    - ".github/**"
+    - "factory/**"
+    - "CLAUDE.md"
+    - "AGENTS.md"
+    - ".specify/memory/**"
+    - "apps/api/src/auth/**"
+    - "wrangler.jsonc"
+    - "renovate.json"
+  2:   # Ian approves; mutation score >= 70% on changed stats modules
+    - "apps/api/src/ingest/**"        # API client, polling, de-duplication
+    - "apps/api/src/battles/**"
+    - "apps/api/src/deck-doctor/**"
+    - "apps/api/migrations/**"
+    - "package.json"
+    - "**/package.json"
+    - "pnpm-lock.yaml"
+    - "specs/**"                      # spec approval is Ian's product gate
+    - "docs/adr/**"
+  1:   # auto-merge at L3+ when green and both reviewer agents approve
+    - "apps/web/**"
+    - "apps/api/src/clan/**"
+    - "apps/api/src/rankings/**"
+    - "apps/api/src/meta-news/**"
+    - "apps/api/src/fun/**"
+  0:   # auto-merge at L2+ when green
+    - "docs/**"                       # except docs/adr/** (tier 2)
+# Tests inherit the tier of the code they test: a test-only change can weaken a gate.
+
+default_tier: 2
+
+auto_merge_max_tier:       # by autonomy level; -1 = nothing auto-merges
+  1: -1
+  2: 0
+  3: 1
+  4: 1
+
+exceptions:
+  renovate_patch_as_tier0: true
+fast_lane_max_lines: 50
+
+promotion_criteria:        # 4 consecutive weeks at the current level
+  L2: { agent_pr_acceptance_min: 0.70, escaped_defects_max: 0 }
+  L3: { agent_pr_acceptance_min: 0.80, change_failure_rate_max: 0.10, eval_score_min: 9 }
+  L4: { same_as: L3, rollbacks_max: 0 }
+demotion: "One escaped defect in a tier drops auto-merge for that tier back one level."
+
+fan_content:
+  disclaimer_required: true
+  banned_in_name_manifest_domain: ["clash", "royale", "supercell"]
+
+kill_switch_label: factory-stop

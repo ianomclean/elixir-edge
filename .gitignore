@@ -1,0 +1,16 @@
+# Never commit secrets or raw pulled data
+spike-output/
+.env
+.env.*
+!.env.example
+.dev.vars
+*.pem
+# Tooling
+node_modules/
+.wrangler/
+dist/
+coverage/
+reports/
+.DS_Store
+.venv/
+__pycache__/
