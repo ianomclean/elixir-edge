@@ -1,0 +1,114 @@
+import { z } from "zod";
+
+// Zod schemas for the game API responses we use. Only the fields the app relies on are declared;
+// objects are loose so new upstream fields don't break ingestion (raw JSON is kept for replay).
+
+const Tag = z.string().regex(/^#[0289PYLQGRJCUV]+$/);
+
+const CardSchema = z.looseObject({
+  name: z.string(),
+  id: z.number().int(),
+  rarity: z.string(),
+  elixirCost: z.number().int().optional(),
+});
+
+const PlayerCardSchema = CardSchema.extend({
+  level: z.number().int(),
+  maxLevel: z.number().int(),
+});
+
+const ClanRefSchema = z.looseObject({ tag: Tag, name: z.string(), badgeId: z.number().int() });
+
+export const PlayerSchema = z.looseObject({
+  tag: Tag,
+  name: z.string(),
+  expLevel: z.number().int(),
+  trophies: z.number().int(),
+  bestTrophies: z.number().int(),
+  wins: z.number().int(),
+  losses: z.number().int(),
+  clan: ClanRefSchema.optional(),
+  currentDeck: z.array(PlayerCardSchema),
+  cards: z.array(PlayerCardSchema),
+});
+
+const BattlePlayerSchema = z.looseObject({
+  tag: Tag,
+  name: z.string(),
+  crowns: z.number().int(),
+  cards: z.array(PlayerCardSchema),
+  clan: ClanRefSchema.optional(),
+});
+
+export const BattleSchema = z.looseObject({
+  type: z.string(),
+  battleTime: z.string().regex(/^\d{8}T\d{6}\.\d{3}Z$/),
+  gameMode: z.looseObject({ id: z.number().int(), name: z.string() }),
+  team: z.array(BattlePlayerSchema).min(1),
+  opponent: z.array(BattlePlayerSchema).min(1),
+});
+
+export const BattleLogSchema = z.array(BattleSchema);
+
+const ClanMemberSchema = z.looseObject({
+  tag: Tag,
+  name: z.string(),
+  role: z.string(),
+  lastSeen: z.string(),
+  trophies: z.number().int(),
+  donations: z.number().int(),
+  donationsReceived: z.number().int(),
+});
+
+export const ClanSchema = z.looseObject({
+  tag: Tag,
+  name: z.string(),
+  clanScore: z.number().int(),
+  clanWarTrophies: z.number().int(),
+  members: z.number().int(),
+  memberList: z.array(ClanMemberSchema),
+});
+
+const RaceParticipantSchema = z.looseObject({
+  tag: Tag,
+  name: z.string(),
+  fame: z.number().int(),
+  decksUsed: z.number().int(),
+});
+
+const RaceClanSchema = z.looseObject({
+  tag: Tag,
+  name: z.string(),
+  fame: z.number().int(),
+  participants: z.array(RaceParticipantSchema),
+});
+
+export const CurrentRiverRaceSchema = z.looseObject({
+  state: z.string(),
+  periodType: z.string(),
+  clan: RaceClanSchema,
+  clans: z.array(RaceClanSchema),
+});
+
+export const CardsSchema = z.looseObject({
+  items: z.array(CardSchema),
+  supportItems: z.array(CardSchema).optional(),
+});
+
+export const PathOfLegendPlayersSchema = z.looseObject({
+  items: z.array(
+    z.looseObject({
+      tag: Tag,
+      name: z.string(),
+      eloRating: z.number().int(),
+      rank: z.number().int(),
+    }),
+  ),
+});
+
+export type Player = z.infer<typeof PlayerSchema>;
+export type Battle = z.infer<typeof BattleSchema>;
+export type Clan = z.infer<typeof ClanSchema>;
+export type CurrentRiverRace = z.infer<typeof CurrentRiverRaceSchema>;
+export type Cards = z.infer<typeof CardsSchema>;
+export type PathOfLegendPlayers = z.infer<typeof PathOfLegendPlayersSchema>;

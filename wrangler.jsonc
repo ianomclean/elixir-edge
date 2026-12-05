@@ -1,0 +1,47 @@
+// Tier 3 (factory/policy.yml): only Ian may approve changes to this file.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "elixir-edge",
+  "main": "apps/api/src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "observability": { "enabled": true },
+
+  // The Worker serves the web build; /api/* runs the Worker first, everything else is the SPA.
+  "assets": {
+    "directory": "apps/web/dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"],
+  },
+
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "elixir-edge",
+      "database_id": "8fbf5119-e5bf-479f-ad62-a4c746a5dc3d",
+      "migrations_dir": "apps/api/migrations",
+    },
+  ],
+
+  "queues": {
+    "producers": [{ "binding": "JOBS", "queue": "elixir-edge-jobs" }],
+    "consumers": [
+      {
+        "queue": "elixir-edge-jobs",
+        "max_batch_size": 10,
+        "max_retries": 3,
+        "dead_letter_queue": "elixir-edge-jobs-dlq",
+      },
+    ],
+  },
+
+  // Every 15 minutes. Only logs for now.
+  "triggers": { "crons": ["*/15 * * * *"] },
+
+  // Public game tags. CR_API_KEY is a secret: set it with `wrangler secret put CR_API_KEY`, never here.
+  "vars": {
+    "CR_API_BASE_URL": "https://proxy.royaleapi.dev/v1",
+    "CR_PLAYER_TAG": "#2YG92PQC2",
+    "CR_CLAN_TAG": "#9VRJ028J",
+  },
+}
