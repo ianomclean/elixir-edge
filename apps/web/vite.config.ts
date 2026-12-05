@@ -4,6 +4,15 @@ import react from "@vitejs/plugin-react";
 import { VitePWA } from "vite-plugin-pwa";
 import { defineConfig } from "vitest/config";
 
+let devToken = "";
+async function refreshDevToken(): Promise<void> {
+  try {
+    devToken = await (await fetch("http://127.0.0.1:8788/token")).text();
+  } catch {
+    // The stand-in isn't up yet; requests go without a token (and get 403) until it is.
+  }
+}
+
 // Name and manifest must never contain "Clash", "Royale" or "Supercell" (ADR-0003).
 export default defineConfig({
   plugins: [
@@ -11,6 +20,8 @@ export default defineConfig({
     tailwindcss(),
     VitePWA({
       registerType: "autoUpdate",
+      // The manifest sits behind Cloudflare Access, so its fetch must send the Access cookie.
+      useCredentials: true,
       manifest: {
         name: "Elixir Edge",
         short_name: "Elixir Edge",
@@ -35,7 +46,21 @@ export default defineConfig({
     }),
   ],
   resolve: { alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) } },
-  // `pnpm dev`: the Vite dev server proxies the API to `wrangler dev`.
-  server: { proxy: { "/api": "http://localhost:8787" } },
+  // `pnpm dev`: the Vite dev server proxies the API to `wrangler dev`, adding a token from the
+  // local Access stand-in (apps/api/scripts/local-access.ts) as Cloudflare Access would.
+  server: {
+    proxy: {
+      "/api": {
+        target: "http://localhost:8787",
+        configure: (proxy) => {
+          void refreshDevToken();
+          proxy.on("proxyReq", (proxyReq) => {
+            if (devToken) proxyReq.setHeader("Cf-Access-Jwt-Assertion", devToken);
+            else void refreshDevToken();
+          });
+        },
+      },
+    },
+  },
   test: { environment: "jsdom" },
 });

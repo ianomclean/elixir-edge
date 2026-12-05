@@ -6,12 +6,13 @@
   "compatibility_date": "2026-12-01",
   "observability": { "enabled": true },
 
-  // The Worker serves the web build; /api/* runs the Worker first, everything else is the SPA.
+  // The Worker serves the web build. Every request runs the Worker first, so the Access check and
+  // security headers cover static assets too; anything not under /api/* is passed to ASSETS.
   "assets": {
     "directory": "apps/web/dist",
     "binding": "ASSETS",
     "not_found_handling": "single-page-application",
-    "run_worker_first": ["/api/*"],
+    "run_worker_first": true,
   },
 
   "d1_databases": [
@@ -43,5 +44,8 @@
     "CR_API_BASE_URL": "https://proxy.royaleapi.dev/v1",
     "CR_PLAYER_TAG": "#2YG92PQC2",
     "CR_CLAN_TAG": "#9VRJ028J",
+    // Cloudflare Access application: every request must carry a JWT for this team and AUD.
+    "ACCESS_TEAM_DOMAIN": "im-apps.cloudflareaccess.com",
+    "ACCESS_AUD": "85ef13aa1edc4b63e2baa97ffde6702040680b9b65a6b11e3fe8c582d432f034",
   },
 }
