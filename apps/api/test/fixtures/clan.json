@@ -1,0 +1,113 @@
+{
+  "tag": "#PQL00002",
+  "name": "Test Clan 01",
+  "type": "inviteOnly",
+  "description": "Synthetic clan description.",
+  "badgeId": 16000043,
+  "clanScore": 138419,
+  "clanWarTrophies": 4658,
+  "location": {
+    "id": 57000248,
+    "name": "United Kingdom",
+    "isCountry": true,
+    "countryCode": "GB"
+  },
+  "requiredTrophies": 12000,
+  "donationsPerWeek": 6220,
+  "clanChestStatus": "inactive",
+  "clanChestLevel": 1,
+  "clanChestMaxLevel": 0,
+  "members": 5,
+  "memberList": [
+    {
+      "tag": "#PQL00028",
+      "name": "Test Player 008",
+      "role": "member",
+      "lastSeen": "20261204T154154.000Z",
+      "expLevel": 0,
+      "trophies": 14000,
+      "arena": {
+        "id": 54000144,
+        "name": "Spirit Square",
+        "rawName": "Arena_L18"
+      },
+      "clanRank": 1,
+      "previousClanRank": 1,
+      "donations": 194,
+      "donationsReceived": 320,
+      "clanChestPoints": 0
+    },
+    {
+      "tag": "#PQL00029",
+      "name": "Test Player 009",
+      "role": "member",
+      "lastSeen": "20261204T080646.000Z",
+      "expLevel": 0,
+      "trophies": 14000,
+      "arena": {
+        "id": 54000144,
+        "name": "Spirit Square",
+        "rawName": "Arena_L18"
+      },
+      "clanRank": 2,
+      "previousClanRank": 2,
+      "donations": 141,
+      "donationsReceived": 440,
+      "clanChestPoints": 0
+    },
+    {
+      "tag": "#PQL0002P",
+      "name": "Test Player 010",
+      "role": "leader",
+      "lastSeen": "20261204T125004.000Z",
+      "expLevel": 0,
+      "trophies": 14000,
+      "arena": {
+        "id": 54000144,
+        "name": "Spirit Square",
+        "rawName": "Arena_L18"
+      },
+      "clanRank": 3,
+      "previousClanRank": 3,
+      "donations": 672,
+      "donationsReceived": 0,
+      "clanChestPoints": 0
+    },
+    {
+      "tag": "#PQL0002Y",
+      "name": "Test Player 011",
+      "role": "elder",
+      "lastSeen": "20261204T170234.000Z",
+      "expLevel": 0,
+      "trophies": 14000,
+      "arena": {
+        "id": 54000144,
+        "name": "Spirit Square",
+        "rawName": "Arena_L18"
+      },
+      "clanRank": 4,
+      "previousClanRank": 24,
+      "donations": 0,
+      "donationsReceived": 0,
+      "clanChestPoints": 0
+    },
+    {
+      "tag": "#PQL00000",
+      "name": "Test Player 001",
+      "role": "member",
+      "lastSeen": "20261204T170152.000Z",
+      "expLevel": 0,
+      "trophies": 14000,
+      "arena": {
+        "id": 54000144,
+        "name": "Spirit Square",
+        "rawName": "Arena_L18"
+      },
+      "clanRank": 5,
+      "previousClanRank": 21,
+      "donations": 132,
+      "donationsReceived": 280,
+      "clanChestPoints": 0
+    }
+  ]
+}

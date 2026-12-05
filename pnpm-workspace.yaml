@@ -1,0 +1,11 @@
+packages:
+  - apps/*
+
+# Supply-chain guard (constitution stack): only install versions published at least 3 days ago.
+minimumReleaseAge: 4320
+
+# Packages allowed to run install scripts (native binaries only).
+allowBuilds:
+  esbuild: true
+  lefthook: true
+  workerd: true

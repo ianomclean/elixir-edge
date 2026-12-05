@@ -1,0 +1,16 @@
+pnpm-lock.yaml
+**/dist/
+**/coverage/
+**/.wrangler/
+playwright-report/
+test-results/
+spike-output/
+apps/api/migrations/meta/
+apps/api/test/fixtures/
+.specify/
+.claude/
+.github/
+docs/
+CLAUDE.md
+README.md
+factory/

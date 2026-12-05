@@ -1,0 +1,244 @@
+{
+  "state": "full",
+  "clan": {
+    "tag": "#PQL00002",
+    "name": "Test Clan 01",
+    "badgeId": 16000043,
+    "fame": 50600,
+    "repairPoints": 0,
+    "participants": [
+      {
+        "tag": "#PQL0002L",
+        "name": "Test Player 012",
+        "fame": 0,
+        "repairPoints": 0,
+        "boatAttacks": 0,
+        "decksUsed": 0,
+        "decksUsedToday": 0
+      },
+      {
+        "tag": "#PQL0002Q",
+        "name": "Test Player 013",
+        "fame": 0,
+        "repairPoints": 0,
+        "boatAttacks": 0,
+        "decksUsed": 0,
+        "decksUsedToday": 0
+      },
+      {
+        "tag": "#PQL0002G",
+        "name": "Test Player 014",
+        "fame": 0,
+        "repairPoints": 0,
+        "boatAttacks": 0,
+        "decksUsed": 0,
+        "decksUsedToday": 0
+      }
+    ],
+    "periodPoints": 0,
+    "clanScore": 4658
+  },
+  "clans": [
+    {
+      "tag": "#PQL0002R",
+      "name": "Test Clan 09",
+      "badgeId": 16000175,
+      "fame": 53300,
+      "repairPoints": 0,
+      "participants": [
+        {
+          "tag": "#PQL0002J",
+          "name": "Test Player 015",
+          "fame": 0,
+          "repairPoints": 0,
+          "boatAttacks": 0,
+          "decksUsed": 0,
+          "decksUsedToday": 0
+        },
+        {
+          "tag": "#PQL0002C",
+          "name": "Test Player 016",
+          "fame": 0,
+          "repairPoints": 0,
+          "boatAttacks": 0,
+          "decksUsed": 0,
+          "decksUsedToday": 0
+        },
+        {
+          "tag": "#PQL0002U",
+          "name": "Test Player 017",
+          "fame": 0,
+          "repairPoints": 0,
+          "boatAttacks": 0,
+          "decksUsed": 0,
+          "decksUsedToday": 0
+        }
+      ],
+      "periodPoints": 0,
+      "clanScore": 4467
+    },
+    {
+      "tag": "#PQL0002V",
+      "name": "Test Clan 10",
+      "badgeId": 16000142,
+      "fame": 44700,
+      "repairPoints": 0,
+      "participants": [
+        {
+          "tag": "#PQL00080",
+          "name": "Test Player 018",
+          "fame": 0,
+          "repairPoints": 0,
+          "boatAttacks": 0,
+          "decksUsed": 0,
+          "decksUsedToday": 0
+        },
+        {
+          "tag": "#PQL00082",
+          "name": "Test Player 019",
+          "fame": 0,
+          "repairPoints": 0,
+          "boatAttacks": 0,
+          "decksUsed": 0,
+          "decksUsedToday": 0
+        },
+        {
+          "tag": "#PQL00088",
+          "name": "Test Player 020",
+          "fame": 0,
+          "repairPoints": 0,
+          "boatAttacks": 0,
+          "decksUsed": 0,
+          "decksUsedToday": 0
+        }
+      ],
+      "periodPoints": 0,
+      "clanScore": 4294
+    },
+    {
+      "tag": "#PQL00089",
+      "name": "Test Clan 11",
+      "badgeId": 16000125,
+      "fame": 47700,
+      "repairPoints": 0,
+      "participants": [
+        {
+          "tag": "#PQL0008P",
+          "name": "Test Player 021",
+          "fame": 0,
+          "repairPoints": 0,
+          "boatAttacks": 0,
+          "decksUsed": 0,
+          "decksUsedToday": 0
+        },
+        {
+          "tag": "#PQL0008Y",
+          "name": "Test Player 022",
+          "fame": 0,
+          "repairPoints": 0,
+          "boatAttacks": 0,
+          "decksUsed": 0,
+          "decksUsedToday": 0
+        },
+        {
+          "tag": "#PQL0008L",
+          "name": "Test Player 023",
+          "fame": 0,
+          "repairPoints": 0,
+          "boatAttacks": 0,
+          "decksUsed": 0,
+          "decksUsedToday": 0
+        }
+      ],
+      "periodPoints": 0,
+      "clanScore": 4703
+    }
+  ],
+  "sectionIndex": 4,
+  "periodIndex": 32,
+  "periodType": "colosseum",
+  "periodLogs": [
+    {
+      "periodIndex": 3,
+      "items": [
+        {
+          "clan": {
+            "tag": "#PQL00002"
+          },
+          "pointsEarned": 33700,
+          "progressStartOfDay": 0,
+          "progressEndOfDay": 3435,
+          "endOfDayRank": 0,
+          "progressEarned": 3000,
+          "numOfDefensesRemaining": 15,
+          "progressEarnedFromDefenses": 435
+        },
+        {
+          "clan": {
+            "tag": "#PQL00089"
+          },
+          "pointsEarned": 33250,
+          "progressStartOfDay": 0,
+          "progressEndOfDay": 2235,
+          "endOfDayRank": 1,
+          "progressEarned": 1800,
+          "numOfDefensesRemaining": 15,
+          "progressEarnedFromDefenses": 435
+        },
+        {
+          "clan": {
+            "tag": "#PQL0002V"
+          },
+          "pointsEarned": 31800,
+          "progressStartOfDay": 0,
+          "progressEndOfDay": 1435,
+          "endOfDayRank": 2,
+          "progressEarned": 1000,
+          "numOfDefensesRemaining": 15,
+          "progressEarnedFromDefenses": 435
+        }
+      ]
+    },
+    {
+      "periodIndex": 4,
+      "items": [
+        {
+          "clan": {
+            "tag": "#PQL00089"
+          },
+          "pointsEarned": 33900,
+          "progressStartOfDay": 2235,
+          "progressEndOfDay": 5558,
+          "endOfDayRank": 0,
+          "progressEarned": 3000,
+          "numOfDefensesRemaining": 13,
+          "progressEarnedFromDefenses": 323
+        },
+        {
+          "clan": {
+            "tag": "#PQL00002"
+          },
+          "pointsEarned": 32275,
+          "progressStartOfDay": 3435,
+          "progressEndOfDay": 5670,
+          "endOfDayRank": 1,
+          "progressEarned": 1800,
+          "numOfDefensesRemaining": 15,
+          "progressEarnedFromDefenses": 435
+        },
+        {
+          "clan": {
+            "tag": "#PQL0002V"
+          },
+          "pointsEarned": 32000,
+          "progressStartOfDay": 1435,
+          "progressEndOfDay": 2870,
+          "endOfDayRank": 2,
+          "progressEarned": 1000,
+          "numOfDefensesRemaining": 15,
+          "progressEarnedFromDefenses": 435
+        }
+      ]
+    }
+  ]
+}

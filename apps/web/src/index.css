@@ -1,0 +1,16 @@
+@import "tailwindcss";
+
+@theme {
+  --color-background: oklch(0.2 0.08 295);
+  --color-foreground: oklch(0.97 0.01 295);
+  --color-card: oklch(0.26 0.09 295);
+  --color-card-foreground: oklch(0.97 0.01 295);
+  --color-muted-foreground: oklch(0.8 0.04 295);
+  --color-border: oklch(0.38 0.08 295);
+  --color-primary: oklch(0.67 0.26 320);
+  --radius-xl: 0.75rem;
+}
+
+body {
+  @apply bg-background text-foreground antialiased;
+}

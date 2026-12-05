@@ -1,0 +1,49 @@
+{
+  "items": [
+    {
+      "tag": "#PQL0008Q",
+      "name": "Test Player 024",
+      "expLevel": 18,
+      "eloRating": 3400,
+      "rank": 1,
+      "clan": {
+        "tag": "#PQL0008G",
+        "name": "Test Clan 12",
+        "badgeId": 16000002
+      }
+    },
+    {
+      "tag": "#PQL0008R",
+      "name": "Test Player 025",
+      "expLevel": 82,
+      "eloRating": 3391,
+      "rank": 2
+    },
+    {
+      "tag": "#PQL0008J",
+      "name": "Test Player 026",
+      "expLevel": 73,
+      "eloRating": 3216,
+      "rank": 3
+    },
+    {
+      "tag": "#PQL0008C",
+      "name": "Test Player 027",
+      "expLevel": 75,
+      "eloRating": 3186,
+      "rank": 4
+    },
+    {
+      "tag": "#PQL0008U",
+      "name": "Test Player 028",
+      "expLevel": 84,
+      "eloRating": 3152,
+      "rank": 5
+    }
+  ],
+  "paging": {
+    "cursors": {
+      "after": "synthetic-cursor"
+    }
+  }
+}

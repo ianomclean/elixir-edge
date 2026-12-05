@@ -1,0 +1,22 @@
+import { cloudflareTest, readD1Migrations } from "@cloudflare/vitest-plugin";
+import { defineConfig } from "vitest/config";
+
+const migrations = await readD1Migrations("./migrations");
+
+// Tests run inside workerd with local bindings from wrangler.jsonc. They never call the real API.
+export default defineConfig({
+  plugins: [
+    cloudflareTest({
+      wrangler: { configPath: "../../wrangler.jsonc" },
+      miniflare: { bindings: { TEST_MIGRATIONS: migrations, CR_API_KEY: "test-key" } },
+    }),
+  ],
+  test: {
+    setupFiles: ["./test/apply-migrations.ts"],
+    coverage: {
+      provider: "istanbul",
+      include: ["src/**"],
+      thresholds: { "src/ingest/**": { lines: 80 } },
+    },
+  },
+});
