@@ -1,0 +1,45 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": [
+    "config:recommended",
+    "helpers:pinGitHubActionDigests",
+    ":semanticCommitTypeAll(chore)"
+  ],
+  "timezone": "Europe/London",
+  "schedule": ["* 0-6 * * 1"],
+  "minimumReleaseAge": "3 days",
+  "labels": ["dependencies"],
+  "automerge": false,
+  "platformAutomerge": false,
+  "lockFileMaintenance": {
+    "enabled": true,
+    "schedule": ["* 0-6 * * 1"]
+  },
+  "packageRules": [
+    {
+      "description": "npm patches, one weekly group. Renovate never auto-merges it: risk-tier treats it as T0 (policy exceptions.renovate_patch_as_tier0) and auto-merges only when the autonomy level allows.",
+      "matchUpdateTypes": ["patch", "pin", "digest"],
+      "matchManagers": ["npm"],
+      "groupName": "patch updates",
+      "addLabels": ["renovate:patch"]
+    },
+    {
+      "description": "Weekly minor group (T2: Ian approves).",
+      "matchUpdateTypes": ["minor"],
+      "matchManagers": ["npm"],
+      "groupName": "minor updates"
+    },
+    {
+      "description": "Majors stay one PR each, so breaking changes are reviewed one at a time.",
+      "matchUpdateTypes": ["major"],
+      "matchManagers": ["npm"],
+      "addLabels": ["renovate:major"]
+    },
+    {
+      "description": "Actions and container pins in workflows are tier 3: their own group, never labelled as a patch.",
+      "matchManagers": ["github-actions"],
+      "groupName": "GitHub Actions",
+      "addLabels": ["tier-3"]
+    }
+  ]
+}
