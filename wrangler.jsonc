@@ -62,8 +62,8 @@
         {
           "binding": "DB",
           "database_name": "elixir-edge-preview",
-          // Set once by Ian: `wrangler d1 create elixir-edge-preview`, then paste its id here.
-          "database_id": "SET-ME-elixir-edge-preview-d1-id",
+          // Created with `wrangler d1 create elixir-edge-preview --location weur`.
+          "database_id": "5382611b-f65c-4c73-ab1f-e6739d657e6d",
           "migrations_dir": "apps/api/migrations",
         },
       ],
