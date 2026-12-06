@@ -16,7 +16,7 @@
     "typecheck": "pnpm -r typecheck && tsc --noEmit -p tsconfig.e2e.json && tsc --noEmit -p .github/scripts/tsconfig.json",
     "test:gates": "node --test \".github/scripts/*.test.ts\"",
     "check:fan-content": "node .github/scripts/fan-content.ts",
-    "check:licences": "pnpm licenses list --json | node .github/scripts/licences.ts",
+    "check:licences": "pnpm licenses list --json --recursive | node .github/scripts/licences.ts",
     "db:migrate:local": "wrangler d1 migrations apply elixir-edge --local",
     "deploy": "pnpm build && wrangler d1 migrations apply elixir-edge --remote && wrangler deploy",
     "prepare": "lefthook install"

@@ -1,6 +1,7 @@
 // Licence allowlist gate. Reads `pnpm licenses list --json` on stdin and the allowlist in
 // .github/licences.json, and fails if any installed package has a licence outside the list.
-// Usage: pnpm licenses list --json | node .github/scripts/licences.ts
+// Usage: pnpm licenses list --json --recursive | node .github/scripts/licences.ts
+// (--recursive matters: without it pnpm reports only the root package's dependencies.)
 import { readFileSync } from "node:fs";
 
 export interface LicenceConfig {
