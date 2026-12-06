@@ -34,6 +34,10 @@ jobs:
       auto_merge: ${{ steps.tier.outputs.auto_merge }}
       who_merges: ${{ steps.tier.outputs.who_merges }}
     steps:
+      # Semgrep false positive: this checks out base.sha (the target branch, never the PR's head),
+      # sparse to factory/policy.yml and .github/scripts. No step installs or runs the PR's code;
+      # the PR is only read as data (changed file names, labels, author) through the GitHub API.
+      # nosemgrep: yaml.github-actions.security.pull-request-target-code-checkout.pull-request-target-code-checkout
       - name: Check out the base branch (never the PR)
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
