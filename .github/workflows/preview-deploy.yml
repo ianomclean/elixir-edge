@@ -1,0 +1,155 @@
+# Preview, part 2 of 2: upload the bundle from preview.yml as a preview version (alias pr-<n>),
+# then run Playwright and axe against it through Cloudflare Access. Tier 3: only Ian may change this.
+#
+# SECURITY: workflow_run always runs this file as it is on main, so a PR cannot change it.
+# - upload: holds the Cloudflare token (`preview` environment). It runs only main's code and
+#   main's wrangler.jsonc; the PR's bundle is treated as data and runs only on Cloudflare.
+# - e2e: runs the PR's tests, so it gets only the Access service token (`preview-e2e`
+#   environment) and a read-only GitHub token, never the Cloudflare token.
+# - report: no checkout; posts the result as a commit status and the URL as a comment.
+# A preview version shares production's bindings (D1, secrets): PR code in a preview can read
+# production data, so previews run only for same-repo PRs.
+name: preview-deploy
+
+on:
+  workflow_run:
+    workflows: [preview]
+    types: [completed]
+
+permissions: {}
+
+concurrency:
+  group: preview-deploy-${{ github.event.workflow_run.head_branch }}
+  cancel-in-progress: true
+
+jobs:
+  upload:
+    name: Upload preview version
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: preview
+    permissions:
+      contents: read
+      actions: read # download the artifact from the preview run
+      pull-requests: read # find the PR for the commit
+    outputs:
+      pr: ${{ steps.pr.outputs.number }}
+      url: ${{ steps.upload.outputs.url }}
+    steps:
+      - name: Find the PR (from GitHub, not from the artifact)
+        id: pr
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          number=$(gh api "repos/$REPO/commits/$SHA/pulls" \
+            --jq '[.[] | select(.state == "open" and .head.repo.full_name == "'"$REPO"'")][0].number // empty')
+          if ! [[ "$number" =~ ^[0-9]+$ ]]; then echo "::error::No open PR for $SHA."; exit 1; fi
+          echo "number=$number" >> "$GITHUB_OUTPUT"
+      - name: Check out main (trusted config and tools)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+      - run: pnpm install --frozen-lockfile
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: preview-bundle
+          path: preview
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ github.token }}
+      - name: Check the artifact is only a bundle and a web build
+        run: |
+          set -euo pipefail
+          test -f preview/worker/index.js
+          test -f preview/web/index.html
+          if [ -n "$(find preview -type l)" ]; then echo "::error::Symlinks in the artifact."; exit 1; fi
+          rm -rf apps/web/dist && mv preview/web apps/web/dist
+      - name: Upload the version with alias pr-${{ steps.pr.outputs.number }}
+        id: upload
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          PR: ${{ steps.pr.outputs.number }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          set -euo pipefail
+          pnpm exec wrangler versions upload preview/worker/index.js -c wrangler.jsonc --no-bundle \
+            --preview-alias "pr-$PR" --tag "pr-$PR" --message "PR #$PR at ${SHA:0:7}" | tee upload.log
+          url=$(grep -oE "https://pr-$PR-[a-z0-9.-]+\.workers\.dev" upload.log | head -n 1 || true)
+          if [ -z "$url" ]; then echo "::error::No preview URL in wrangler's output."; exit 1; fi
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+
+  e2e:
+    name: Playwright and axe against the preview
+    needs: upload
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    environment: preview-e2e
+    permissions:
+      contents: read
+    steps:
+      - name: Check out the PR's tests
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps chromium
+      - name: Playwright, including axe (WCAG 2.2 AA)
+        env:
+          CI: true
+          PREVIEW_URL: ${{ needs.upload.outputs.url }}
+          CF_ACCESS_CLIENT_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
+          CF_ACCESS_CLIENT_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
+        run: pnpm e2e
+
+  report:
+    name: Report preview result
+    needs: [upload, e2e]
+    if: always() && needs.upload.result != 'skipped'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      statuses: write
+      pull-requests: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      SHA: ${{ github.event.workflow_run.head_sha }}
+      PR: ${{ needs.upload.outputs.pr }}
+      URL: ${{ needs.upload.outputs.url }}
+      UPLOAD: ${{ needs.upload.result }}
+      E2E: ${{ needs.e2e.result }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - name: Post the commit status and the preview link
+        run: |
+          if [ "$UPLOAD" = success ] && [ "$E2E" = success ]; then
+            state=success; text="Playwright and axe passed against the preview."
+          elif [ "$UPLOAD" != success ]; then
+            state=failure; text="The preview upload failed."
+          else
+            state=failure; text="Playwright or axe failed against the preview."
+          fi
+          gh api "repos/$REPO/statuses/$SHA" --silent -f state="$state" \
+            -f context="preview / e2e + axe" -f description="$text" -f target_url="$RUN_URL"
+          if [ -n "$PR" ]; then
+            body="**Preview** for ${SHA:0:7}: ${URL:-not available} (behind Cloudflare Access)
+          $text [Run]($RUN_URL)"
+            gh pr comment "$PR" -R "$REPO" --body "$body" --edit-last --create-if-none
+          fi
