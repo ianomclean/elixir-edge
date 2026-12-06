@@ -1,0 +1,103 @@
+# Production deploy (playbook "Factory flow"). Tier 3: only Ian may change this file.
+# On every merge to main: D1 migrations, deploy, smoke-test /api/health through Cloudflare Access,
+# and roll the Worker back to the previous version if the deploy or smoke test fails.
+#
+# Secrets and variables live only in the GitHub `production` environment:
+#   secrets CLOUDFLARE_API_TOKEN (scoped to this Worker and its D1), CLOUDFLARE_ACCOUNT_ID,
+#           CF_ACCESS_CLIENT_ID, CF_ACCESS_CLIENT_SECRET (an Access service token for the smoke test)
+#   vars    PRODUCTION_URL (for example https://elixir-edge.<subdomain>.workers.dev)
+name: deploy
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - "docs/**"
+      - "**/*.md"
+  workflow_dispatch:
+
+permissions: {}
+
+# One production deploy at a time, and never cancel one halfway.
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy to production
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    environment:
+      name: production
+      url: ${{ vars.PRODUCTION_URL }}
+    permissions:
+      contents: read
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+
+      - name: Record the live version (the rollback target)
+        id: previous
+        run: |
+          version=$(pnpm exec wrangler deployments status --json 2>/dev/null | jq -r '.versions[0].version_id // empty' || true)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "Live version before this deploy: ${version:-none (first deploy)}"
+
+      # Migrations are not undone by a rollback, so they must stay backward compatible:
+      # the previous version has to keep working on the new schema.
+      - name: Apply D1 migrations
+        run: pnpm exec wrangler d1 migrations apply elixir-edge --remote
+
+      - name: Deploy
+        id: deploy
+        env:
+          SHA: ${{ github.sha }}
+        run: pnpm exec wrangler deploy --message "main ${SHA:0:7}"
+
+      - name: Smoke test /api/health
+        id: smoke
+        env:
+          URL: ${{ vars.PRODUCTION_URL }}
+          CF_ACCESS_CLIENT_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
+          CF_ACCESS_CLIENT_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
+        run: |
+          set -u
+          expected=$(jq -r .version apps/api/package.json)
+          for attempt in 1 2 3 4 5; do
+            status=$(curl -sS -o health.json -w '%{http_code}' --max-time 15 \
+              -H "CF-Access-Client-Id: $CF_ACCESS_CLIENT_ID" \
+              -H "CF-Access-Client-Secret: $CF_ACCESS_CLIENT_SECRET" \
+              "$URL/api/health" || echo 000)
+            if [ "$status" = 200 ] && jq -e --arg v "$expected" '.db == "ok" and .version == $v' health.json > /dev/null; then
+              echo "Smoke test passed on attempt $attempt: $(cat health.json)"
+              exit 0
+            fi
+            echo "Attempt $attempt: HTTP $status $(head -c 200 health.json 2>/dev/null)"
+            sleep 10
+          done
+          echo "::error::/api/health did not return 200 with db ok and version $expected."
+          exit 1
+
+      - name: Roll back to the previous version
+        if: failure() && (steps.deploy.outcome == 'failure' || steps.smoke.outcome == 'failure')
+        env:
+          PREVIOUS: ${{ steps.previous.outputs.version }}
+          SHA: ${{ github.sha }}
+        run: |
+          if [ -z "$PREVIOUS" ]; then
+            echo "::error::No previous version to roll back to (first deploy). Production may be broken."
+            exit 1
+          fi
+          pnpm exec wrangler rollback "$PREVIOUS" --yes --message "Smoke test failed for ${SHA:0:7}"
+          echo "::error::Rolled back to $PREVIOUS. D1 migrations from this deploy were NOT undone."
