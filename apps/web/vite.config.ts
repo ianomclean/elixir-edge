@@ -7,6 +7,8 @@ import { defineConfig } from "vitest/config";
 let devToken = "";
 async function refreshDevToken(): Promise<void> {
   try {
+    // Plain HTTP to the local Access stand-in on this machine (dev and e2e only), never a network call.
+    // nosemgrep: typescript.react.security.react-insecure-request.react-insecure-request
     devToken = await (await fetch("http://127.0.0.1:8788/token")).text();
   } catch {
     // The stand-in isn't up yet; requests go without a token (and get 403) until it is.

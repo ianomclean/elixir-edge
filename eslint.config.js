@@ -22,10 +22,20 @@ export default tseslint.config(
   {
     languageOptions: {
       parserOptions: {
-        project: ["./tsconfig.e2e.json", "./apps/*/tsconfig.json", "./apps/*/tsconfig.node.json"],
+        project: [
+          "./tsconfig.e2e.json",
+          "./apps/*/tsconfig.json",
+          "./apps/*/tsconfig.node.json",
+          "./.github/scripts/tsconfig.json",
+        ],
         tsconfigRootDir: import.meta.dirname,
       },
     },
+  },
+  {
+    // node:test's describe/it return promises that the runner tracks itself.
+    files: [".github/scripts/**/*.test.ts"],
+    rules: { "@typescript-eslint/no-floating-promises": "off" },
   },
   eslintConfigPrettier,
 );
