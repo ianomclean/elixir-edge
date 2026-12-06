@@ -37,10 +37,13 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
-      - name: Bundle the Worker (dry run, no credentials)
-        run: pnpm exec wrangler versions upload --dry-run --outdir preview/worker
-      - name: Stage the web build
-        run: cp -R apps/web/dist preview/web
+      - name: Bundle the preview Worker (dry run, no credentials)
+        run: pnpm exec wrangler versions upload --env preview --dry-run --outdir preview/worker
+      - name: Stage the web build, migrations and seed
+        run: |
+          cp -R apps/web/dist preview/web
+          cp -R apps/api/migrations preview/migrations
+          cp apps/api/seed/preview.sql preview/seed.sql
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: preview-bundle

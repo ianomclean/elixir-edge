@@ -1,12 +1,18 @@
-/** Bindings and vars from wrangler.jsonc. CR_API_KEY is a Wrangler secret. */
+/** Bindings and vars from wrangler.jsonc (top level: production; env.preview: previews). */
 export interface Env {
   DB: D1Database;
   JOBS: Queue<JobMessage>;
   ASSETS: Fetcher;
+  /**
+   * "live" calls the game API with CR_API_KEY (production). "fixtures" serves the recorded,
+   * synthetic fixtures and never calls the API (the preview Worker, which has no key).
+   */
+  CR_API_MODE: "live" | "fixtures";
   CR_API_BASE_URL: string;
   CR_PLAYER_TAG: string;
   CR_CLAN_TAG: string;
-  CR_API_KEY: string;
+  /** Wrangler secret, production only. The preview Worker has none. */
+  CR_API_KEY?: string;
   /** Cloudflare Access team domain, e.g. im-apps.cloudflareaccess.com. */
   ACCESS_TEAM_DOMAIN: string;
   /** Cloudflare Access application audience (AUD) tag. */

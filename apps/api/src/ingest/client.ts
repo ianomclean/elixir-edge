@@ -1,6 +1,8 @@
 // The only module allowed to call the game API (ADR-0002, CLAUDE.md). Call it from jobs only,
 // never from a user request path.
 import type { z } from "zod";
+import type { Env } from "../env";
+import { fixtureFetch } from "./fixtures";
 import {
   BattleLogSchema,
   CardsSchema,
@@ -125,4 +127,35 @@ export function createGameApiClient(options: GameApiClientOptions) {
         PathOfLegendPlayersSchema,
       ),
   };
+}
+
+/** Live mode was asked for without a key. Never fall back to fixtures or an unauthenticated call. */
+export class MissingApiKeyError extends Error {
+  constructor() {
+    super("CR_API_MODE is live but the CR_API_KEY secret is not set");
+    this.name = "MissingApiKeyError";
+  }
+}
+
+/**
+ * The client jobs should use: live with CR_API_KEY in production, recorded fixtures in the
+ * preview Worker (CR_API_MODE "fixtures"). Throws on a missing key or an unknown mode.
+ */
+export function gameApiFromEnv(
+  env: Pick<Env, "CR_API_MODE" | "CR_API_BASE_URL" | "CR_API_KEY">,
+): GameApiClient {
+  switch (env.CR_API_MODE) {
+    case "fixtures":
+      return createGameApiClient({
+        baseUrl: env.CR_API_BASE_URL,
+        apiKey: "",
+        fetch: fixtureFetch,
+        minIntervalMs: 0,
+      });
+    case "live":
+      if (!env.CR_API_KEY) throw new MissingApiKeyError();
+      return createGameApiClient({ baseUrl: env.CR_API_BASE_URL, apiKey: env.CR_API_KEY });
+    default:
+      throw new Error(`Unknown CR_API_MODE: ${JSON.stringify(env.CR_API_MODE)}`);
+  }
 }

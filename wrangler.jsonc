@@ -41,11 +41,53 @@
 
   // Public game tags. CR_API_KEY is a secret: set it with `wrangler secret put CR_API_KEY`, never here.
   "vars": {
+    "CR_API_MODE": "live",
     "CR_API_BASE_URL": "https://proxy.royaleapi.dev/v1",
     "CR_PLAYER_TAG": "#2YG92PQC2",
     "CR_CLAN_TAG": "#9VRJ028J",
     // Cloudflare Access application: every request must carry a JWT for this team and AUD.
     "ACCESS_TEAM_DOMAIN": "im-apps.cloudflareaccess.com",
     "ACCESS_AUD": "85ef13aa1edc4b63e2baa97ffde6702040680b9b65a6b11e3fe8c582d432f034",
+  },
+
+  // The preview Worker (`--env preview`, Worker name elixir-edge-preview), used for PR previews.
+  // It shares nothing with production: its own D1 database seeded with synthetic data
+  // (apps/api/seed/preview.sql), its own queues, no CR_API_KEY secret (the game API client serves
+  // the recorded fixtures), and no cron. Access protection is the same: same team and AUD, so the
+  // Access application must also cover the elixir-edge-preview hostnames.
+  // Bindings and vars are not inherited by environments, so each is declared again here.
+  "env": {
+    "preview": {
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "elixir-edge-preview",
+          // Set once by Ian: `wrangler d1 create elixir-edge-preview`, then paste its id here.
+          "database_id": "SET-ME-elixir-edge-preview-d1-id",
+          "migrations_dir": "apps/api/migrations",
+        },
+      ],
+      "queues": {
+        "producers": [{ "binding": "JOBS", "queue": "elixir-edge-preview-jobs" }],
+        "consumers": [
+          {
+            "queue": "elixir-edge-preview-jobs",
+            "max_batch_size": 10,
+            "max_retries": 3,
+            "dead_letter_queue": "elixir-edge-preview-jobs-dlq",
+          },
+        ],
+      },
+      "triggers": { "crons": [] },
+      "vars": {
+        "CR_API_MODE": "fixtures",
+        "CR_API_BASE_URL": "https://proxy.royaleapi.dev/v1",
+        // Synthetic tags from apps/api/test/fixtures.
+        "CR_PLAYER_TAG": "#PQL00000",
+        "CR_CLAN_TAG": "#PQL00002",
+        "ACCESS_TEAM_DOMAIN": "im-apps.cloudflareaccess.com",
+        "ACCESS_AUD": "85ef13aa1edc4b63e2baa97ffde6702040680b9b65a6b11e3fe8c582d432f034",
+      },
+    },
   },
 }
