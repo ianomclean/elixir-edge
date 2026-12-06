@@ -135,7 +135,7 @@ jobs:
           claude_args: >-
             --max-turns 30
             --allowedTools "Read,Glob,Grep,Bash(gh pr diff:*),Bash(gh pr view:*),Bash(gh issue view:*)"
-            --disallowedTools "Edit,Write,NotebookEdit,WebFetch,WebSearch"
+            --disallowedTools "Edit,Write,NotebookEdit,WebFetch,WebSearch,Read(//proc/**),Read(//sys/**)"
             --json-schema '${{ env.VERDICT_SCHEMA }}'
       - name: Save the verdict
         if: always()
@@ -149,10 +149,12 @@ jobs:
           path: verdict.json
           retention-days: 7
 
+  # Always runs, and fails unless the agent approved: a paused, skipped or broken review must
+  # never count as a passing check (GitHub treats skipped required checks as passing).
   post:
     name: ${{ matrix.title }} verdict
-    needs: review
-    if: always() && needs.review.result != 'skipped' && needs.review.result != 'cancelled'
+    needs: [kill-switch, review]
+    if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -166,6 +168,18 @@ jobs:
           - role: security
             title: Security reviewer agent
     steps:
+      - name: Fail if no review ran
+        env:
+          GATE: ${{ needs.kill-switch.result }}
+          STOP: ${{ needs.kill-switch.outputs.stop }}
+        run: |
+          if [ "$GATE" = skipped ]; then
+            echo "::error::No agent review for drafts or fork PRs."
+            exit 1
+          elif [ "$STOP" != false ]; then
+            echo "::error::No agent review: factory-stop is on (or the check failed)."
+            exit 1
+          fi
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         continue-on-error: true
         with:
@@ -189,15 +203,21 @@ jobs:
             ' verdict.json > /dev/null; then
             echo '{"verdict":"request_changes","summary":"The agent did not return a valid verdict (it may have run out of turns or failed). Re-run the job, or review this PR yourself.","findings":[]}' > verdict.json
           fi
+          # Never publish anything that looks like a credential (a prompt-injected agent could try).
+          if grep -q -E 'sk-ant-|gh[opsu]_[A-Za-z0-9]{20,}|github_pat_' verdict.json; then
+            echo '{"verdict":"request_changes","summary":"The verdict was withheld because it appeared to contain a credential. Treat this PR as suspicious and review it yourself.","findings":[]}' > verdict.json
+          fi
 
           verdict=$(jq -r .verdict verdict.json)
+          # AI text is neutralised: no @-mentions, HTML or images.
           jq -r --arg title "$TITLE" --arg role "$ROLE" --arg sha "${SHA:0:7}" '
+            def safe: gsub("@"; "@\u200b") | gsub("<"; "&lt;") | gsub(">"; "&gt;") | gsub("!\\["; "!\\[");
             "<!-- agents:\($role) -->\n**\($title): \(if .verdict == "approve" then "approve" else "request changes" end)** (commit \($sha))\n\n" +
             "> AI-written review. It is evidence, not fact; for tier 2 and 3, Ian decides.\n\n" +
-            .summary +
+            (.summary | safe) +
             (if (.findings | length) > 0 then
               "\n\n| Severity | Where | Finding |\n| --- | --- | --- |\n" +
-              ([.findings[] | "| \(.severity) | \(if .file then "`\(.file)\(if .line then ":\(.line)" else "" end)`" else "" end) | \(.issue | gsub("\\|"; "\\|") | gsub("\n"; " ")) |"] | join("\n"))
+              ([.findings[] | "| \(.severity) | \(if .file then "`\(.file | safe | gsub("`"; ""))\(if .line then ":\(.line)" else "" end)`" else "" end) | \(.issue | safe | gsub("\\|"; "\\|") | gsub("\n"; " ")) |"] | join("\n"))
             else "" end)
           ' verdict.json > body.md
 
