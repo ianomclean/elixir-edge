@@ -5,19 +5,23 @@ import worker from "../../src/index";
 import type { Env } from "../../src/env";
 import {
   HEADER,
+  hs256Token,
   LOCAL_CERTS_URL,
   mintToken,
   mockAccessCerts,
+  ROGUE_CERTS_URLS,
+  ROGUE_LOCAL_CERTS_URL,
   unsignedToken,
 } from "../support/access";
 
 const URL_HEALTH = "https://elixir.example.test/api/health";
+const LOCAL_ORIGINS = ["http://localhost:8787", "http://127.0.0.1:8787"];
 
 /** Calls the worker with the real test env, optionally overriding bindings or vars. */
-function call(path: string, token?: string, overrides: Partial<Env> = {}) {
+function call(path: string, token?: string, overrides: Partial<Env> = {}, origin = URL_HEALTH) {
   const headers = new Headers();
   if (token !== undefined) headers.set(HEADER, token);
-  const request = new Request(new URL(path, URL_HEALTH), { headers });
+  const request = new Request(new URL(path, origin), { headers });
   return worker.fetch(request, { ...env, ...overrides }, createExecutionContext());
 }
 
@@ -41,15 +45,14 @@ describe("Cloudflare Access: valid tokens", () => {
     expect(res.status).toBe(200);
   });
 
-  it("fetches keys from a local certs URL override (dev and e2e)", async () => {
-    const certs = mockAccessCerts();
-    const res = await call("/api/health", await mintToken(), { ACCESS_CERTS_URL: LOCAL_CERTS_URL });
-    expect(res.status).toBe(200);
-    const urls = certs.mock.calls.map(([input]) =>
-      input instanceof Request ? input.url : input.toString(),
-    );
-    expect(urls).toContain(LOCAL_CERTS_URL);
-  });
+  it.each(LOCAL_ORIGINS)(
+    "accepts a dev token via the certs URL override on a local request to %s",
+    async (origin) => {
+      const override = { ACCESS_CERTS_URL: LOCAL_CERTS_URL };
+      const res = await call("/api/health", await mintToken(), override, origin);
+      expect(res.status).toBe(200);
+    },
+  );
 
   it("works through the deployed entry point too", async () => {
     const res = await exports.default.fetch(URL_HEALTH, {
@@ -78,6 +81,8 @@ describe("Cloudflare Access: fails closed", () => {
     ["the wrong audience", () => mintToken({ audience: ["another-app"] })],
     ["the wrong issuer", () => mintToken({ issuer: "https://evil.cloudflareaccess.com" })],
     ["an expired token", () => mintToken({ expiresIn: Math.floor(Date.now() / 1000) - 120 })],
+    ["a token with no exp claim", () => mintToken({ expiresIn: null })],
+    ["an HS256 token keyed with the public key (alg confusion)", () => hs256Token()],
     ["a token not valid yet", () => mintToken({ notBefore: Math.floor(Date.now() / 1000) + 600 })],
     ["an oversized token", () => "a".repeat(16_385)],
   ];
@@ -97,15 +102,61 @@ describe("Cloudflare Access: fails closed", () => {
     ["the AUD is missing", { ACCESS_AUD: "" }],
     ["the team domain is missing", { ACCESS_TEAM_DOMAIN: "" }],
     ["the team domain is not an Access domain", { ACCESS_TEAM_DOMAIN: "example.com" }],
-    [
-      "the certs URL override is plain HTTP off localhost",
-      { ACCESS_CERTS_URL: "http://example.com/certs" },
-    ],
-    ["the certs URL override is not a URL", { ACCESS_CERTS_URL: "nope" }],
   ])("rejects a valid token when %s (misconfiguration fails closed)", async (_label, overrides) => {
     const res = await call("/api/health", await mintToken(), overrides);
     expect(res.status).toBe(403);
   });
+
+  it.each([
+    ["is HTTPS off localhost", "https://example.com/certs"],
+    ["is plain HTTP off localhost", "http://example.com/certs"],
+    ["is not a URL", "nope"],
+  ])(
+    "rejects a valid local request when the certs URL override %s (fails closed)",
+    async (_label, certsUrl) => {
+      const res = await call(
+        "/api/health",
+        await mintToken(),
+        { ACCESS_CERTS_URL: certsUrl },
+        LOCAL_ORIGINS[0],
+      );
+      expect(res.status).toBe(403);
+    },
+  );
+});
+
+describe("Cloudflare Access: ACCESS_CERTS_URL is ignored in production", () => {
+  // The rogue certs URLs serve a key Access never issued. If the override were honoured, a token
+  // signed with that key would be accepted. Locally it is (control); in production it must not be.
+  it.each(ROGUE_CERTS_URLS)(
+    "refuses a token signed by the key at %s on a production request",
+    async (certsUrl) => {
+      const certs = mockAccessCerts();
+      const token = await mintToken({ signWith: "untrusted" });
+      const res = await call("/api/health", token, { ACCESS_CERTS_URL: certsUrl });
+      expect(res.status).toBe(403);
+      const urls = certs.mock.calls.map(([input]) =>
+        input instanceof Request ? input.url : input.toString(),
+      );
+      expect(urls).not.toContain(certsUrl);
+    },
+  );
+
+  it("still accepts a genuine token on a production request when the override is set", async () => {
+    const token = await mintToken();
+    const res = await call("/api/health", token, { ACCESS_CERTS_URL: ROGUE_LOCAL_CERTS_URL });
+    expect(res.status).toBe(200);
+  });
+
+  it.each(LOCAL_ORIGINS)(
+    "control: the same local override is honoured on a local request to %s",
+    async (origin) => {
+      const token = await mintToken({ signWith: "untrusted" });
+      const override = { ACCESS_CERTS_URL: ROGUE_LOCAL_CERTS_URL };
+      const res = await call("/api/health", token, override, origin);
+      expect(res.status).toBe(200);
+    },
+  );
 });
 
 describe("security headers", () => {

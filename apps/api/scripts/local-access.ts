@@ -1,7 +1,7 @@
 // Local stand-in for Cloudflare Access, for `pnpm dev` and e2e only. It makes a throwaway RSA key,
 // serves its JWKS and mints tokens for the real team domain and AUD from wrangler.jsonc, then runs
-// the given command (wrangler dev) with ACCESS_CERTS_URL pointing here. The Worker accepts that
-// override only on localhost. The key lives in memory and dies with this process.
+// the given command (wrangler dev) with ACCESS_CERTS_URL pointing here. The Worker honours that
+// override only for requests to localhost or 127.0.0.1. The key lives in memory and dies with this process.
 //
 // Usage: node apps/api/scripts/local-access.ts wrangler dev [args...]
 import { spawn } from "node:child_process";

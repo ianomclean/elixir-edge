@@ -13,7 +13,7 @@ export interface Env {
   ACCESS_AUD: string;
   /**
    * Local development and e2e only: where to fetch signing keys instead of the team's certs URL.
-   * Never set in production. Must be HTTPS, or HTTP on localhost.
+   * Ignored unless the request is to localhost or 127.0.0.1; must then be HTTP on one of those.
    */
   ACCESS_CERTS_URL?: string;
 }

@@ -18,7 +18,7 @@ One Cloudflare Worker (`wrangler.jsonc`, name `elixir-edge`) serves both the web
 | `ASSETS` | The web build |
 | Cron | `*/15 * * * *`: logs a tick only, for now |
 | Vars | `CR_API_BASE_URL`, `CR_PLAYER_TAG`, `CR_CLAN_TAG`, `ACCESS_TEAM_DOMAIN`, `ACCESS_AUD` |
-| Dev only | `ACCESS_CERTS_URL`: set by `apps/api/scripts/local-access.ts`; accepted only as HTTPS or HTTP on localhost. Never set in production |
+| Dev only | `ACCESS_CERTS_URL`: set by `apps/api/scripts/local-access.ts`. Ignored unless the request is to `localhost` or `127.0.0.1`, and then must be HTTP on one of those. Production always uses the team's certs URL |
 | Secret | `CR_API_KEY` (Wrangler secret; never in the repo) |
 
 ## Data model

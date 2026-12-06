@@ -7,7 +7,9 @@ import type { Env } from "../env";
 export const ACCESS_HEADER = "Cf-Access-Jwt-Assertion";
 const MAX_TOKEN_LENGTH = 16_384;
 const TEAM_DOMAIN = /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.cloudflareaccess\.com$/;
-const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
+// Local development hosts. The certs URL override is honoured only when both the request and the
+// override URL are on one of these; production always uses the team domain's certs URL.
+const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1"]);
 
 export interface AccessIdentity {
   /** Access user id, or empty for service tokens. */
@@ -25,18 +27,21 @@ interface AccessConfig {
   certsUrl: string;
 }
 
-/** Reads and checks the Access settings. Returns null if anything is missing or malformed. */
-function readConfig(env: Env): AccessConfig | null {
+/**
+ * Reads and checks the Access settings. Returns null if anything is missing or malformed.
+ * ACCESS_CERTS_URL is ignored unless the request itself is to localhost or 127.0.0.1.
+ */
+function readConfig(env: Env, requestUrl: string): AccessConfig | null {
   const team = env.ACCESS_TEAM_DOMAIN.trim().toLowerCase();
   const audience = env.ACCESS_AUD.trim();
   if (!TEAM_DOMAIN.test(team) || !/^[0-9a-f]{64}$/.test(audience)) return null;
   const issuer = `https://${team}`;
   let certsUrl = `${issuer}/cdn-cgi/access/certs`;
-  if (env.ACCESS_CERTS_URL) {
+  if (env.ACCESS_CERTS_URL && LOCAL_HOSTS.has(new URL(requestUrl).hostname)) {
+    // Local dev: the override must itself point at the local stand-in, or the check fails closed.
     if (!URL.canParse(env.ACCESS_CERTS_URL)) return null;
     const url = new URL(env.ACCESS_CERTS_URL);
-    const local = url.protocol === "http:" && LOCAL_HOSTS.has(url.hostname);
-    if (url.protocol !== "https:" && !local) return null;
+    if (url.protocol !== "http:" || !LOCAL_HOSTS.has(url.hostname)) return null;
     certsUrl = url.href;
   }
   return { issuer, audience, certsUrl };
@@ -63,7 +68,7 @@ export function accessAuth(): MiddlewareHandler<{ Bindings: Env; Variables: Acce
       return c.json({ error: "forbidden" }, 403, { "Cache-Control": "no-store" });
     };
 
-    const config = readConfig(c.env);
+    const config = readConfig(c.env, c.req.url);
     if (!config) {
       console.error(JSON.stringify({ event: "auth.misconfigured" }));
       return deny("misconfigured");
