@@ -7,6 +7,7 @@
     "dev": "mkdir -p ../web/dist && node scripts/local-access.ts wrangler dev -c ../../wrangler.jsonc",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
+    "test:mutation": "stryker run",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.node.json",
     "db:generate": "drizzle-kit generate"
   },
@@ -19,6 +20,8 @@
   "devDependencies": {
     "@cloudflare/vitest-plugin": "^1.10.2",
     "@cloudflare/workers-types": "^5.20261201.1",
+    "@stryker-mutator/core": "^10.1.1",
+    "@stryker-mutator/vitest-runner": "^10.1.1",
     "@vitest/coverage-istanbul": "^5.1.2",
     "drizzle-kit": "^0.31.11",
     "vitest": "^5.1.2"
