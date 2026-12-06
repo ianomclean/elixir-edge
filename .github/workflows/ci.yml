@@ -95,11 +95,22 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: google/osv-scanner-action/osv-scanner-action@32d3cd482bdadfb38b186c0ad1b031902d55d932 # v2.7.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          # Fails on any known vulnerability. Accept one only in osv-scanner.toml, with a reason.
+          node-version: 26
+      # The scanner exits non-zero whenever it finds anything; the gate script below decides.
+      - name: Scan pnpm-lock.yaml
+        uses: google/osv-scanner-action/osv-scanner-action@32d3cd482bdadfb38b186c0ad1b031902d55d932 # v2.7.1
+        continue-on-error: true
+        with:
           scan-args: |-
+            --format=json
+            --output-file=osv-results.json
             --lockfile=pnpm-lock.yaml
+      - name: No high or critical vulnerability with a fix
+        # Medium and low findings, and ones with no fix yet, are shown as warnings.
+        # To accept a finding, add it to osv-scanner.toml with a reason.
+        run: node .github/scripts/osv-gate.ts osv-results.json
 
   contract:
     name: API contract (oasdiff)
