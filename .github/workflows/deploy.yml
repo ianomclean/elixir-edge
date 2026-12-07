@@ -5,7 +5,10 @@
 # Secrets and variables live only in the GitHub `production` environment:
 #   secrets CLOUDFLARE_API_TOKEN (scoped to this Worker and its D1), CLOUDFLARE_ACCOUNT_ID,
 #           CF_ACCESS_CLIENT_ID, CF_ACCESS_CLIENT_SECRET (an Access service token for the smoke test)
-#   vars    PRODUCTION_URL (for example https://elixir-edge.<subdomain>.workers.dev)
+#   vars    PRODUCTION_URL (https only, for example https://elixir-edge.<subdomain>.workers.dev)
+#
+# The Cloudflare token is given only to the wrangler steps, never to install or build, and the
+# install runs no lifecycle scripts, so a compromised dependency never runs with the token.
 name: deploy
 
 on:
@@ -26,6 +29,9 @@ concurrency:
 jobs:
   deploy:
     name: Deploy to production
+    # workflow_dispatch can target any branch: deploy only from main, whatever the environment's
+    # branch rules say.
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     environment:
@@ -33,9 +39,6 @@ jobs:
       url: ${{ vars.PRODUCTION_URL }}
     permissions:
       contents: read
-    env:
-      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -44,24 +47,55 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 26
-      - run: pnpm install --frozen-lockfile
+      # No lifecycle scripts: the build needs none (esbuild ships its binary as an optional
+      # dependency), and wrangler only bundles and calls the API.
+      - run: pnpm install --frozen-lockfile --ignore-scripts
       - run: pnpm build
 
       - name: Record the live version (the rollback target)
         id: previous
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
-          version=$(pnpm exec wrangler deployments status --json 2>/dev/null | jq -r '.versions[0].version_id // empty' || true)
+          set -euo pipefail
+          out="$RUNNER_TEMP/deployments.json"
+          err="$RUNNER_TEMP/deployments.err"
+          # Only two results mean "nothing to roll back to": the Worker has no deployments yet, or
+          # it does not exist yet (Cloudflare API code 10007). Any other error stops the deploy.
+          if ! pnpm exec wrangler deployments status --json > "$out" 2> "$err"; then
+            if grep -q -E 'has no deployments|\[code: 10007\]' "$err"; then
+              echo "version=" >> "$GITHUB_OUTPUT"
+              echo "::notice::No live version before this deploy (first deploy): no rollback target."
+              exit 0
+            fi
+            cat "$err"
+            echo "::error::Could not read the live version from wrangler, so a failed deploy could not be rolled back. Not deploying."
+            exit 1
+          fi
+          # jq fails (and so does this step) if the output is not the shape we expect.
+          version=$(jq -er '
+            if (.versions | type) != "array" or (.versions | length) == 0
+              or (.versions[0].version_id | type) != "string"
+            then error("unexpected `wrangler deployments status --json` output")
+            else .versions[0].version_id end
+          ' "$out")
           echo "version=$version" >> "$GITHUB_OUTPUT"
-          echo "Live version before this deploy: ${version:-none (first deploy)}"
+          echo "Live version before this deploy: $version"
 
       # Migrations are not undone by a rollback, so they must stay backward compatible:
       # the previous version has to keep working on the new schema.
       - name: Apply D1 migrations
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: pnpm exec wrangler d1 migrations apply elixir-edge --remote
 
       - name: Deploy
         id: deploy
         env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           SHA: ${{ github.sha }}
         run: pnpm exec wrangler deploy --message "main ${SHA:0:7}"
 
@@ -73,11 +107,22 @@ jobs:
           CF_ACCESS_CLIENT_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
         run: |
           set -u
+          # The service token goes only to an https URL with a plain host.
+          if ! [[ "$URL" =~ ^https://[A-Za-z0-9.-]+(:[0-9]+)?/?$ ]]; then
+            echo "::error::vars.PRODUCTION_URL must be an https URL with no path, user or query. Not sending the Access token."
+            exit 1
+          fi
+          URL=${URL%/}
+          # Headers from a private file, not curl arguments, so the secret is not in the process
+          # list (printf is a shell builtin).
+          headers="$RUNNER_TEMP/access-headers"
+          trap 'rm -f "$headers"' EXIT
+          (umask 077 && printf 'CF-Access-Client-Id: %s\nCF-Access-Client-Secret: %s\n' \
+            "$CF_ACCESS_CLIENT_ID" "$CF_ACCESS_CLIENT_SECRET" > "$headers")
           expected=$(jq -r .version apps/api/package.json)
           for attempt in 1 2 3 4 5; do
             status=$(curl -sS -o health.json -w '%{http_code}' --max-time 15 \
-              -H "CF-Access-Client-Id: $CF_ACCESS_CLIENT_ID" \
-              -H "CF-Access-Client-Secret: $CF_ACCESS_CLIENT_SECRET" \
+              --proto '=https' --proto-redir '=https' -H @"$headers" \
               "$URL/api/health" || echo 000)
             if [ "$status" = 200 ] && jq -e --arg v "$expected" '.db == "ok" and .version == $v' health.json > /dev/null; then
               echo "Smoke test passed on attempt $attempt: $(cat health.json)"
@@ -92,6 +137,8 @@ jobs:
       - name: Roll back to the previous version
         if: failure() && (steps.deploy.outcome == 'failure' || steps.smoke.outcome == 'failure')
         env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           PREVIOUS: ${{ steps.previous.outputs.version }}
           SHA: ${{ github.sha }}
         run: |
