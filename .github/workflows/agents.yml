@@ -204,8 +204,21 @@ jobs:
             echo '{"verdict":"request_changes","summary":"The agent did not return a valid verdict (it may have run out of turns or failed). Re-run the job, or review this PR yourself.","findings":[]}' > verdict.json
           fi
           # Never publish anything that looks like a credential (a prompt-injected agent could try).
-          if grep -q -E 'sk-ant-|gh[opsu]_[A-Za-z0-9]{20,}|github_pat_' verdict.json; then
-            echo '{"verdict":"request_changes","summary":"The verdict was withheld because it appeared to contain a credential. Treat this PR as suspicious and review it yourself.","findings":[]}' > verdict.json
+          # Each pattern needs a token-shaped body after its prefix, so a quoted prefix or regex
+          # (for example a reviewer citing this check) does not match. Only the pattern name is logged.
+          withheld=""
+          for entry in \
+            'anthropic_key:sk-ant-[A-Za-z0-9_-]{20,}' \
+            'github_token:gh[opsu]_[A-Za-z0-9]{20,}' \
+            'github_pat:github_pat_[A-Za-z0-9_]{20,}'; do
+            name=${entry%%:*}; re=${entry#*:}
+            if grep -q -E -- "$re" verdict.json; then
+              echo "::warning::Verdict withheld: matched credential pattern '$name'"
+              withheld="${withheld:+$withheld, }$name"
+            fi
+          done
+          if [ -n "$withheld" ]; then
+            jq -n --arg p "$withheld" '{verdict:"request_changes",summary:("The verdict was withheld because it matched the credential pattern(s): " + $p + ". Treat this PR as suspicious and review it yourself."),findings:[]}' > verdict.json
           fi
 
           verdict=$(jq -r .verdict verdict.json)
