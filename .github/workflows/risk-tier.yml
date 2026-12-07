@@ -1,0 +1,158 @@
+# Risk tier (playbook "Risk tiers"). Tier 3: only Ian may change this file.
+# Computes the PR's tier from factory/policy.yml, posts it as the `risk-tier` check and a tier:N
+# label, and enables auto-merge only at or below auto_merge_max_tier for the autonomy level.
+#
+# SECURITY: pull_request_target runs with a write-capable token, so this workflow never checks
+# out or runs the PR's code. The policy and the script come from the base branch, which also
+# means a PR cannot lower its own tier by editing them.
+name: risk-tier
+
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft, labeled, unlabeled]
+  issues:
+    types: [labeled]
+
+permissions: {}
+
+concurrency:
+  group: risk-tier-${{ github.event.pull_request.number || 'kill-switch' }}
+  cancel-in-progress: true
+
+jobs:
+  compute:
+    name: compute tier
+    if: github.event_name == 'pull_request_target'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+      issues: read # to see whether the factory-stop kill switch is on
+    outputs:
+      tier: ${{ steps.tier.outputs.tier }}
+      auto_merge: ${{ steps.tier.outputs.auto_merge }}
+      who_merges: ${{ steps.tier.outputs.who_merges }}
+    steps:
+      # Semgrep false positive: this checks out base.sha (the target branch, never the PR's head),
+      # sparse to factory/policy.yml and .github/scripts. No step installs or runs the PR's code;
+      # the PR is only read as data (changed file names, labels, author) through the GitHub API.
+      # nosemgrep: yaml.github-actions.security.pull-request-target-code-checkout.pull-request-target-code-checkout
+      - name: Check out the base branch (never the PR)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          persist-credentials: false
+          sparse-checkout: |
+            factory/policy.yml
+            .github/scripts
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+      - name: Gather changed files, kill switch and Renovate state
+        id: state
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          AUTHOR: ${{ github.event.pull_request.user.login }}
+          LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
+        run: |
+          set -euo pipefail
+          yq -o=json factory/policy.yml > "$RUNNER_TEMP/policy.json"
+
+          # Old and new names of renamed files both count.
+          gh api "repos/$REPO/pulls/$PR/files" --paginate \
+            --jq '.[] | .filename, (.previous_filename // empty)' \
+            | jq -R . | jq -s 'unique' > "$RUNNER_TEMP/files.json"
+
+          # Kill switch: factory-stop on any open issue (the pinned one) or on this PR.
+          label=$(jq -r '.kill_switch_label // "factory-stop"' "$RUNNER_TEMP/policy.json")
+          open=$(gh issue list -R "$REPO" --label "$label" --state open --json number --jq length)
+          on_pr=$(jq --arg l "$label" 'index($l) != null' <<<"$LABELS")
+          if [ "$open" -gt 0 ] || [ "$on_pr" = true ]; then kill=true; else kill=false; fi
+          echo "kill_switch=$kill" >> "$GITHUB_OUTPUT"
+
+          # Renovate patch: opened by Renovate, labelled as a patch, and every commit is Renovate's.
+          renovate=false
+          if [ "$AUTHOR" = "renovate[bot]" ] && [ "$(jq 'index("renovate:patch") != null' <<<"$LABELS")" = true ]; then
+            others=$(gh api "repos/$REPO/pulls/$PR/commits" --paginate \
+              --jq '.[] | select(.author.login != "renovate[bot]") | .sha' | wc -l)
+            [ "$others" -eq 0 ] && renovate=true
+          fi
+          echo "renovate_patch=$renovate" >> "$GITHUB_OUTPUT"
+      - name: Compute the tier
+        id: tier
+        env:
+          RENOVATE_PATCH: ${{ steps.state.outputs.renovate_patch }}
+          KILL_SWITCH: ${{ steps.state.outputs.kill_switch }}
+          DRAFT: ${{ github.event.pull_request.draft }}
+        run: node .github/scripts/risk-tier.ts "$RUNNER_TEMP/policy.json" "$RUNNER_TEMP/files.json"
+
+  apply:
+    name: post tier and set auto-merge
+    needs: compute
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      checks: write # the risk-tier check run
+      issues: write # create and set tier labels
+      pull-requests: write # labels and auto-merge
+      contents: write # enabling auto-merge needs it
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      PR: ${{ github.event.pull_request.number }}
+      SHA: ${{ github.event.pull_request.head.sha }}
+      TIER: ${{ needs.compute.outputs.tier }}
+      WHO: ${{ needs.compute.outputs.who_merges }}
+      AUTO_MERGE: ${{ needs.compute.outputs.auto_merge }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - name: Post the risk-tier check
+        run: |
+          gh api "repos/$REPO/check-runs" --silent \
+            -f name=risk-tier -f head_sha="$SHA" -f status=completed -f conclusion=success \
+            -f details_url="$RUN_URL" \
+            -f "output[title]=T$TIER: $WHO" \
+            -f "output[summary]=Tier $TIER from factory/policy.yml on the base branch. See the run for each file's tier."
+      - name: Set the tier label
+        run: |
+          gh label create "tier:$TIER" -R "$REPO" --force --color 5319e7 \
+            --description "Risk tier $TIER (factory/policy.yml)"
+          current=$(gh pr view "$PR" -R "$REPO" --json labels --jq '[.labels[].name] | join(",")')
+          for t in 0 1 2 3; do
+            if [ "$t" != "$TIER" ] && [[ ",$current," == *",tier:$t,"* ]]; then
+              gh pr edit "$PR" -R "$REPO" --remove-label "tier:$t"
+            fi
+          done
+          gh pr edit "$PR" -R "$REPO" --add-label "tier:$TIER"
+      - name: Enable or disable auto-merge
+        run: |
+          enabled=$(gh pr view "$PR" -R "$REPO" --json autoMergeRequest --jq '.autoMergeRequest != null')
+          if [ "$AUTO_MERGE" = true ]; then
+            gh pr merge "$PR" -R "$REPO" --auto --squash
+          elif [ "$enabled" = true ]; then
+            gh pr merge "$PR" -R "$REPO" --disable-auto
+            echo "::notice::Auto-merge turned off: T$TIER is above this level's limit, or factory-stop is on."
+          fi
+
+  kill-switch:
+    name: factory-stop turns off every auto-merge
+    # Must match kill_switch_label in factory/policy.yml.
+    if: github.event_name == 'issues' && github.event.label.name == 'factory-stop'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+    steps:
+      - run: |
+          for pr in $(gh pr list -R "$REPO" --state open --limit 500 --json number,autoMergeRequest \
+              --jq '.[] | select(.autoMergeRequest != null) | .number'); do
+            gh pr merge "$pr" -R "$REPO" --disable-auto
+            echo "::notice::Auto-merge turned off on #$pr (factory-stop)."
+          done
