@@ -1,0 +1,15 @@
+# Owners of every tier-3 path in factory/policy.yml. With "Require review from Code Owners" on the
+# main ruleset, only Ian's approval merges these; agents' approvals don't count.
+# Keep in step with the tier 3 list in factory/policy.yml.
+
+/.github/                @ianomclean
+/factory/                @ianomclean
+/CLAUDE.md               @ianomclean
+/AGENTS.md               @ianomclean
+/.specify/memory/        @ianomclean
+/apps/api/src/auth/      @ianomclean
+/wrangler.jsonc          @ianomclean
+/renovate.json           @ianomclean
+
+# Tests inherit their code's tier, so auth tests are tier 3 too.
+/apps/api/test/auth/     @ianomclean

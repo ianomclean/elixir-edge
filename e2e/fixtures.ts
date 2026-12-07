@@ -18,6 +18,8 @@ export const test = base.extend({
       });
       return;
     }
+    // Plain HTTP to the local Access stand-in on this machine (dev and e2e only), never a network call.
+    // nosemgrep: typescript.react.security.react-insecure-request.react-insecure-request
     const res = await fetch("http://127.0.0.1:8788/token");
     await use({ "Cf-Access-Jwt-Assertion": await res.text() });
   },

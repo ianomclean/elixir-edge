@@ -1,5 +1,5 @@
 {
   "extends": "../../tsconfig.base.json",
   "compilerOptions": { "types": ["node"], "allowImportingTsExtensions": true },
-  "include": ["vitest.config.ts", "drizzle.config.ts", "scripts"]
+  "include": ["vitest.config.ts", "vitest.mutation.config.ts", "drizzle.config.ts", "scripts"]
 }
