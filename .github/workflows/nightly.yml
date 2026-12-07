@@ -1,0 +1,103 @@
+# Nightly checks (playbook "Gates on every PR" and quality bars). Tier 3: only Ian may change this.
+#   mutation:  Stryker on the stats modules (battles, deck-doctor); fails below 70%.
+#   zap:       ZAP baseline (passive) scan of production through Cloudflare Access; fails on High.
+#   scorecard: OpenSSF Scorecard, published and uploaded to code scanning.
+# No top-level env or defaults: Scorecard rejects published results from workflows that have them.
+name: nightly
+
+on:
+  schedule:
+    - cron: "17 2 * * *" # 02:17 UTC
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  mutation:
+    name: Mutation testing (Stryker, stats modules)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Find stats modules
+        id: find
+        run: |
+          count=$(find apps/api/src/battles apps/api/src/deck-doctor -name '*.ts' 2>/dev/null | wc -l)
+          echo "count=$count" >> "$GITHUB_OUTPUT"
+          if [ "$count" -eq 0 ]; then
+            echo "::notice::No stats modules yet (apps/api/src/battles, apps/api/src/deck-doctor): nothing to mutate."
+          fi
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        if: steps.find.outputs.count != '0'
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: steps.find.outputs.count != '0'
+        with:
+          node-version: 26
+          cache: pnpm
+      - if: steps.find.outputs.count != '0'
+        run: pnpm install --frozen-lockfile
+      - name: Stryker (break below 70%)
+        if: steps.find.outputs.count != '0'
+        run: pnpm --filter @elixir-edge/api test:mutation
+
+  zap:
+    name: ZAP baseline (production)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment: production # holds the Access service token and PRODUCTION_URL
+    permissions:
+      contents: read
+    steps:
+      - name: Passive scan through Cloudflare Access
+        env:
+          URL: ${{ vars.PRODUCTION_URL }}
+          CF_ACCESS_CLIENT_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
+          CF_ACCESS_CLIENT_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
+        run: |
+          set -u
+          mkdir -p zap && chmod 777 zap
+          # ZAP's replacer adds the Access service-token headers to every request it sends.
+          headers="-config replacer.full_list(0).description=access-id -config replacer.full_list(0).enabled=true -config replacer.full_list(0).matchtype=REQ_HEADER -config replacer.full_list(0).matchstr=CF-Access-Client-Id -config replacer.full_list(0).regex=false -config replacer.full_list(0).replacement=$CF_ACCESS_CLIENT_ID"
+          headers="$headers -config replacer.full_list(1).description=access-secret -config replacer.full_list(1).enabled=true -config replacer.full_list(1).matchtype=REQ_HEADER -config replacer.full_list(1).matchstr=CF-Access-Client-Secret -config replacer.full_list(1).regex=false -config replacer.full_list(1).replacement=$CF_ACCESS_CLIENT_SECRET"
+          status=0
+          docker run --rm -v "$PWD/zap:/zap/wrk:rw" \
+            zaproxy/zap-stable:2.17.1@sha256:d0fa70b1d435b883ed66ab97f8b50a5406dc75e9fbaeef80a8884293c8f9437c \
+            zap-baseline.py -t "$URL" -a -j -I -J report.json -z "$headers" || status=$?
+          if [ "$status" -ne 0 ] || [ ! -s zap/report.json ]; then
+            echo "::error::ZAP did not complete (exit $status)."
+            exit 1
+          fi
+          # Summarise alert names and risk only. The report is not uploaded: this is a public repo.
+          jq -r '[.site[].alerts[]] | sort_by(-(.riskcode | tonumber))[] | "\(.riskdesc): \(.name) (\(.count) instances)"' zap/report.json
+          high=$(jq '[.site[].alerts[] | select((.riskcode | tonumber) >= 3)] | length' zap/report.json)
+          if [ "$high" -gt 0 ]; then
+            echo "::error::ZAP found $high High-risk alert type(s)."
+            exit 1
+          fi
+          echo "No High-risk alerts."
+
+  scorecard:
+    name: OpenSSF Scorecard
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: read
+      security-events: write # upload SARIF to code scanning
+      id-token: write # publish results to the Scorecard API
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ossf/scorecard-action@23f22cd43608bae7a1f1fa2603d7314dee9538a5 # v2.6.0
+        with:
+          results_file: results.sarif
+          results_format: sarif
+          publish_results: true
+      - uses: github/codeql-action/upload-sarif@e274593ecfcbcdc39c8f034978d84614cebcb71d # v4.39.5
+        with:
+          sarif_file: results.sarif
