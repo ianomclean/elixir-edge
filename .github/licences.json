@@ -1,0 +1,19 @@
+{
+  "allowed": [
+    "MIT",
+    "ISC",
+    "0BSD",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "Apache-2.0",
+    "BlueOak-1.0.0",
+    "CC0-1.0",
+    "CC-BY-4.0",
+    "Unlicense",
+    "Python-2.0",
+    "MPL-2.0"
+  ],
+  "exceptions": {
+    "@img/sharp-libvips-*": "LGPL-3.0 native image library pulled in by local dev tooling (wrangler/miniflare); dynamically linked, never bundled into the app"
+  }
+}
