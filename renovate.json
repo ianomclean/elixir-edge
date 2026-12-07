@@ -6,14 +6,14 @@
     ":semanticCommitTypeAll(chore)"
   ],
   "timezone": "Europe/London",
-  "schedule": ["* 0-6 * * 1"],
+  "schedule": ["before 7am on monday"],
   "minimumReleaseAge": "3 days",
   "labels": ["dependencies"],
   "automerge": false,
   "platformAutomerge": false,
   "lockFileMaintenance": {
     "enabled": true,
-    "schedule": ["* 0-6 * * 1"]
+    "schedule": ["before 7am on monday"]
   },
   "packageRules": [
     {
