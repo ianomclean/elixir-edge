@@ -16,7 +16,8 @@ export default defineConfig({
     coverage: {
       provider: "istanbul",
       include: ["src/**"],
-      thresholds: { "src/ingest/**": { lines: 80 } },
+      // Constitution quality bar: >= 80% line coverage on ingest and deck-doctor.
+      thresholds: { "src/ingest/**": { lines: 80 }, "src/deck-doctor/**": { lines: 80 } },
     },
   },
 });
