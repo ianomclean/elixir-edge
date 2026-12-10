@@ -13,7 +13,11 @@
 
 ## Verdict
 
-**Not yet safe to rely on. Fix the two critical findings before merging anything else, and stay at autonomy level L1.**
+**Not yet safe to rely on. Fix the critical finding (C1) before merging anything else, and stay at autonomy level L1.**
+
+> **Correction (2026-12-10, after investigating #22):** C2 was first reported as Critical, "code that isn't from
+> GitHub". That was wrong. The pinned SHA is GitHub's own annotated tag object for v4.39.5, and the code that ran is
+> identical to the release. C2 is now Low. See the C2 row and #22.
 
 The app's own code is in good shape. The pipeline around it is not yet enforcing the controls it was designed to have.
 
@@ -33,18 +37,17 @@ The app's own code is in good shape. The pipeline around it is not yet enforcing
   Deque, it has signed build provenance and no install scripts, and it is only used in tests.
 
 **What's wrong.** The project's safety model is "agents can do the work, but machines and Ian control what reaches
-production". Two of those controls aren't switched on, and one piece of unknown code has been running.
+production". Some of those controls aren't switched on.
 
 1. **The rules on `main` aren't enforced (critical).** The `main` branch only blocks deletion and force-pushes.
    Nothing requires a pull request, passing checks, or Ian's review as code owner. Every gate in this repo is
    therefore advisory. Anything that can push, including the Claude GitHub App, can push straight to `main`, and
    every push to `main` deploys to production. PR #11 was merged while one of its required agent reviews was
    failing, and nothing stopped it.
-2. **The nightly job ran code that isn't from GitHub (critical).** `nightly.yml` pins the CodeQL upload Action to
-   a commit that does not exist in GitHub's `codeql-action` repository. OpenSSF Scorecard's own server rejected
-   it as an "imposter commit". It has run every night since 7 December, with permission to write security
-   alerts and to request a GitHub identity token. I found no sign that it did anything harmful. Still, treat it as
-   a possible incident.
+2. **One Action was pinned the wrong way (low; corrected from critical).** `nightly.yml` pinned the CodeQL upload
+   Action to the SHA of its release *tag* instead of its release *commit*. The code that ran was the genuine
+   release, but OpenSSF Scorecard rejects that kind of pin as an "imposter commit". Fixed in PR #26, which also adds
+   a CI check for it.
 3. **Three ways to steal a key or reach production through CI (high).**
    - The reviewer agents run code from the PR just before they receive the Claude token. This is already tracked
      as #15.
@@ -66,7 +69,7 @@ needed beyond noting it.
 | ID | Severity | Where | What | Fix |
 | --- | --- | --- | --- | --- |
 | C1 (#21) | **Critical** | GitHub ruleset `main` (id 28768856); `.github/CODEOWNERS`; ADR-0004; Playbook "Gates on every PR" | The live ruleset has only two rules, `deletion` and `non_fast_forward`, with no bypass actors. It does not require a PR, status checks, approvals, code-owner review, signed commits or linear history. The CODEOWNERS header and ADR-0004 both assume "Require review from Code Owners" is on. All CI gates, the agent verdicts, the risk tier and the tier-3 rule ("Ian approves after reading the diff") are therefore advisory. A direct push to `main` (by Ian, a stolen token, or the Claude GitHub App, which `claude.yml` hands a write token) deploys to production through `deploy.yml`. Evidence: `gh api repos/ianomclean/elixir-edge/rulesets/28768856`. PR #11 merged with "Reviewer agent verdict" failing. OWASP CICD-SEC-1, ASVS V14.1. | Add to the ruleset: require a PR; 1 approval; review from Code Owners; dismiss stale approvals; approval of the most recent push; required status checks (CI's 6 jobs, both agent verdicts, `risk-tier`, and `preview / e2e + axe` once it runs); linear history; signed commits. No bypass actors. Turn off "Allow GitHub Actions to create and approve pull requests" (see #16). Record the result in `docs/architecture/`. |
-| C2 (#22) | **Critical** | `.github/workflows/nightly.yml:101` (`scorecard` job) | `github/codeql-action/upload-sarif@e274593ecfcbcdc39c8f034978d84614cebcb71d # v4.39.5`. That SHA is not tag v4.39.5 (`915412ff23e8b7659517e607487dbeae018f2934`), not the release PR's head, and not reachable in `github/codeql-action`. The commits API returns 404 or 422 for it. The 2026-12-10 run log shows Scorecard's server rejecting the results: *"imposter commit: e274593… does not belong to github/codeql-action/upload-sarif"*. The runner nevertheless downloaded and ran it on every nightly run since PR #10 (2026-12-07 to 2026-12-10), with `security-events: write`, `id-token: write` and `actions: read`. Code of unknown origin has run in CI. I found no evidence of misuse: there are no dismissed code-scanning alerts, and no Actions cache entry was created during a nightly run. The job holds no repository or environment secrets. OWASP CICD-SEC-3 and CICD-SEC-8, ASVS V10.3, V14.2. | Now: disable the `scorecard` job, or the nightly workflow, until it is fixed. Re-pin to `915412ff…` after checking it with `gh api repos/github/codeql-action/commits/v4.39.5`. In repository settings, turn on "Require actions to be pinned to a full-length commit SHA" and restrict allowed actions to GitHub, verified creators and a named list. Add an impostor-commit check (for example `zizmor`) to CI. Delete the Actions caches as a precaution. Find out how PR #10 came to use this SHA, and check that no external service trusts this repo's OIDC tokens. |
+| C2 (#22) | Low (corrected from Critical) | `.github/workflows/nightly.yml:101` (`scorecard` job) | `github/codeql-action/upload-sarif@e274593ecfcbcdc39c8f034978d84614cebcb71d # v4.39.5`. **First reported as an impostor commit; the investigation on #22 showed otherwise.** `e274593` is the annotated tag object `refs/tags/v4.39.5` in `github/codeql-action` (created by `github-actions[bot]` on 2026-11-24), pointing at commit `915412ff…`. The runner resolved it to that commit. The downloaded code has the same git tree as the release (`b41b531`, 503 identical files). Scorecard only accepts commit SHAs, so it rejected the pin as an "imposter commit" and refused to publish results. The job had no secrets or environments. Its token, OIDC and cache access expired with each run, and no side effects were found. No credentials need rotating. | **Fixed in PR #26:** re-pin to `915412ff…`, and add a CI check (`.github/scripts/action-pins.ts`) that every action SHA is exactly the commit of its upstream release tag. That check rejects tag-object, fork and impostor pins. Still worth doing: M5 (require SHA pinning in the Actions settings). |
 | H1 (#15) | **High** | `.github/workflows/agents.yml:147-151, 256` | The `review` job runs `.github/scripts/agent-sandbox.ts` from the PR's merge commit, in the same job and just before `claude-code-action` receives `CLAUDE_CODE_OAUTH_TOKEN`. A same-repo PR that edits that script can therefore tamper with the runner before the token arrives, for example by modifying the downloaded action or the user-level Claude config. This happens when the PR is opened, before anyone reviews it, so routing the PR to tier 3 does not protect the token. The `post` job also runs the PR's `agent-verdict.ts` with `pull-requests: write`, so a PR can forge its own agent approval. OWASP CICD-SEC-4. | **Already tracked as #15** (no new issue). I rate it High rather than "minor", because tier routing protects the merge but not the token. Run both scripts from `base.sha`, as #15 describes. |
 | H2 (#23) | **High** | `.github/workflows/claude.yml` (whole file) | The general `@claude` workflow is tier 3 but lacks every hardening the rest of `.github/` has. It runs on any issue, issue comment, PR review or review comment containing `@claude`. It passes `CLAUDE_CODE_OAUTH_TOKEN` and `id-token: write`, which the action exchanges for the Claude GitHub App's write token. On PR comments it works on the PR branch, so a PR's own `CLAUDE.md`, `.claude/settings.json` hooks or `.mcp.json` would load with those tokens. That is exactly what `agent-sandbox.ts` exists to prevent. Issue and PR text is untrusted input to the agent (prompt injection). The workflow also lacks: a `factory-stop` check (the playbook says the kill switch disables every agent trigger); top-level `permissions: {}` (Scorecard TokenPermissions alert); `persist-credentials: false`; a pinned runner (`ubuntu-latest`); timeouts and concurrency; and a tool allowlist. Because of C1, the App token can push to `main` and so reach production. OWASP CICD-SEC-4, CICD-SEC-2. | Either remove `claude.yml` until it's needed, or harden it to the `agents.yml` standard: `permissions: {}`; a job-level allowlist; only run when `author_association` is `OWNER`; never on fork PRs; restore base-branch agent config before the action runs; `persist-credentials: false`; `ubuntu-24.04`; `timeout-minutes`; a `factory-stop` check; `--allowedTools`. Fix C1 first, so that even a misused App token can't reach `main`. |
 | H3 (#24) | **High** | GitHub environments `preview` and `preview-e2e`; `.github/workflows/preview-deploy.yml`; Playbook ("deploy token is scoped to one Worker") | Neither environment has a deployment-branch policy or reviewers (`branch_policy: null`, no protection rules), so a job on any branch that declares `environment: preview` gets the preview `CLOUDFLARE_API_TOKEN`. PR #11 states that this token "can still deploy production", because Cloudflare can't scope Workers or D1 edit rights to one Worker or database. A workflow added or edited on any same-repo branch can therefore deploy over production, or read and write production's D1 (clanmates' data), without merging anything. The playbook's claim that the deploy token is scoped to one Worker is not true today. OWASP CICD-SEC-5, CICD-SEC-6. | Restrict `preview` and `preview-e2e` to the `main` branch only. `workflow_run` jobs run in `main`'s context, so previews keep working. For real isolation, put the preview Worker and its D1 database in a **separate Cloudflare account** (free), with its own token. Correct the playbook sentence until then. |
@@ -161,10 +164,10 @@ This meets ASVS V14.4.
 | `preview.yml` | `pull_request` (same-repo, non-draft) | `{}`; `contents: read` | None | Yes, with no secrets | OK |
 | `preview-deploy.yml` | `workflow_run` (`main`'s copy) | `{}`; upload read; report `statuses` and `pull-requests: write` | `preview`: Cloudflare token. `preview-e2e`: preview Access token | upload: no (data only). e2e: yes (preview token only) | OK in design; **H3** (environment policy), L2, L4 |
 | `deploy.yml` | Push to `main`, `workflow_dispatch` (`main` only) | `{}`; `contents: read` | `production` (branch policy `main`) | No (merged code) | OK, but see **C1** |
-| `nightly.yml` | Schedule, `workflow_dispatch` | `{}`; scorecard `security-events: write` and `id-token: write` | `production` (ZAP) | No | **C2**, L3 |
+| `nightly.yml` | Schedule, `workflow_dispatch` | `{}`; scorecard `security-events: write` and `id-token: write` | `production` (ZAP) | No C2 (fixed in PR #26), L3 |
 
 **Action pinning.** I checked every `uses:` against its version tag with the GitHub API. 9 of 10 match. The tenth is
-`codeql-action/upload-sarif`, which points at an impostor commit (C2). Container images (Semgrep, oasdiff, ZAP) are
+`codeql-action/upload-sarif`, which points at the v4.39.5 tag object instead of its commit (C2, fixed in PR #26). Container images (Semgrep, oasdiff, ZAP) are
 pinned by digest. One runner is unpinned: `claude.yml` uses `ubuntu-latest`.
 
 **OWASP Top 10 CI/CD.**
@@ -173,7 +176,7 @@ pinned by digest. One runner is unpinned: `claude.yml` uses `ubuntu-latest`.
 | --- | --- |
 | SEC-1 Insufficient flow control | **Fail** (C1) |
 | SEC-2 Inadequate identity and access management | Partial: H2 |
-| SEC-3 Dependency chain abuse | Partial. Lockfile, `minimumReleaseAge`, `allowBuilds` and OSV are good; C2 is not |
+| SEC-3 Dependency chain abuse | Partial. Lockfile, `minimumReleaseAge`, `allowBuilds` and OSV are good; C2 (a tag-object pin) is fixed in PR #26 |
 | SEC-4 Poisoned pipeline execution | Partial: H1, H2 |
 | SEC-5 Insufficient pipeline-based access controls | Partial: H3 |
 | SEC-6 Insufficient credential hygiene | Partial. Secrets are environment-scoped and never logged, but the preview token is as powerful as production's (H3); L3 |
@@ -231,7 +234,7 @@ I ran every command locally on `a713f95` (Node 26, pnpm 12.26.0).
 
 | Issue | Title | Status | My assessment |
 | --- | --- | --- | --- |
-| #15 | Run base-branch `.github/scripts` in the agents and post jobs | Open, `ready`, `priority: high` | **Confirmed, rated High (H1).** Do it soon after C1 and C2. It is tier 3, so the `ready` label lets implementer agents pick it up; consider removing it |
+| #15 | Run base-branch `.github/scripts` in the agents and post jobs | Open, `ready`, `priority: high` | **Confirmed, rated High (H1).** Do it soon after C1. It is tier 3, so the `ready` label lets implementer agents pick it up; consider removing it |
 | #16 | `github-actions[bot]` approvals must never count as the code-owner review | Open | **Confirmed, and worse than described.** No review is required at all today (C1), and Actions may approve PRs (M5). Close it together with C1 |
 | #17 | Add AWS, Cloudflare and JWT patterns to `agent-verdict.ts` | Open | Confirmed, Low (L6) |
 | #19 | seed-guard: handle `/* */` block comments | Open | Confirmed by reading, Low (L5). Rejecting `/*`, `"` and backticks is simplest |

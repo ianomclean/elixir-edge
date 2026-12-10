@@ -64,7 +64,7 @@ main ──▶ deploy.yml (A3 production) ──▶ Worker elixir-edge          
 | T2 | **Spoofing:** forge a JWT (alg none, HS256 confusion, a rogue JWKS) | B2 | `algorithms: ["RS256"]`; issuer pinned to `*.cloudflareaccess.com`; the certs override works only when the request and the URL are both on localhost; tests for each | — | Low |
 | T3 | **Spoofing:** use the preview service token on production | B6, A4 | A separate preview AUD; the production Worker checks its own AUD | M2: production's Access policy must not allow the preview token | Low, if verified |
 | T4 | **Tampering:** push unreviewed code to `main` | B5, A6 | Gates exist, but are advisory | **C1**: no PR, checks or code-owner review required | **High** until fixed |
-| T5 | **Tampering:** a malicious or impostor Action or dependency in CI | B4, B5 | SHA pins; image digests; lockfile; `minimumReleaseAge`; `allowBuilds`; `--ignore-scripts` in deploy; OSV gate | **C2**: impostor commit in `nightly.yml`; M5: SHA pinning not enforced; L2 | High until C2 is fixed |
+| T5 | **Tampering:** a malicious or impostor Action or dependency in CI | B4, B5 | SHA pins; image digests; lockfile; `minimumReleaseAge`; `allowBuilds`; `--ignore-scripts` in deploy; OSV gate | C2: a tag-object pin in `nightly.yml` (the genuine release; fixed and checked in CI by PR #26); M5: SHA pinning not enforced in settings; L2 | Low once PR #26 merges |
 | T6 | **Elevation:** PR code runs next to a secret (poisoned pipeline) | B4, A5, A3 | Split workflows; base-branch agent config; no-secret CI | **H1** (#15); **H2** (`claude.yml`); **H3** (unrestricted environments) | High until fixed |
 | T7 | **Elevation:** prompt injection makes an agent push, approve or leak | A5, A6 | Reviewer agents are read-only, with a tool allowlist and a verdict schema; the verdict is sanitised and checked for credentials | H2: `claude.yml` has write access and no allowlist; C1 makes any push reach `main`; M5 and #16 let bot approvals count | Medium |
 | T8 | **Information disclosure:** secrets in the repo, logs or artifacts | A2 to A5 | Gitleaks (pre-commit and CI); push protection; secrets in environments; `env`-only use; no ZAP or Gitleaks uploads (public repo); error types carry no headers | L3: ZAP puts the token on the command line; L9: the hook skips when Gitleaks is missing | Low |
@@ -92,5 +92,5 @@ These live outside the repo. They are true only if someone checks them. Record t
 
 ## Open risks to fix (from the audit)
 
-C1 ruleset · C2 impostor Action · H1 (#15) · H2 `claude.yml` · H3 preview environments and token · M1 missing gates ·
+C1 ruleset · H1 (#15) · H2 `claude.yml` · H3 preview environments and token · M1 missing gates ·
 M2 Access verification · M4 global rate limit. See `docs/reviews/phase1-audit.md` for the fixes.
