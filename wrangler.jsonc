@@ -53,8 +53,8 @@
   // The preview Worker (`--env preview`, Worker name elixir-edge-preview), used for PR previews.
   // It shares nothing with production: its own D1 database seeded with synthetic data
   // (apps/api/seed/preview.sql), its own queues, no CR_API_KEY secret (the game API client serves
-  // the recorded fixtures), and no cron. Access protection is the same: same team and AUD, so the
-  // Access application must also cover the elixir-edge-preview hostnames.
+  // the recorded fixtures), and no cron. Access protection uses the same team but its own Access
+  // application, covering the elixir-edge-preview hostnames, so ACCESS_AUD differs from production's.
   // Bindings and vars are not inherited by environments, so each is declared again here.
   "env": {
     "preview": {
