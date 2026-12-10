@@ -17,9 +17,26 @@ One Cloudflare Worker (`wrangler.jsonc`, name `elixir-edge`) serves both the web
 | `JOBS` | Queue `elixir-edge-jobs` (producer and consumer), dead-letter queue `elixir-edge-jobs-dlq` |
 | `ASSETS` | The web build |
 | Cron | `*/15 * * * *`: logs a tick only, for now |
-| Vars | `CR_API_BASE_URL`, `CR_PLAYER_TAG`, `CR_CLAN_TAG`, `ACCESS_TEAM_DOMAIN`, `ACCESS_AUD` |
+| Vars | `CR_API_MODE` (`live`), `CR_API_BASE_URL`, `CR_PLAYER_TAG`, `CR_CLAN_TAG`, `ACCESS_TEAM_DOMAIN`, `ACCESS_AUD` |
 | Dev only | `ACCESS_CERTS_URL`: set by `apps/api/scripts/local-access.ts`. Ignored unless the request is to `localhost` or `127.0.0.1`, and then must be HTTP on one of those. Production always uses the team's certs URL |
 | Secret | `CR_API_KEY` (Wrangler secret; never in the repo) |
+
+## Preview Worker
+
+PR previews run on a separate Worker, `elixir-edge-preview` (`wrangler.jsonc` → `env.preview`), which shares nothing with production:
+
+| | Production (`elixir-edge`) | Preview (`elixir-edge-preview`) |
+| --- | --- | --- |
+| D1 | `elixir-edge` | `elixir-edge-preview`: each preview applies the PR's migrations, then `apps/api/seed/preview.sql` |
+| Queues | `elixir-edge-jobs` (+ DLQ) | `elixir-edge-preview-jobs` (+ DLQ) |
+| Cron | `*/15 * * * *` | None |
+| Game API | `CR_API_MODE` `live`, with the `CR_API_KEY` secret | `CR_API_MODE` `fixtures`: recorded, synthetic fixtures from `apps/api/test/fixtures`; no key, no API calls |
+| Tags | The real player and clan | Synthetic `#PQL00000` and `#PQL00002`, from the fixtures |
+| Access | Same team and AUD | Same team and AUD; the Access application also covers the preview hostnames |
+
+Jobs must get their API client from `gameApiFromEnv(env)` (`src/ingest/client.ts`). It serves fixtures in preview, and in production it refuses to start without `CR_API_KEY` rather than falling back.
+
+The seed is data only (INSERT, INSERT OR REPLACE/IGNORE, DELETE FROM), and every player or clan tag in it must come from the fixtures. `apps/api/scripts/check-seed.ts` enforces both, and the preview workflow runs main's copy of it on the PR's seed before applying it. When a migration adds a table, add its synthetic rows to the seed.
 
 ## Data model
 

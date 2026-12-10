@@ -1,0 +1,25 @@
+# Gitleaks config: the default ruleset plus one narrow exception.
+# CI (gitleaks-action, Gitleaks 8.24.3) and the lefthook pre-commit hook both read this file.
+
+[extend]
+useDefault = true
+
+# Cloudflare Access AUD tags are public identifiers, not secrets. One identifies an Access
+# application, and every request already carries it in the `aud` claim of the
+# Cf-Access-Jwt-Assertion JWT, so anyone who can reach the app can see it. The Worker needs it
+# in `vars` to check that claim (apps/api/src/auth). It is 64 hex characters, so
+# generic-api-key matches it.
+#
+# This applies only to the generic-api-key rule, only in wrangler.jsonc, and only on an
+# `"ACCESS_AUD": "<64 hex>"` line. That covers production's AUD (top-level vars) and the
+# preview Worker's (env.preview.vars). Every other rule, file and key is still scanned.
+# Never put real secrets in wrangler.jsonc: use `wrangler secret put`.
+[[rules]]
+id = "generic-api-key"
+
+[[rules.allowlists]]
+description = "Cloudflare Access AUD tag (public identifier) in wrangler.jsonc"
+condition = "AND"
+paths = ['''^wrangler\.jsonc$''']
+regexTarget = "line"
+regexes = ['''^\s*"ACCESS_AUD":\s*"[0-9a-f]{64}",?\s*$''']
