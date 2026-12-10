@@ -2,7 +2,9 @@ import { test as base } from "@playwright/test";
 
 export { expect } from "@playwright/test";
 
-const { CF_ACCESS_CLIENT_ID, CF_ACCESS_CLIENT_SECRET } = process.env;
+// Previews use a dedicated, preview-only Access service token. Production's token
+// (CF_ACCESS_CLIENT_ID/SECRET) is never read here, so it can't be used by mistake.
+const { PREVIEW_URL, PREVIEW_ACCESS_CLIENT_ID, PREVIEW_ACCESS_CLIENT_SECRET } = process.env;
 
 /** The config's baseURL: the app, and the only origin that gets the Access headers. */
 function appURL(baseURL: string | undefined): string {
@@ -19,10 +21,15 @@ function appURL(baseURL: string | undefined): string {
  */
 export const test = base.extend<{ accessHeaders: Record<string, string> }>({
   accessHeaders: async ({}, use) => {
-    if (CF_ACCESS_CLIENT_ID && CF_ACCESS_CLIENT_SECRET) {
+    if (PREVIEW_URL) {
+      if (!PREVIEW_ACCESS_CLIENT_ID || !PREVIEW_ACCESS_CLIENT_SECRET) {
+        throw new Error(
+          "PREVIEW_URL is set but PREVIEW_ACCESS_CLIENT_ID/SECRET (the preview-only token) are not.",
+        );
+      }
       await use({
-        "CF-Access-Client-Id": CF_ACCESS_CLIENT_ID,
-        "CF-Access-Client-Secret": CF_ACCESS_CLIENT_SECRET,
+        "CF-Access-Client-Id": PREVIEW_ACCESS_CLIENT_ID,
+        "CF-Access-Client-Secret": PREVIEW_ACCESS_CLIENT_SECRET,
       });
       return;
     }

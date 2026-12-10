@@ -88,6 +88,15 @@ jobs:
           rm -rf apps/web/dist && mv preview/web apps/web/dist
           # The PR's migrations: SQL run only against the preview database.
           rm -rf apps/api/migrations && mv preview/migrations apps/api/migrations
+      # A preview-only service token needs a preview-only Access application: if preview and
+      # production shared an AUD, a token allowed on previews would also open production.
+      - name: Check the preview has its own Access application (AUD)
+        run: |
+          auds=$(grep -o -E '"ACCESS_AUD": *"[^"]+"' wrangler.jsonc | sort -u | wc -l)
+          if [ "$auds" -ne 2 ]; then
+            echo "::error::wrangler.jsonc env.preview must set its own ACCESS_AUD (a separate Access application for the preview hostnames), different from production's."
+            exit 1
+          fi
       - name: Check the PR's seed with main's guard (data only, synthetic tags)
         run: node apps/api/scripts/check-seed.ts preview/seed.sql
       - name: Migrate and seed the preview database
@@ -136,11 +145,12 @@ jobs:
         env:
           CI: true
           PREVIEW_URL: ${{ needs.upload.outputs.url }}
-          CF_ACCESS_CLIENT_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
-          CF_ACCESS_CLIENT_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
+          # The preview-only token. Production's CF_ACCESS_* secrets are never passed here.
+          PREVIEW_ACCESS_CLIENT_ID: ${{ secrets.PREVIEW_ACCESS_CLIENT_ID }}
+          PREVIEW_ACCESS_CLIENT_SECRET: ${{ secrets.PREVIEW_ACCESS_CLIENT_SECRET }}
         run: |
-          if [ -z "$CF_ACCESS_CLIENT_ID" ] || [ -z "$CF_ACCESS_CLIENT_SECRET" ]; then
-            echo "::error::The preview-e2e environment needs CF_ACCESS_CLIENT_ID and CF_ACCESS_CLIENT_SECRET: a preview-only Access service token."
+          if [ -z "$PREVIEW_ACCESS_CLIENT_ID" ] || [ -z "$PREVIEW_ACCESS_CLIENT_SECRET" ]; then
+            echo "::error::The preview-e2e environment needs PREVIEW_ACCESS_CLIENT_ID and PREVIEW_ACCESS_CLIENT_SECRET: a service token allowed only by the preview Access application."
             exit 1
           fi
           pnpm e2e
