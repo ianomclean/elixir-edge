@@ -1,5 +1,6 @@
-# Preview, part 2 of 2: upload the bundle from preview.yml as a preview version (alias pr-<n>),
-# then run Playwright and axe against it through Cloudflare Access. Tier 3: only Ian may change this.
+# Preview, part 2 of 2: upload the bundle from preview.yml as a version of the separate preview
+# Worker (wrangler.jsonc env.preview, alias pr-<n>), then run Playwright and axe against it through
+# Cloudflare Access. Tier 3: only Ian may change this.
 #
 # SECURITY: workflow_run always runs this file as it is on main, so a PR cannot change it.
 # - upload: holds the Cloudflare token (`preview` environment). It runs only main's code and
@@ -10,8 +11,10 @@
 #   hostnames, never the production application. No dependency cache: this job runs PR code in
 #   main's cache scope, so it must not write a cache that main's workflows could restore.
 # - report: no checkout; posts the result as a commit status and the URL as a comment.
-# A preview version shares production's bindings (D1, secrets): PR code in a preview can read
-# production data, so previews run only for same-repo PRs.
+# The preview Worker shares nothing with production: its own D1 database (the PR's migrations
+# plus the synthetic seed), its own queues, and no CR_API_KEY (the game API client serves fixtures).
+# Previews run only for same-repo PRs. All PRs share one preview database, so uploads run one at a
+# time and every preview reapplies the seed.
 name: preview-deploy
 
 on:
@@ -35,6 +38,10 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     environment: preview
+    # One preview database for all PRs: never migrate or seed it from two runs at once.
+    concurrency:
+      group: preview-database
+      cancel-in-progress: false
     permissions:
       contents: read
       actions: read # download the artifact from the preview run
@@ -70,13 +77,26 @@ jobs:
           path: preview
           run-id: ${{ github.event.workflow_run.id }}
           github-token: ${{ github.token }}
-      - name: Check the artifact is only a bundle and a web build
+      - name: Check the artifact is only a bundle, a web build, migrations and a seed
         run: |
           set -euo pipefail
           test -f preview/worker/index.js
           test -f preview/web/index.html
+          test -f preview/seed.sql
+          test -d preview/migrations
           if [ -n "$(find preview -type l)" ]; then echo "::error::Symlinks in the artifact."; exit 1; fi
           rm -rf apps/web/dist && mv preview/web apps/web/dist
+          # The PR's migrations: SQL run only against the preview database.
+          rm -rf apps/api/migrations && mv preview/migrations apps/api/migrations
+      - name: Check the PR's seed with main's guard (data only, synthetic tags)
+        run: node apps/api/scripts/check-seed.ts preview/seed.sql
+      - name: Migrate and seed the preview database
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          pnpm exec wrangler d1 migrations apply elixir-edge-preview --remote --env preview
+          pnpm exec wrangler d1 execute elixir-edge-preview --remote --env preview --file preview/seed.sql --yes
       - name: Upload the version with alias pr-${{ steps.pr.outputs.number }}
         id: upload
         env:
@@ -86,7 +106,7 @@ jobs:
           SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
           set -euo pipefail
-          pnpm exec wrangler versions upload preview/worker/index.js -c wrangler.jsonc --no-bundle \
+          pnpm exec wrangler versions upload preview/worker/index.js -c wrangler.jsonc --env preview --no-bundle \
             --preview-alias "pr-$PR" --tag "pr-$PR" --message "PR #$PR at ${SHA:0:7}" | tee upload.log
           url=$(grep -oE "https://pr-$PR-[a-z0-9.-]+\.workers\.dev" upload.log | head -n 1 || true)
           if [ -z "$url" ]; then echo "::error::No preview URL in wrangler's output."; exit 1; fi
