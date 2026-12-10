@@ -1,15 +1,32 @@
 import { expect, test } from "./fixtures";
 
-// Plain fetch, so none of the test's default headers (which carry a token) are sent. Locally the
-// Worker refuses with 403; on a preview, Cloudflare Access answers first with a redirect to its
-// sign-in page (or a 403). Either way the app itself must never be served.
+const onPreview = Boolean(process.env.PREVIEW_URL);
+const PATHS = ["/", "/api/health", "/manifest.webmanifest", "/some/deep/link"];
+
+// Plain fetch, so none of the test's headers (which carry a token) are sent. On a preview,
+// Cloudflare Access answers first, with a redirect to its sign-in page (or a 403). Either way the
+// app itself must never be served.
 test("without an Access token every path is refused", async ({ baseURL }) => {
-  for (const path of ["/", "/api/health", "/manifest.webmanifest", "/some/deep/link"]) {
+  for (const path of PATHS) {
     const res = await fetch(new URL(path, baseURL), { redirect: "manual" });
     expect([302, 403], `${path} answered ${String(res.status)}`).toContain(res.status);
     if (res.status === 302) {
       expect(res.headers.get("location") ?? "", path).toContain(".cloudflareaccess.com/");
     }
+  }
+});
+
+// Constitution X: the Worker itself fails closed, whatever Access does. Checked against the real
+// Worker (wrangler dev) on local runs, where nothing sits in front of it. On a preview, Access
+// answers first; apps/api/test/auth/access.test.ts covers the same in CI.
+test("the Worker itself refuses every path without a JWT (403)", async ({ baseURL }) => {
+  test.skip(
+    onPreview,
+    "Access answers first on a preview; the Worker unit tests and local e2e cover this.",
+  );
+  for (const path of PATHS) {
+    const res = await fetch(new URL(path, baseURL), { redirect: "manual" });
+    expect(res.status, `${path} answered ${String(res.status)}`).toBe(403);
   }
 });
 

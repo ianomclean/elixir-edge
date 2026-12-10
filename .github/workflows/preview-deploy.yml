@@ -5,7 +5,10 @@
 # - upload: holds the Cloudflare token (`preview` environment). It runs only main's code and
 #   main's wrangler.jsonc; the PR's bundle is treated as data and runs only on Cloudflare.
 # - e2e: runs the PR's tests, so it gets only the Access service token (`preview-e2e`
-#   environment) and a read-only GitHub token, never the Cloudflare token.
+#   environment) and a read-only GitHub token, never the Cloudflare token. PR code can read that
+#   token, so it must be a dedicated preview token whose Access policy covers only the preview
+#   hostnames, never the production application. No dependency cache: this job runs PR code in
+#   main's cache scope, so it must not write a cache that main's workflows could restore.
 # - report: no checkout; posts the result as a commit status and the URL as a comment.
 # A preview version shares production's bindings (D1, secrets): PR code in a preview can read
 # production data, so previews run only for same-repo PRs.
@@ -107,7 +110,6 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 26
-          cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec playwright install --with-deps chromium
       - name: Playwright, including axe (WCAG 2.2 AA)
@@ -116,7 +118,12 @@ jobs:
           PREVIEW_URL: ${{ needs.upload.outputs.url }}
           CF_ACCESS_CLIENT_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
           CF_ACCESS_CLIENT_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
-        run: pnpm e2e
+        run: |
+          if [ -z "$CF_ACCESS_CLIENT_ID" ] || [ -z "$CF_ACCESS_CLIENT_SECRET" ]; then
+            echo "::error::The preview-e2e environment needs CF_ACCESS_CLIENT_ID and CF_ACCESS_CLIENT_SECRET: a preview-only Access service token."
+            exit 1
+          fi
+          pnpm e2e
 
   report:
     name: Report preview result
