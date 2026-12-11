@@ -67,6 +67,27 @@ jobs:
           GITLEAKS_ENABLE_COMMENTS: false
           GITLEAKS_ENABLE_UPLOAD_ARTIFACT: false
 
+  # Impostor-commit check (#22): every action SHA must be the commit of the upstream release tag in
+  # its comment, and every container image must be pinned by digest. Reads the GitHub API only.
+  action-pins:
+    name: Action pins (impostor-commit check)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+      - name: Each pin is the commit of its upstream release tag
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node .github/scripts/action-pins.ts
+
   semgrep:
     name: SAST (Semgrep CE)
     runs-on: ubuntu-24.04
