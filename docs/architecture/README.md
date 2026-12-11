@@ -23,7 +23,7 @@ One Cloudflare Worker (`wrangler.jsonc`, name `elixir-edge`) serves both the web
 
 ## Preview Worker
 
-PR previews run on a separate Worker, `elixir-edge-preview` (`wrangler.jsonc` → `env.preview`), which shares nothing with production:
+PR previews run on a separate Worker, `elixir-edge-preview` (`wrangler.jsonc` → `env.preview`). It shares no data, queues, keys or Access application with production. It does share the Cloudflare account, so the preview deploy token can reach production (see below):
 
 | | Production (`elixir-edge`) | Preview (`elixir-edge-preview`) |
 | --- | --- | --- |
@@ -32,7 +32,27 @@ PR previews run on a separate Worker, `elixir-edge-preview` (`wrangler.jsonc` �
 | Cron | `*/15 * * * *` | None |
 | Game API | `CR_API_MODE` `live`, with the `CR_API_KEY` secret | `CR_API_MODE` `fixtures`: recorded, synthetic fixtures from `apps/api/test/fixtures`; no key, no API calls |
 | Tags | The real player and clan | Synthetic `#PQL00000` and `#PQL00002`, from the fixtures |
-| Access | Same team and AUD | Same team and AUD; the Access application also covers the preview hostnames |
+| Access | Team `im-apps`; production's own Access application and AUD (`vars.ACCESS_AUD`). Allows Ian and the production service token | Same team, but **its own Access application and AUD** (`env.preview.vars.ACCESS_AUD`), covering only the preview hostnames. Allows Ian and the preview service token. `preview-deploy.yml` fails if the two AUDs are equal |
+| Cloudflare account and deploy token | Shared account; token in the GitHub `production` environment (branch `main`) | **Same account**; its own token in the GitHub `preview` environment (branch `main`) |
+
+### The preview deploy token
+
+The token in the GitHub `preview` environment is used only by the `upload` job of `preview-deploy.yml`. That job runs `main`'s copy of the workflow through `workflow_run`. The `preview` and `preview-e2e` environments accept deployments only from `main` (#24). A workflow on any other branch can't get their secrets, even if it names the environment.
+
+The narrowest token that job needs is an **account API token** limited to this one account, with these permissions:
+
+| Permission | Level | Used by |
+| --- | --- | --- |
+| Account · D1 | Edit | `wrangler d1 migrations apply elixir-edge-preview --remote` and `wrangler d1 execute elixir-edge-preview --remote` |
+| Account · Workers Scripts | Edit | `wrangler versions upload --env preview --preview-alias pr-<n>`. Edit includes the read of the account's `workers.dev` subdomain that wrangler uses to print the preview URL |
+
+The token needs nothing else:
+- **No zone permissions.** Previews are on `workers.dev`, so no Workers Routes or DNS.
+- **No Access or Account Settings.** `CLOUDFLARE_ACCOUNT_ID` is set, so wrangler doesn't list accounts.
+- **No Queues.** A version upload binds the existing preview queues but doesn't change consumers; `wrangler deploy` does that, and only `deploy.yml` runs it.
+- **Check after any wrangler upgrade.** If wrangler reports an authentication error on the first run with this token, add only the permission it names.
+
+**This does not isolate previews.** Cloudflare grants D1 and Workers Scripts permissions to every database and Worker in the account. No token can be limited to `elixir-edge-preview`. Even the narrowest preview token can still deploy over the `elixir-edge` Worker and read or write the production D1 database. The branch policy limits who can use the token: only `main`'s reviewed workflows. Real isolation needs the preview Worker, its D1 database and its queues in a **separate Cloudflare account**, with this token created there. Until then the risk is recorded in `threat-model.md` (T6 and B6).
 
 Jobs must get their API client from `gameApiFromEnv(env)` (`src/ingest/client.ts`). It serves fixtures in preview, and in production it refuses to start without `CR_API_KEY` rather than falling back.
 

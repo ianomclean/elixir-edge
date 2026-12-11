@@ -191,7 +191,7 @@ The kill switch is a `factory-stop` label on the pinned issue, which disables ev
 | Agent reviews | Reviewer + security reviewer | Both approve (T1+) |
 | Risk tier | `risk-tier` job | Tier posted |
 
-On `main`: a ruleset requiring a PR, all checks, signed commits, linear history and CODEOWNERS. Actions are pinned to commit SHAs, `GITHUB_TOKEN` is read-only by default, and the Cloudflare deploy token is scoped to one Worker.
+On `main`: a ruleset requiring a PR, all checks, signed commits, linear history and CODEOWNERS. Actions are pinned to commit SHAs, `GITHUB_TOKEN` is read-only by default, and each Cloudflare deploy token is held in a GitHub environment that only `main` can use. Cloudflare can't scope a token to one Worker or D1 database, so the preview token can also reach production until previews move to their own Cloudflare account (see `docs/architecture/README.md`).
 
 ## Factory flow
 
