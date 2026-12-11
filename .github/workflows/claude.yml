@@ -1,9 +1,13 @@
 # @claude on issues and PRs. Tier 3: only Ian may change this file.
 #
 # Hardened to the agents.yml standard (audit finding H2, #23):
-# - Runs only for the repository owner: the comment, review or issue that mentions @claude must be
-#   written by an OWNER. Never on fork PRs (pull_request events are checked here, and the action
-#   skips fork PRs for issue comments because allow_fork_prs is false).
+# - Only issue_comment and issues events, which GitHub always runs from the default branch's copy
+#   of this file, so a PR cannot edit the workflow that runs for it. @claude in a comment on a PR's
+#   conversation tab is an issue_comment and still works. Review and inline review comments
+#   (pull_request_review, pull_request_review_comment) are not triggers: GitHub runs those from
+#   the PR's merge commit.
+# - Runs only for the repository owner: the comment or issue that mentions @claude must be
+#   written by an OWNER. Never on fork PRs: the action skips them because allow_fork_prs is false.
 # - The factory-stop kill switch pauses it, like every other agent trigger.
 # - Agent config: on a PR the action checks out the PR's head itself, after any step here, so a
 #   restore step in this file would be undone. Instead the pinned action restores CLAUDE.md,
@@ -14,38 +18,27 @@
 #   #23 stays open until a PR that adds .claude/settings.json has been shown not to load it.
 # - Only the owner's comments go into the prompt; text by anyone else is left out.
 # - No secrets other than CLAUDE_CODE_OAUTH_TOKEN; id-token: write lets the action exchange it for
-#   the Claude GitHub App's token. That token can push branches, so required reviews and checks
-#   on main (#21) are what keep its work out of production.
+#   the Claude GitHub App's token. That token can push branches; main's ruleset (#21) requires a
+#   PR and the required checks, which keeps its work out of production.
 name: Claude Code
 
 on:
+  # Both always run from main's copy of this file. A PR conversation comment is an issue_comment.
   issue_comment:
-    types: [created]
-  pull_request_review_comment:
     types: [created]
   issues:
     types: [opened, assigned]
-  pull_request_review:
-    types: [submitted]
 
 permissions: {}
 
 jobs:
   kill-switch:
     name: factory-stop check
-    # Owner only, never a fork PR.
+    # Owner only. Fork PRs are skipped by the action (allow_fork_prs: "false").
     if: >-
       (github.event_name == 'issue_comment' &&
         github.event.comment.author_association == 'OWNER' &&
         contains(github.event.comment.body, '@claude')) ||
-      (github.event_name == 'pull_request_review_comment' &&
-        github.event.comment.author_association == 'OWNER' &&
-        github.event.pull_request.head.repo.full_name == github.repository &&
-        contains(github.event.comment.body, '@claude')) ||
-      (github.event_name == 'pull_request_review' &&
-        github.event.review.author_association == 'OWNER' &&
-        github.event.pull_request.head.repo.full_name == github.repository &&
-        contains(github.event.review.body, '@claude')) ||
       (github.event_name == 'issues' &&
         github.event.issue.author_association == 'OWNER' &&
         (contains(github.event.issue.body, '@claude') || contains(github.event.issue.title, '@claude')))
@@ -60,14 +53,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
-          # One of these is set, depending on the event (an issue comment on a PR uses issue).
-          ISSUE_LABELS: ${{ toJSON(github.event.issue.labels.*.name) }}
-          PR_LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
+          # The issue's or PR's labels: both events carry them as issue (a PR is an issue here).
+          LABELS: ${{ toJSON(github.event.issue.labels.*.name) }}
         run: |
           set -euo pipefail
           open=$(gh issue list -R "$REPO" --label factory-stop --state open --json number --jq length)
-          on_item=$(jq -s 'add | index("factory-stop") != null' \
-            <(jq -c '. // []' <<<"${ISSUE_LABELS:-null}") <(jq -c '. // []' <<<"${PR_LABELS:-null}"))
+          on_item=$(jq '(. // []) | index("factory-stop") != null' <<<"${LABELS:-null}")
           if [ "$open" -gt 0 ] || [ "$on_item" = true ]; then
             echo "::notice::factory-stop is on: @claude is paused."
             echo "stop=true" >> "$GITHUB_OUTPUT"
@@ -83,7 +74,7 @@ jobs:
     # skipped non-owner run can never replace a queued owner run. Never cancel a run part-way
     # through: it may be pushing a branch.
     concurrency:
-      group: claude-${{ github.event.issue.number || github.event.pull_request.number }}
+      group: claude-${{ github.event.issue.number }}
       cancel-in-progress: false
     runs-on: ubuntu-24.04
     timeout-minutes: 30
