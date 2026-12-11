@@ -1,3 +1,19 @@
+# @claude on issues and PRs. Tier 3: only Ian may change this file.
+#
+# Hardened to the agents.yml standard (audit finding H2, #23):
+# - Runs only for the repository owner: the comment, review or issue that mentions @claude must be
+#   written by an OWNER. Never on fork PRs (pull_request events are checked here, and the action
+#   skips fork PRs for issue comments because allow_fork_prs is false).
+# - The factory-stop kill switch pauses it, like every other agent trigger.
+# - Agent config: on a PR the action checks out the PR's head itself, after any step here, so a
+#   restore step in this file would be undone. Instead the pinned action restores CLAUDE.md,
+#   CLAUDE.local.md, AGENTS.md, .claude/, .mcp.json and similar files from the base branch after
+#   its own checkout and before Claude Code starts (src/github/operations/restore-config.ts in
+#   anthropics/claude-code-action v1.0.296). A PR's .claude/settings.json is therefore not loaded.
+# - Only the owner's comments go into the prompt; text by anyone else is left out.
+# - No secrets other than CLAUDE_CODE_OAUTH_TOKEN; id-token: write lets the action exchange it for
+#   the Claude GitHub App's token. That token can push branches, so required reviews and checks
+#   on main (#21) are what keep its work out of production.
 name: Claude Code
 
 on:
@@ -10,41 +26,92 @@ on:
   pull_request_review:
     types: [submitted]
 
+permissions: {}
+
+concurrency:
+  group: claude-${{ github.event.issue.number || github.event.pull_request.number }}
+  # Never cancel a run part-way through: it may be pushing a branch.
+  cancel-in-progress: false
+
 jobs:
+  kill-switch:
+    name: factory-stop check
+    # Owner only, never a fork PR.
+    if: >-
+      (github.event_name == 'issue_comment' &&
+        github.event.comment.author_association == 'OWNER' &&
+        contains(github.event.comment.body, '@claude')) ||
+      (github.event_name == 'pull_request_review_comment' &&
+        github.event.comment.author_association == 'OWNER' &&
+        github.event.pull_request.head.repo.full_name == github.repository &&
+        contains(github.event.comment.body, '@claude')) ||
+      (github.event_name == 'pull_request_review' &&
+        github.event.review.author_association == 'OWNER' &&
+        github.event.pull_request.head.repo.full_name == github.repository &&
+        contains(github.event.review.body, '@claude')) ||
+      (github.event_name == 'issues' &&
+        github.event.issue.author_association == 'OWNER' &&
+        (contains(github.event.issue.body, '@claude') || contains(github.event.issue.title, '@claude')))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      issues: read
+    outputs:
+      stop: ${{ steps.check.outputs.stop }}
+    steps:
+      - id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          # One of these is set, depending on the event (an issue comment on a PR uses issue).
+          ISSUE_LABELS: ${{ toJSON(github.event.issue.labels.*.name) }}
+          PR_LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
+        run: |
+          set -euo pipefail
+          open=$(gh issue list -R "$REPO" --label factory-stop --state open --json number --jq length)
+          on_item=$(jq -s 'add | index("factory-stop") != null' \
+            <(jq -c '. // []' <<<"${ISSUE_LABELS:-null}") <(jq -c '. // []' <<<"${PR_LABELS:-null}"))
+          if [ "$open" -gt 0 ] || [ "$on_item" = true ]; then
+            echo "::notice::factory-stop is on: @claude is paused."
+            echo "stop=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "stop=false" >> "$GITHUB_OUTPUT"
+          fi
+
   claude:
-    if: |
-      (github.event_name == 'issue_comment' && contains(github.event.comment.body, '@claude')) ||
-      (github.event_name == 'pull_request_review_comment' && contains(github.event.comment.body, '@claude')) ||
-      (github.event_name == 'pull_request_review' && contains(github.event.review.body, '@claude')) ||
-      (github.event_name == 'issues' && (contains(github.event.issue.body, '@claude') || contains(github.event.issue.title, '@claude')))
-    runs-on: ubuntu-latest
+    name: Claude Code
+    needs: kill-switch
+    if: needs.kill-switch.outputs.stop == 'false'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
     permissions:
       contents: read
       pull-requests: read
       issues: read
-      id-token: write
-      actions: read # Required for Claude to read CI results on PRs
+      id-token: write # exchanged by the action for the Claude GitHub App's token
+      actions: read # read CI results on PRs
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 1
+          # The action sets up its own git credentials for the App token.
+          persist-credentials: false
 
       - name: Run Claude Code
         id: claude
         uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f # v1.0.296
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
-
-          # This is an optional setting that allows Claude to read CI results on PRs
+          allow_fork_prs: "false"
+          allowed_bots: ""
+          # Only the owner's comments go into the prompt.
+          include_comments_by_actor: ${{ github.repository_owner }}
           additional_permissions: |
             actions: read
-
-          # Optional: Give a custom prompt to Claude. If this is not specified, Claude will perform the instructions specified in the comment that tagged it.
-          # prompt: 'Update the pull request description to include a summary of changes.'
-
-          # Optional: Add claude_args to customize behavior and configuration
-          # See https://github.com/anthropics/claude-code-action/blob/main/docs/usage.md
-          # or https://code.claude.com/docs/en/cli-reference for available options
-          # claude_args: '--allowed-tools Bash(gh pr *)'
-
+          # On top of the action's own read and git tools: edit files and read PRs and issues.
+          # No installs, test runs or web access: CI runs the checks on the pushed branch.
+          claude_args: >-
+            --max-turns 50
+            --allowedTools "Edit,Write,MultiEdit,Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh issue view:*)"
+            --disallowedTools "WebFetch,WebSearch,NotebookEdit"
