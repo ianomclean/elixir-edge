@@ -8,8 +8,10 @@
 # - Agent config: on a PR the action checks out the PR's head itself, after any step here, so a
 #   restore step in this file would be undone. Instead the pinned action restores CLAUDE.md,
 #   CLAUDE.local.md, AGENTS.md, .claude/, .mcp.json and similar files from the base branch after
-#   its own checkout and before Claude Code starts (src/github/operations/restore-config.ts in
-#   anthropics/claude-code-action v1.0.296). A PR's .claude/settings.json is therefore not loaded.
+#   its own checkout and before Claude Code starts (src/entrypoints/run.ts and
+#   src/github/operations/restore-config.ts in anthropics/claude-code-action v1.0.296, covered by
+#   its test/restore-config.test.ts). Checked by reading that source, not yet by a live run here:
+#   #23 stays open until a PR that adds .claude/settings.json has been shown not to load it.
 # - Only the owner's comments go into the prompt; text by anyone else is left out.
 # - No secrets other than CLAUDE_CODE_OAUTH_TOKEN; id-token: write lets the action exchange it for
 #   the Claude GitHub App's token. That token can push branches, so required reviews and checks
@@ -27,11 +29,6 @@ on:
     types: [submitted]
 
 permissions: {}
-
-concurrency:
-  group: claude-${{ github.event.issue.number || github.event.pull_request.number }}
-  # Never cancel a run part-way through: it may be pushing a branch.
-  cancel-in-progress: false
 
 jobs:
   kill-switch:
@@ -82,6 +79,12 @@ jobs:
     name: Claude Code
     needs: kill-switch
     if: needs.kill-switch.outputs.stop == 'false'
+    # On the job, not the workflow: only owner runs that pass the checks above join the group, so a
+    # skipped non-owner run can never replace a queued owner run. Never cancel a run part-way
+    # through: it may be pushing a branch.
+    concurrency:
+      group: claude-${{ github.event.issue.number || github.event.pull_request.number }}
+      cancel-in-progress: false
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
