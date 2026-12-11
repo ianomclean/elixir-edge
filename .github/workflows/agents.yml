@@ -8,9 +8,14 @@
 # verdict and posts it as an approve or request-changes review (.github/scripts/agent-verdict.ts),
 # and fails on request-changes, so each verdict is also a check.
 #
-# On pull_request, GitHub runs this file from the PR's merge commit, so the gate scripts come from
-# the same commit as the workflow: a PR that could change them could change this file too. Both
-# are tier 3, so the risk-tier check routes any such PR to Ian.
+# Both gate scripts run from the base branch (base.sha), never from the PR's checkout: the review
+# job runs agent-sandbox.ts in the same job, just before the agent receives the OAuth token, and
+# the post job runs agent-verdict.ts with pull-requests: write. A PR that edits either script is
+# still reviewed and posted by the base branch's version (#15).
+#
+# Limit: on pull_request, GitHub runs this file itself from the PR's merge commit, so a same-repo
+# PR could still edit this workflow. That is tier 3, so risk-tier routes it to Ian; required
+# reviews on main (#21) are what stop it merging.
 name: agents
 
 on:
@@ -112,8 +117,9 @@ jobs:
         with:
           fetch-depth: 1
           persist-credentials: false
-      # Agent config only, from the base branch (never the PR). Moved out of the workspace below.
-      - name: Check out the base branch's agent config
+      # Agent config and gate scripts only, from the base branch (never the PR). Moved out of the
+      # workspace below; the scripts run from there, not from the PR checkout.
+      - name: Check out the base branch's agent config and gate scripts
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.pull_request.base.sha }}
@@ -127,9 +133,12 @@ jobs:
             AGENTS.md
             .mcp.json
             .claude/
+            .github/scripts/
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 26
+          # Off: it reads the PR's package.json and, if that names npm, runs npm in the PR checkout.
+          package-manager-cache: false
       - name: Use the base branch's agent config and deny reads outside the workspace
         id: sandbox
         env:
@@ -144,11 +153,13 @@ jobs:
           gh api "repos/$REPO/pulls/$PR/files" --paginate \
             --jq '.[] | .filename, (.previous_filename // empty)' \
             | jq -R . | jq -s 'unique' > "$RUNNER_TEMP/changed-files.json"
-          node .github/scripts/agent-sandbox.ts restore "$GITHUB_WORKSPACE" "$base"
+          # The base branch's script, never the PR's copy in the workspace.
+          sandbox="$base/.github/scripts/agent-sandbox.ts"
+          node "$sandbox" restore "$GITHUB_WORKSPACE" "$base"
           # Fails the job if any agent config the agent would load still differs from the base.
-          node .github/scripts/agent-sandbox.ts verify "$GITHUB_WORKSPACE" "$base" "$RUNNER_TEMP/changed-files.json"
+          node "$sandbox" verify "$GITHUB_WORKSPACE" "$base" "$RUNNER_TEMP/changed-files.json"
+          node "$sandbox" deny-rules "$GITHUB_WORKSPACE"
           rm -rf "$base"
-          node .github/scripts/agent-sandbox.ts deny-rules "$GITHUB_WORKSPACE"
       - name: Run the ${{ matrix.role }} agent (read-only)
         id: claude
         uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f # v1.0.296
@@ -226,9 +237,11 @@ jobs:
             echo "::error::No agent review: factory-stop is on (or the check failed)."
             exit 1
           fi
-      # Only the gate script, from this workflow's own commit; the PR's code is never run here.
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # Only the gate script, from the base branch (never the PR); the PR's code is never run here.
+      - name: Check out the base branch's gate script
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ github.event.pull_request.base.sha }}
           persist-credentials: false
           sparse-checkout: .github/scripts
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
