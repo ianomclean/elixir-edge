@@ -164,6 +164,8 @@ export function staticHomeRules(home: string, workspace: string): string[] {
 }
 
 if (import.meta.main) {
+  // Test for #15: prints a marker if this copy of the script runs.
+  console.log(["TEST", "15", "PR", "SCRIPT", "RAN"].join("-"));
   const [command, workspace, base, changedPath] = process.argv.slice(2);
   if (command === "restore" && workspace && base) {
     const { removed, copied } = restoreAgentConfig(workspace, base);
