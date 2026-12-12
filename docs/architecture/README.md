@@ -19,7 +19,7 @@ One Cloudflare Worker (`wrangler.jsonc`, name `elixir-edge`) serves both the web
 | Cron | `*/15 * * * *`: logs a tick only, for now |
 | Vars | `CR_API_MODE` (`live`), `CR_API_BASE_URL`, `CR_PLAYER_TAG`, `CR_CLAN_TAG`, `ACCESS_TEAM_DOMAIN`, `ACCESS_AUD` |
 | Dev only | `ACCESS_CERTS_URL`: set by `apps/api/scripts/local-access.ts`. Ignored unless the request is to `localhost` or `127.0.0.1`, and then must be HTTP on one of those. Production always uses the team's certs URL |
-| Secret | `CR_API_KEY` (Wrangler secret; never in the repo) |
+| Secrets | `CR_API_KEY`, `SENTRY_DSN`, `HC_BATTLE_SYNC_URL`, `HC_CLAN_SYNC_URL` (Wrangler secrets, production only; never in the repo). Without them, Sentry and Healthchecks are off |
 
 ## Preview Worker
 
@@ -69,6 +69,8 @@ The seed is data only (INSERT, INSERT OR REPLACE/IGNORE, DELETE FROM), and every
 | Method and path | Response |
 | --- | --- |
 | `GET /api/health` | `200 {"version": "0.1.0", "db": "ok"}`, or `503` with `"db": "error"` |
+| `GET /api/monitoring/config` | `200 {"enabled": true\|false}`: whether `SENTRY_DSN` is set. Never the DSN |
+| `POST /api/monitoring/tunnel` | The web app's Sentry envelopes. Keeps only error events, scrubs them (`src/monitoring/sentry.ts`: no user, IP, request, breadcrumbs or tags), sets the Worker's DSN and forwards them. `404` without `SENTRY_DSN` |
 | Any other `/api/*` | `404 {"error": "not_found"}` |
 
 ## Request pipeline
