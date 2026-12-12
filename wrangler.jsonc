@@ -4,6 +4,8 @@
   "name": "elixir-edge",
   "main": "apps/api/src/index.ts",
   "compatibility_date": "2026-12-01",
+  // AsyncLocalStorage (node:async_hooks), which @sentry/cloudflare needs. Inherited by env.preview.
+  "compatibility_flags": ["nodejs_als"],
   "observability": { "enabled": true },
 
   // The Worker serves the web build. Every request runs the Worker first, so the Access check and

@@ -22,6 +22,11 @@ export interface Env {
    * Ignored unless the request is to localhost or 127.0.0.1; must then be HTTP on one of those.
    */
   ACCESS_CERTS_URL?: string;
+  /** Wrangler secret, production only. Sentry is off without it (previews, local runs). */
+  SENTRY_DSN?: string;
+  /** Wrangler secrets, production only: Healthchecks.io check URLs for the sync jobs. */
+  HC_BATTLE_SYNC_URL?: string;
+  HC_CLAN_SYNC_URL?: string;
 }
 
 /** Messages on the elixir-edge-jobs queue. No job kinds exist yet. */

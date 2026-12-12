@@ -1,6 +1,7 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
+import { initMonitoring } from "./lib/monitoring";
 import "./index.css";
 
 const root = document.getElementById("root");
@@ -10,3 +11,6 @@ createRoot(root).render(
     <App />
   </StrictMode>,
 );
+
+// Off unless the Worker has SENTRY_DSN; never blocks rendering.
+void initMonitoring();

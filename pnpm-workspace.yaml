@@ -14,3 +14,7 @@ allowBuilds:
 overrides:
   # GHSA-37g9-w4hg-h9qr (high): miniflare (wrangler, vitest-plugin) pins ws 8.21.0; fixed in 8.23.0.
   "ws@<8.23.0": "8.23.1"
+  # @sentry/cloudflare lists @sentry/bundler-plugins, used only by its ./vite entry, which this repo
+  # doesn't import. Removing it drops the Sentry CLI (FSL-1.1, not on the licence allowlist), a native
+  # parser and their dependencies, none of which the Worker uses.
+  "@sentry/bundler-plugins": "-"

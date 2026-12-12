@@ -4,18 +4,22 @@ import {
   createScheduledController,
   getQueueResult,
 } from "cloudflare:test";
+import { env } from "cloudflare:workers";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import worker from "../src/index";
-import type { JobMessage } from "../src/env";
+import type { Env, JobMessage } from "../src/env";
+
+const handler: ExportedHandler<Env, JobMessage> = worker;
 
 afterEach(() => {
   vi.restoreAllMocks();
 });
 
 describe("scheduled", () => {
-  it("only logs the tick", () => {
+  it("only logs the tick", async () => {
     const log = vi.spyOn(console, "log").mockImplementation(() => undefined);
-    worker.scheduled(createScheduledController({ cron: "*/15 * * * *", scheduledTime: 0 }));
+    const controller = createScheduledController({ cron: "*/15 * * * *", scheduledTime: 0 });
+    await handler.scheduled?.(controller, env, createExecutionContext());
     expect(log).toHaveBeenCalledWith(expect.stringContaining('"event":"cron.tick"'));
   });
 });
@@ -28,7 +32,7 @@ describe("queue", () => {
       { id: "b", timestamp: new Date(0), attempts: 1, body: { kind: "noop" } },
     ]);
     const ctx = createExecutionContext();
-    worker.queue(batch);
+    await handler.queue?.(batch, env, ctx);
     const result = await getQueueResult(batch, ctx);
     expect(result.explicitAcks).toEqual(["a", "b"]);
   });

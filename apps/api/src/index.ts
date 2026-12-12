@@ -1,7 +1,10 @@
+import { withSentry } from "@sentry/cloudflare";
 import { Hono } from "hono";
 import { accessAuth, type AccessVariables } from "./auth/access";
 import type { Env, JobMessage } from "./env";
 import { healthRoutes } from "./health";
+import { sentryOptions } from "./monitoring/sentry";
+import { monitoringRoutes } from "./monitoring/tunnel";
 import { noStore, securityHeaders } from "./security-headers";
 
 const app = new Hono<{ Bindings: Env; Variables: AccessVariables }>();
@@ -13,6 +16,7 @@ app.use("/api/*", noStore);
 app.use(accessAuth());
 
 app.route("/api/health", healthRoutes);
+app.route("/api/monitoring", monitoringRoutes());
 app.all("/api/*", (c) => c.json({ error: "not_found" }, 404));
 
 // Everything else is the web build. Copy the response so its headers can be changed; it sits
@@ -24,7 +28,7 @@ app.all("*", async (c) => {
   return out;
 });
 
-export default {
+const handler = {
   fetch: app.fetch,
 
   // Cron every 15 minutes. Only logs for now; polling jobs come later.
@@ -46,3 +50,6 @@ export default {
     }
   },
 } satisfies ExportedHandler<Env, JobMessage>;
+
+// Reports uncaught errors from every handler to Sentry, when SENTRY_DSN is set.
+export default withSentry((env: Env) => sentryOptions(env), handler);
