@@ -25,7 +25,7 @@ export default defineConfig({
       // The manifest sits behind Cloudflare Access, so its fetch must send the Access cookie.
       useCredentials: true,
       manifest: {
-        name: "Elixir Edge",
+        name: "Royale Helper",
         short_name: "Elixir Edge",
         description: "A private companion app for your games and your clan.",
         theme_color: "#2b1055",
