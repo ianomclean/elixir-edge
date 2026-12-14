@@ -8,6 +8,9 @@ export function Footer() {
       <p className="mx-auto max-w-2xl" data-testid="fan-content-notice">
         {FAN_CONTENT_NOTICE}
       </p>
+      <p className="mx-auto mt-2 max-w-2xl" data-testid="app-version">
+        v0.1
+      </p>
     </footer>
   );
 }
