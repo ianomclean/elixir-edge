@@ -153,7 +153,10 @@ days, run retention each time, and check the data is still there at 89 days and 
    ever scheduled for deletion.
 7. **Given** the previous successful member list had 40 members, **When** a valid member list that is empty or has
    fewer than 20 members is synced, **Then** nobody is marked as having left, and the run fails and is reported.
-8. **Given** raw and quarantined responses fetched more than 30 days ago, **When** retention runs, **Then** none of
+8. **Given** a member still on the member list whose `lastSeen` is more than 90 days old, **When** the sync runs,
+   **Then** they are recorded as having left at that fetch's time, and their data is deleted 90 days later as in
+   scenario 2.
+9. **Given** raw and quarantined responses fetched more than 30 days ago, **When** retention runs, **Then** none of
    them exists any longer, so no player's data survives in them beyond 30 days (FR-015).
 
 ---
@@ -167,13 +170,13 @@ and later features have their battles too, each stored once.
 for a few hours, unless a clanmate plays more than 25 battles in that time.
 
 **Independent Test**: Run the member battle sync against fixtures for 23 synthetic members, check it was split into
-three jobs of at most 10 players, that each battle is stored once (including a battle between two members and one
+3 jobs of at most 10 players, that each battle is stored once (including a battle between two members and one
 already stored by F1), and that only the listed fields are stored.
 
 **Acceptance Scenarios**:
 
-1. **Given** 49 current members besides the owner, **When** the 2-hourly member battle sync runs, **Then** their logs
-   are fetched in 5 jobs of at most 10 players each, and the owner's log is not fetched again.
+1. **Given** 23 current members besides the owner, **When** the 2-hourly member battle sync runs, **Then** their logs
+   are fetched in 3 jobs of at most 10 players each, and the owner's log is not fetched again.
 2. **Given** a battle between two clanmates, **When** both logs are synced, **Then** it is stored once with the same
    battle ID as F1 computes.
 3. **Given** a battle the owner played against a clanmate, already stored by F1, **When** the clanmate's log is
@@ -271,8 +274,9 @@ race is stored once with the five clans' finishing figures.
 - **FR-013**: A member MUST be recorded as having left at the fetch time of the first successful, validated member list
   that does not include them. A failed or invalid fetch MUST NOT mark anyone as having left. A member list that is
   empty, or has fewer than half as many members as the previous successful member list, MUST mark nobody as having
-  left; the run MUST fail and be reported instead. A member who appears again before their data is deleted MUST have
-  their leave time cleared.
+  left; the run MUST fail and be reported instead. A member whose `lastSeen` in the member list is more than 90 days
+  old MUST be treated as having left, even if they are still on the list, from the fetch that first shows this. A
+  member who appears again before their data is deleted MUST have their leave time cleared.
 - **FR-014**: 90 days after a member left, retention MUST delete their member record, member snapshots, race
   participation records and stored battles, with the rest of their data. Only the owner, a current clan member, or a
   former member still within their 90 days can keep a departed member's battle: a battle one of them also played MUST
@@ -353,11 +357,8 @@ race is stored once with the five clans' finishing figures.
 
 ## Notes for the plan
 
-From the security reviewer agent on the spec PR; the plan must cover both.
+From the security reviewer agent on the spec PR; the plan must cover it.
 
-1. The plan MUST state that raw and quarantined responses are kept only for replay and owner-made fixtures, are read
-   only by the replay job and the owner, and are deleted at 30 days, so the 90-day promise is not read as covering raw
-   data (FR-015).
-2. The plan MUST detect stale members by the member list's `lastSeen` field: a member whose `lastSeen` is more than 90
-   days old is treated as having left, even if they are still on the list, from the fetch that first shows this, as in
-   FR-013 (FR-013, FR-014).
+- The plan MUST state that raw and quarantined responses are kept only for replay and owner-made fixtures, are read
+  only by the replay job and the owner, and are deleted at 30 days, so the 90-day promise is not read as covering raw
+  data (FR-015).
