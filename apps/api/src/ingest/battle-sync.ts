@@ -2,8 +2,7 @@
 // owner's battle log, stores each battle once, keeps the raw response, quarantines an invalid
 // one, records the run in sync_run and logs counts only. Never logs a body, name, tag or secret.
 import { importBattleIdKey, MissingBattleIdKeyError } from "../battles/battle-id";
-import { normaliseBattle } from "../battles/normalise";
-import { identifyBattle, storeBattles } from "../battles/store";
+import { storeBattleLog } from "../battles/store";
 import type { BattleSyncMessage, Env } from "../env";
 import {
   gameApiFromEnv,
@@ -14,6 +13,7 @@ import {
   type GameApiClient,
 } from "./client";
 import { isUnchanged, keepRaw, quarantine, type Endpoint } from "./raw-store";
+import { replayQuarantine, type ReplaySchemas } from "./replay";
 import { runRetention } from "./retention";
 
 export type SyncErrorKind =
@@ -60,6 +60,8 @@ export interface BattleSyncDeps {
   now?: () => Date;
   /** Default: runRetention. */
   retention?: (db: D1Database, now: Date) => Promise<unknown>;
+  /** Schemas replay validates with. Default: the current ones. Tests swap in a fixed schema. */
+  schemas?: ReplaySchemas;
 }
 
 export interface RunSummary {
@@ -141,10 +143,7 @@ async function syncBattleLog(run: Run): Promise<void> {
       return;
     }
     const storedAt = run.now().toISOString();
-    const battles = await Promise.all(
-      result.data.map((b) => identifyBattle(run.key, normaliseBattle(b, run.ownerTag), storedAt)),
-    );
-    const counts = await storeBattles(run.db, battles);
+    const counts = await storeBattleLog(run.db, run.key, run.ownerTag, result.data, storedAt);
     // Kept after the battles, so a failed store is retried from the next poll, not skipped.
     await keepRaw(run.db, { ...ref, fetchedAt: result.fetchedAt, raw: result.raw });
     run.summary.battlesFetched = counts.fetched;
@@ -234,6 +233,16 @@ export async function runBattleSync(
     await (deps.retention ?? runRetention)(db, now());
   } catch {
     fail(run, { kind: "retention" });
+  }
+
+  // Replay (research.md R6): retry the oldest quarantined response with the current schema.
+  try {
+    const replay = await replayQuarantine(db, { ...run, schemas: deps.schemas ?? {} });
+    if (replay?.replayed) {
+      log("log", "battle_sync.replayed", { source: replay.source, battlesNew: replay.battlesNew });
+    }
+  } catch {
+    fail(run, { kind: "storage" });
   }
 
   try {
