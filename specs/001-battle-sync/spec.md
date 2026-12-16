@@ -29,10 +29,12 @@ These three could not be answered from those sources and were decided by the own
 
 - Q: How should 2v2 battles be identified and stored? → A: By battle time plus all four players' tags,
   order-independent, so a 2v2 battle with a clanmate is still stored once. The tags go into the battle ID (FR-005).
-- Q: How long are opponents' names and tags kept in stored battles? → A: Revised after the security review on the spec
-  PR: opponents' names are never stored. Opponents' tags are stored only for de-duplication and 2v2 identity, and are
-  deleted 90 days after the battle is stored. Each battle has a permanent battle ID, a SHA-256 hash of the battle time
-  plus all players' tags sorted, so de-duplication keeps working after the tags are gone.
+- Q: How long are other players' names and tags kept in stored battles? → A: Revised after the security review on the
+  spec PR. "Other players" means opponents and, in 2v2, the owner's teammate. Their names are never stored, and
+  opponents' clan names and tags are never stored. Their tags are stored only for de-duplication and 2v2 identity, and
+  are deleted 90 days after the battle is stored. Each battle has a permanent battle ID, an HMAC-SHA-256 of the battle time plus all players' tags sorted, keyed with the Worker secret `BATTLE_ID_KEY`, so
+  de-duplication keeps working after the tags are gone and the ID can't be reversed by guessing tags without the key.
+  FR-007 lists the only battle fields that may be stored.
 - Q: Is the raw JSON of a response that fails validation kept for replay? → A: Yes: kept unparsed and quarantined for 30
   days. Only two things may read it: the replay job, which validates it again before storing anything; and the project
   owner, to make a test fixture with all player names and tags replaced. Allowed by constitution 1.1.0, principle IV.
@@ -66,14 +68,21 @@ check the stored battles: each battle appears exactly once, with all its details
    untouched.
 6. **Given** a quarantined battle log and a schema fixed to accept it, **When** the quarantined response is replayed,
    **Then** its battles are stored once each, including battles that have since left the game's last-25 window.
-7. **Given** a battle log containing a new battle, **When** the battle is stored, **Then** it has a battle ID computed
-   from its battle time and all players' tags sorted, its opponents' tags are stored, and no opponent's name is
-   stored.
-8. **Given** a battle stored more than 90 days ago, **When** retention clean-up has run, **Then** the battle has no
-   opponent tags, and its battle ID, decks, result and the rest of its details are unchanged.
-9. **Given** a battle stored more than 90 days ago whose opponent tags have been deleted, **When** a run reads a log
-   that contains the same battle again, **Then** the battle is not stored a second time, and its opponent tags are not
-   restored.
+7. **Given** a battle log containing a new 1v1 battle, **When** the battle is stored, **Then** its battle ID is the
+   HMAC-SHA-256 of its battle time plus both players' tags sorted, keyed with `BATTLE_ID_KEY`; the opponent's tag is
+   stored; and no player's name and no clan name or tag is stored. Every stored field is one that FR-007 lists.
+8. **Given** a battle log containing a new 2v2 battle, **When** the battle is stored, **Then** its battle ID covers
+   all four players' tags, the teammate's and both opponents' tags are stored, and none of their names and none of the
+   opponents' clan names or tags are stored.
+9. **Given** a battle stored more than 90 days ago, **When** retention clean-up has run, **Then** the battle holds no
+   tag except the owner's, and its battle ID, decks, result and the rest of its fields are unchanged.
+10. **Given** a battle stored more than 90 days ago whose other players' tags have been deleted, **When** a run reads a
+    log that contains the same battle again, **Then** the battle is not stored a second time, and the deleted tags are
+    not restored.
+11. **Given** a stored battle and its battle time and players' tags, **When** an ID is computed from them without
+    `BATTLE_ID_KEY` (a plain SHA-256, or an HMAC with any other key), **Then** it does not match the stored battle ID.
+12. **Given** any run, successful or failed, **When** its logs and error reports are inspected, **Then** neither
+    contains `BATTLE_ID_KEY`.
 
 ---
 
@@ -167,11 +176,15 @@ screen, API route or error report exposes a raw response.
   battle.
 - Battle types seen in the spike (ladder/Path of Legends, river race duels and PvP, boat battles, trail and others) are
   all stored; only the mode label differs.
-- 2v2 battles: identified by battle time plus all four players' tags, in any order (FR-016).
+- 2v2 battles: identified by battle time plus all four players' tags, in any order (FR-016); the teammate is treated
+  like an opponent for names and tags (FR-017).
 - Battle times are stored in UTC; the same battle must yield the same battle ID whichever log it came from, so the
-  battle time and tags are normalised before hashing (tags uppercase, letter O as zero).
-- A battle whose opponent tags were deleted after 90 days appears again (for example in a clanmate's log under F2): it
-  is matched by its battle ID and not stored again; its opponent tags are not restored (FR-006).
+  battle time and tags are normalised before the battle ID is computed (tags uppercase, letter O as zero).
+- A battle whose other players' tags were deleted after 90 days appears again (for example in a clanmate's log under
+  F2): it is matched by its battle ID and not stored again; the deleted tags are not restored (FR-006).
+- `BATTLE_ID_KEY` is changed or lost: new battle IDs no longer match stored ones, and battles whose tags are already
+  deleted can't be re-keyed. The key is therefore permanent once battles are stored (FR-019).
+- `BATTLE_ID_KEY` is not set: the run fails and is reported; no battle is stored without a battle ID.
 - Profile fetch succeeds but battle log fetch fails in the same run, or the reverse: whatever validated successfully is
   stored, and the run as a whole counts as failed.
 
@@ -187,15 +200,27 @@ screen, API route or error report exposes a raw response.
 - **FR-004**: Every response MUST be validated against its schema before anything derived from it is stored; a response
   that fails validation MUST NOT produce stored battles or snapshots. Its only permitted storage is quarantine
   (FR-018).
-- **FR-005**: Each battle MUST be stored exactly once, identified by a battle ID: a SHA-256 hash of the battle time
-  plus the tags of all players in the battle, sorted, computed when the battle is first stored. The battle ID MUST be
-  permanent (never recomputed or changed, including after opponent tags are deleted) and MUST be the same whichever
+- **FR-005**: Each battle MUST be stored exactly once, identified by a battle ID: an HMAC-SHA-256 of the battle time
+  plus the tags of all players in the battle, sorted, keyed with the Worker secret `BATTLE_ID_KEY` and computed when
+  the battle is first stored. The battle ID MUST be permanent (never recomputed or changed, including after other
+  players' tags are deleted) and MUST be the same whichever
   player's log the battle came from, so that F2's clanmate logs de-duplicate against the owner's.
 - **FR-006**: Storing a battle that already exists MUST leave the stored battle unchanged and MUST NOT fail the run.
-- **FR-007**: For each battle the system MUST store at least: battle ID, battle time (UTC), battle type and game mode,
-  the owner's tag, opponents' tags (until deleted under FR-017), each side's 8 cards with levels (including Evolution or Hero slots), crowns, trophy or
-  Path of Legends change where given, the result from the owner's point of view, and a mode class of ladder or Path of
-  Legends, war, or other. Battles of every type are stored.
+- **FR-007**: Battles of every type MUST be stored. For each battle the system MUST store only these fields; any other
+  field needs a change to this spec:
+  1. the battle ID (FR-005);
+  2. the battle time (UTC) and the time the battle was stored (UTC);
+  3. the battle type and game mode, as the API gives them, and a mode class of ladder or Path of Legends, war, or
+     other;
+  4. the owner's tag;
+  5. the tags of the other players (opponents and, in 2v2, the owner's teammate), until deleted under FR-017;
+  6. for each player, by role (owner, teammate, opponent): the cards played, with each card's level and its Evolution
+     or Hero slot, and the starting trophies and trophy or Path of Legends change, where given;
+  7. the crowns won by each side;
+  8. the result from the owner's point of view (win, loss or draw).
+
+  No player's name, and no clan name or tag, is stored.
+
 - **FR-008**: Each profile sync MUST append a timestamped snapshot (UTC) holding at least trophies, best trophies, Path
   of Legends position, card levels and the current deck. Snapshots MUST never be modified after they are written.
 - **FR-009**: The system MUST keep the raw response of every fetch it stores data from, with its fetch time, and MUST
@@ -208,13 +233,14 @@ screen, API route or error report exposes a raw response.
 - **FR-012**: The health check MUST be configured so that the owner is alerted within 2 hours of the last successful
   run when no further successful run arrives.
 - **FR-013**: Run failures MUST be reported to error tracking with the cause (status, path, validation issue count),
-  and MUST NOT include the API key, the health-check address or other secrets.
+  and MUST NOT include the API key, `BATTLE_ID_KEY`, the health-check address or other secrets.
 - **FR-014**: Each run MUST log how many battles it fetched and how many were new, and MUST warn when every fetched
   battle was new (a possible gap beyond the 25-battle window).
 - **FR-015**: Tests MUST use recorded fixtures with synthetic names and tags; no test or CI job may call the real API.
 - **FR-016**: 2v2 battles MUST be stored, with all four players' tags in the battle ID (FR-005), so that the same 2v2
   battle from any participant's log is stored once.
-- **FR-017**: Opponents' names MUST NOT be stored in battles or in any other table the app reads. Opponents' tags MUST
+- **FR-017**: The names of other players (opponents and, in 2v2, the owner's teammate) MUST NOT be stored in battles
+  or in any other table the app reads, and opponents' clan names and tags MUST NOT be stored. Other players' tags MUST
   be stored only for de-duplication and 2v2 identity, and MUST be deleted 90 days after the battle is stored; the
   battle ID keeps de-duplication working after that. Raw and quarantined responses still contain names and tags until
   they are deleted after 30 days (FR-009, FR-018).
@@ -225,13 +251,16 @@ screen, API route or error report exposes a raw response.
   able to export a single quarantined response for that purpose. A quarantined response MUST NOT be shown in the app,
   sent to error tracking, or given to an agent with names or tags intact (FR-004, FR-010). Allowed by constitution
   1.1.0, principle IV.
+- **FR-019**: `BATTLE_ID_KEY` MUST be held only as a Worker secret. It MUST NOT be logged, sent to error tracking,
+  stored in the database, or put in code, tests, fixtures, CI or the preview seed; tests and previews use a synthetic
+  key. It MUST NOT be changed once battles have been stored (see Edge Cases).
 
 ### Key Entities _(include if feature involves data)_
 
-- **Battle**: One game, stored once. Identity: a permanent battle ID, the SHA-256 hash of the battle time plus all
-  players' tags sorted, computed when first stored. Holds the battle time, type, mode, the owner's tag, both sides'
-  decks and card levels, crowns, trophy changes and result; kept indefinitely. Opponents' tags are held only for 90
-  days after the battle is stored; opponents' names are never held.
+- **Battle**: One game, stored once and kept indefinitely. Identity: a permanent battle ID, an HMAC-SHA-256 of the battle time plus all players' tags sorted, keyed with the Worker secret `BATTLE_ID_KEY`,
+  computed when first stored. Holds only the fields FR-007 lists: times, type, mode, the owner's tag, each player's
+  cards, levels and trophy change by role, crowns and result. Other players' tags (opponents and a 2v2 teammate) are
+  held only for 90 days after the battle is stored. No player names and no clan names or tags are held.
 - **Profile snapshot**: The owner's profile at a point in time: trophies, best trophies, Path of Legends position, card
   levels, current deck. Append-only, timestamped in UTC.
 - **Raw response**: The unmodified response of one fetch, with what was fetched (endpoint and tag) and when. Kept 30
@@ -256,8 +285,9 @@ screen, API route or error report exposes a raw response.
 - **SC-005**: No raw response older than 31 days exists at any time.
 - **SC-006**: The sync uses less than 50% of any free-tier daily limit (outbound calls per run, queue operations, rows
   written); at this cadence roughly 144 game API calls a day.
-- **SC-007**: No battle stored more than 91 days ago holds an opponent tag, and no stored battle holds an opponent's
-  name, at any time.
+- **SC-007**: At any time: no battle stored more than 91 days ago holds any tag except the owner's; no stored battle
+  holds any player's name or any clan name or tag; and `BATTLE_ID_KEY` appears in no log, error report, database
+  table or repository file.
 
 ## Assumptions
 
@@ -275,11 +305,13 @@ screen, API route or error report exposes a raw response.
   chosen so the alert fires within 2 hours). This is a manual step outside the repository and is listed in the plan.
 - When a game update breaks validation, the owner exports the quarantined response and replaces all player names and
   tags before it becomes a fixture; only then may an agent use it.
-- The battle ID is pseudonymised, not anonymous: anyone holding the database who knows a battle's time and the
-  owner's tag could test candidate opponent tags against it. It is kept as the minimum needed for de-duplication, read
-  by nothing that displays it, and deleted with the battle.
-- Deleting opponent tags 90 days after a battle is stored applies ADR-0003's 90-day bound (and constitution XII) to
-  opponents, who were never clan members.
+- Without `BATTLE_ID_KEY`, the battle ID can't be reversed by guessing tags. Whoever holds the key still could, so the
+  ID remains pseudonymised (not anonymous) personal data; it is read by nothing that displays it and deleted with the
+  battle.
+- The owner creates `BATTLE_ID_KEY` as a Wrangler secret before battle sync is switched on (agents never handle
+  secrets), and the implementation adds it to the secrets list in `docs/architecture/README.md`.
+- Deleting other players' tags 90 days after a battle is stored applies ADR-0003's 90-day bound (and constitution XII)
+  to opponents and teammates who were never clan members.
 - Error tracking gets only the path and issue count of a validation failure, never the response body.
 - Alerts on API error rates (429/5xx above 5% for an hour, 403 at once) and free-tier headroom are monitoring
   features described in the playbook, outside F1's acceptance criteria.
