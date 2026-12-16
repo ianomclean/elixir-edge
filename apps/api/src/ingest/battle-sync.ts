@@ -14,6 +14,7 @@ import {
   type GameApiClient,
 } from "./client";
 import { isUnchanged, keepRaw, quarantine, type Endpoint } from "./raw-store";
+import { runRetention } from "./retention";
 
 export type SyncErrorKind =
   | "api_error"
@@ -57,6 +58,8 @@ export interface BattleSyncDeps {
   api?: GameApiClient;
   /** Default: the current time. */
   now?: () => Date;
+  /** Default: runRetention. */
+  retention?: (db: D1Database, now: Date) => Promise<unknown>;
 }
 
 export interface RunSummary {
@@ -225,6 +228,13 @@ export async function runBattleSync(
 
   const run: Run = { db, ...ready, ownerTag: normaliseTag(env.CR_PLAYER_TAG), now, summary };
   await syncBattleLog(run);
+
+  // Lifecycle step 4, after the fetches are stored, so a failure here is alerted too.
+  try {
+    await (deps.retention ?? runRetention)(db, now());
+  } catch {
+    fail(run, { kind: "retention" });
+  }
 
   try {
     await db
