@@ -1,5 +1,6 @@
+import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
-import { checkSeed } from "../scripts/seed-guard";
+import { checkSeed, splitStatements } from "../scripts/seed-guard";
 import seed from "../seed/preview.sql?raw";
 import battlelog from "./fixtures/battlelog.json?raw";
 import clan from "./fixtures/clan.json?raw";
@@ -15,6 +16,23 @@ describe("the preview seed (apps/api/seed/preview.sql)", () => {
 
   it("puts a row in every table the health check reads", () => {
     expect(seed).toMatch(/INSERT OR REPLACE INTO `?health`?/i);
+  });
+
+  it("has synthetic battles and a profile snapshot, but no raw or quarantined responses", () => {
+    for (const table of ["battle", "battle_player", "profile_snapshot"]) {
+      expect(seed).toMatch(new RegExp(`INSERT OR IGNORE INTO \`${table}\``));
+    }
+    expect(seed).not.toMatch(/raw_response|quarantined_response/);
+  });
+
+  it("applies cleanly to the migrated database, twice", async () => {
+    for (let run = 0; run < 2; run++) {
+      for (const statement of splitStatements(seed)) await env.DB.prepare(statement).run();
+    }
+    const row = await env.DB.prepare(
+      "SELECT count(*) AS n FROM battle_player WHERE battle_id IN (SELECT battle_id FROM battle)",
+    ).first<{ n: number }>();
+    expect(row?.n).toBe(2);
   });
 });
 
