@@ -144,7 +144,7 @@ The factory replaces line-by-line human review with machine-checkable evidence, 
 | --- | --- | --- | --- | --- |
 | Spec writer | Claude Code cloud session | You open an issue labelled `idea` | Draft `spec.md` and open a PR | Merge; touch code |
 | Planner | Cloud session | Spec PR merged | Write `plan.md` and `tasks.md`; open one issue per task labelled `ready` | Merge; change the spec |
-| Implementer | Cloud session, auto-fix on | Issue labelled `ready` | Branch, write code and tests, open a PR, fix its own CI failures | Merge; edit tier-3 files; read secrets |
+| Implementer | Cloud session, auto-fix on | Issue labelled `ready` | Branch, write code and tests, open a PR, fix its own CI failures | Merge; edit tier-3 files unless the owner asks directly in a session prompt; read secrets |
 | Reviewer | claude-code-action | PR opened or updated | Check the diff against the spec and constitution; approve or request changes | Push code |
 | Security reviewer | claude-code-action, security prompt | PR opened or updated | Check against ASVS L2, the fan-content rules and the threat model | Push code |
 | Maintainer | Weekly scheduled Action | Cron | Triage Renovate PRs, quarantine flaky tests, fix docs drift | Merge tier 2+ |
