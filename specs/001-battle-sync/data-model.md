@@ -6,18 +6,18 @@ are validated with Zod on write. Mapping rules are in [research.md](./research.m
 
 ## `battle`: one row per battle, kept indefinitely (FR-005, FR-007)
 
-| Column            | Type             | Rules                                                                                     |
-| ----------------- | ---------------- | ----------------------------------------------------------------------------------------- |
-| `battle_id`       | text PK          | 64 lowercase hex chars; [contracts/battle-id.md](./contracts/battle-id.md). Never updated |
-| `battle_time`     | text not null    | From the API `battleTime`, converted to ISO                                               |
-| `stored_at`       | text not null    | When first inserted; drives the 90-day tag deletion                                       |
-| `type`            | text not null    | API `type`, as given                                                                      |
-| `game_mode_id`    | integer not null | API `gameMode.id`                                                                         |
-| `game_mode_name`  | text not null    | API `gameMode.name`                                                                       |
-| `mode_class`      | text not null    | `ladder_pol` \| `war` \| `other` (CHECK)                                                  |
-| `owner_crowns`    | integer not null | Crowns won by the owner's side                                                            |
-| `opponent_crowns` | integer not null | Crowns won by the other side                                                              |
-| `result`          | text not null    | `win` \| `loss` \| `draw` (CHECK), owner's point of view                                  |
+| Column            | Type             | Rules                                                                                                                  |
+| ----------------- | ---------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `battle_id`       | text PK          | 64 lowercase hex chars; [contracts/battle-id.md](./contracts/battle-id.md). Never updated                              |
+| `battle_time`     | text not null    | From the API `battleTime`, converted to ISO                                                                            |
+| `stored_at`       | text not null    | When first stored: the fetch time of that response (so replay rebuilds identical rows); drives the 90-day tag deletion |
+| `type`            | text not null    | API `type`, as given                                                                                                   |
+| `game_mode_id`    | integer not null | API `gameMode.id`                                                                                                      |
+| `game_mode_name`  | text not null    | API `gameMode.name`                                                                                                    |
+| `mode_class`      | text not null    | `ladder_pol` \| `war` \| `other` (CHECK)                                                                               |
+| `owner_crowns`    | integer not null | Crowns won by the owner's side                                                                                         |
+| `opponent_crowns` | integer not null | Crowns won by the other side                                                                                           |
+| `result`          | text not null    | `win` \| `loss` \| `draw` (CHECK), owner's point of view                                                               |
 
 Indexes: `battle_time`, `stored_at`.
 
