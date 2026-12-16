@@ -27,9 +27,20 @@ export interface Env {
   /** Wrangler secrets, production only: Healthchecks.io check URLs for the sync jobs. */
   HC_BATTLE_SYNC_URL?: string;
   HC_CLAN_SYNC_URL?: string;
+  /**
+   * Wrangler secret, production only: the HMAC key for battle IDs (contracts/battle-id.md).
+   * Never logged, stored or sent to error tracking. Tests and previews use a synthetic key.
+   */
+  BATTLE_ID_KEY?: string;
 }
 
-/** Messages on the elixir-edge-jobs queue. No job kinds exist yet. */
-export interface JobMessage {
-  kind: string;
+/** Fetch the owner's battle log and, when includeProfile, the profile (contracts/battle-sync-job.md). */
+export interface BattleSyncMessage {
+  kind: "battle-sync";
+  /** UTC ISO-8601 time of the cron tick that sent it. */
+  scheduledTime: string;
+  includeProfile: boolean;
 }
+
+/** Messages on the elixir-edge-jobs queue. */
+export type JobMessage = BattleSyncMessage;

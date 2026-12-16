@@ -8,7 +8,14 @@ export default defineConfig({
   plugins: [
     cloudflareTest({
       wrangler: { configPath: "../../wrangler.jsonc" },
-      miniflare: { bindings: { TEST_MIGRATIONS: migrations, CR_API_KEY: "test-key" } },
+      miniflare: {
+        bindings: {
+          TEST_MIGRATIONS: migrations,
+          CR_API_KEY: "test-key",
+          // Synthetic: the real key is a Wrangler secret that never leaves Cloudflare (FR-019).
+          BATTLE_ID_KEY: "test-battle-id-key-not-a-secret",
+        },
+      },
     }),
   ],
   test: {

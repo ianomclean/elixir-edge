@@ -19,7 +19,7 @@ One Cloudflare Worker (`wrangler.jsonc`, name `elixir-edge`) serves both the web
 | Cron | `*/15 * * * *`: logs a tick only, for now |
 | Vars | `CR_API_MODE` (`live`), `CR_API_BASE_URL`, `CR_PLAYER_TAG`, `CR_CLAN_TAG`, `ACCESS_TEAM_DOMAIN`, `ACCESS_AUD` |
 | Dev only | `ACCESS_CERTS_URL`: set by `apps/api/scripts/local-access.ts`. Ignored unless the request is to `localhost` or `127.0.0.1`, and then must be HTTP on one of those. Production always uses the team's certs URL |
-| Secrets | `CR_API_KEY`, `SENTRY_DSN`, `HC_BATTLE_SYNC_URL`, `HC_CLAN_SYNC_URL` (Wrangler secrets, production only; never in the repo). Without them, Sentry and Healthchecks are off |
+| Secrets | `CR_API_KEY`, `SENTRY_DSN`, `HC_BATTLE_SYNC_URL`, `HC_CLAN_SYNC_URL`, `BATTLE_ID_KEY` (Wrangler secrets, production only; never in the repo). Without them, Sentry and Healthchecks are off. `BATTLE_ID_KEY` is the HMAC key for battle IDs (32 random bytes, hex; the owner keeps a copy in the password manager); battle sync fails without it. Tests use the synthetic key in `apps/api/vitest.config.ts` |
 
 ## Preview Worker
 
