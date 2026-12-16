@@ -358,5 +358,6 @@ From the security reviewer agent on the spec PR; the plan must cover both.
 1. The plan MUST state that raw and quarantined responses are kept only for replay and owner-made fixtures, are read
    only by the replay job and the owner, and are deleted at 30 days, so the 90-day promise is not read as covering raw
    data (FR-015).
-2. The plan MUST detect stale members, for example with a last-seen date per member, and treat a member not seen in the
-   API's member list for 90 days as having left even if the list never drops them (FR-013, FR-014).
+2. The plan MUST detect stale members by the member list's `lastSeen` field: a member whose `lastSeen` is more than 90
+   days old is treated as having left, even if they are still on the list, from the fetch that first shows this, as in
+   FR-013 (FR-013, FR-014).
