@@ -16,11 +16,13 @@ afterEach(() => {
 });
 
 describe("scheduled", () => {
-  it("only logs the tick", async () => {
+  it("logs the tick and enqueues the battle-sync job (details: ingest/battle-sync-job.test.ts)", async () => {
     const log = vi.spyOn(console, "log").mockImplementation(() => undefined);
+    const send = vi.spyOn(env.JOBS, "send").mockResolvedValue({} as QueueSendResponse);
     const controller = createScheduledController({ cron: "*/15 * * * *", scheduledTime: 0 });
     await handler.scheduled?.(controller, env, createExecutionContext());
     expect(log).toHaveBeenCalledWith(expect.stringContaining('"event":"cron.tick"'));
+    expect(send).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -28,8 +30,8 @@ describe("scheduled", () => {
 const noop = { kind: "noop" } as unknown as JobMessage;
 
 describe("queue", () => {
-  it("acknowledges every message", async () => {
-    vi.spyOn(console, "log").mockImplementation(() => undefined);
+  it("acknowledges every message, even one it doesn't know", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => undefined);
     const batch = createMessageBatch<JobMessage>("elixir-edge-jobs", [
       { id: "a", timestamp: new Date(0), attempts: 1, body: noop },
       { id: "b", timestamp: new Date(0), attempts: 1, body: noop },
