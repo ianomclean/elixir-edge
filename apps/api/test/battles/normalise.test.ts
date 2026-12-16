@@ -102,6 +102,25 @@ describe("normaliseBattle: result", () => {
 
   it("throws when the owner is not in the battle", () => {
     expect(() => normaliseBattle(byType("trail"), "#PQL0000Q")).toThrow(OwnerNotInBattleError);
+    const err = new OwnerNotInBattleError();
+    expect(err.name).toBe("OwnerNotInBattleError");
+    expect(err.message).toBe("The owner's tag is on neither side of the battle");
+  });
+
+  it("counts each side's crowns as the most any of its players has", () => {
+    const battle = structuredClone(twoV2);
+    const [owner, teammate] = battle.team;
+    const [first, second] = battle.opponent;
+    if (!owner || !teammate || !first || !second) throw new Error("fixture");
+    owner.crowns = 0;
+    teammate.crowns = 2;
+    first.crowns = 0;
+    second.crowns = 1;
+    expect(normaliseBattle(battle, OWNER).battle).toMatchObject({
+      ownerCrowns: 2,
+      opponentCrowns: 1,
+      result: "win",
+    });
   });
 });
 

@@ -109,7 +109,7 @@ other reader; owner export writes one file outside the repository (quickstart.md
 
 ## Phase 7: Polish & Cross-Cutting Concerns
 
-- [ ] T019 Add a free-tier budget guard `apps/api/test/ingest/budget.test.ts` (SC-006, research.md R8): one `runBattleSync` makes ≤ 2 game API calls and ≤ 1 Healthchecks request, `scheduled()` sends exactly one queue message per tick, and a 25-new-battle run writes ≤ 25 `battle` + 100 `battle_player` + 1 `raw_response` + 1 `sync_run` rows; then run quickstart.md §1 commands, confirm `src/ingest/**` coverage ≥ 80% and `src/battles/**` mutation score ≥ 70%, and add any missing tests
+- [x] T019 Add a free-tier budget guard `apps/api/test/ingest/budget.test.ts` (SC-006, research.md R8): one `runBattleSync` makes ≤ 2 game API calls and ≤ 1 Healthchecks request, `scheduled()` sends exactly one queue message per tick, and a 25-new-battle run writes ≤ 25 `battle` + 100 `battle_player` + 1 `raw_response` + 1 `sync_run` rows; then run quickstart.md §1 commands, confirm `src/ingest/**` coverage ≥ 80% and `src/battles/**` mutation score ≥ 70%, and add any missing tests
 
 ---
 

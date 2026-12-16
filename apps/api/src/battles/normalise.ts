@@ -119,7 +119,6 @@ export function normaliseBattle(battle: Battle, ownerTag: string): NormalisedBat
   const owner = normaliseTag(ownerTag);
   const isOwner = (p: Side[number]) => normaliseTag(p.tag) === owner;
   const ownerOnTeam = battle.team.some(isOwner);
-  if (!ownerOnTeam && !battle.opponent.some(isOwner)) throw new OwnerNotInBattleError();
   const [ownSide, otherSide] = ownerOnTeam
     ? [battle.team, battle.opponent]
     : [battle.opponent, battle.team];
