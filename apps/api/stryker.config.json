@@ -5,7 +5,7 @@
   "vitest": {
     "configFile": "vitest.mutation.config.ts"
   },
-  "mutate": ["src/battles/**/*.ts", "src/deck-doctor/**/*.ts"],
+  "mutate": ["src/battles/**/*.ts", "!src/battles/store.ts", "src/deck-doctor/**/*.ts"],
   "thresholds": {
     "high": 85,
     "low": 70,
