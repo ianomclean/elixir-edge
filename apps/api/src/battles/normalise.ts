@@ -77,7 +77,8 @@ export function slotOf(evolutionLevel: number | undefined): StoredCard["slot"] {
   return null;
 }
 
-function cardsOf(cards: readonly ApiCard[]): StoredCard[] {
+/** A deck as stored: each card with its level, slot and deck position. */
+export function toStoredCards(cards: readonly ApiCard[]): StoredCard[] {
   return cards.map((card, position) =>
     StoredCardSchema.parse({
       id: card.id,
@@ -109,7 +110,7 @@ function playerRow(player: Side[number], role: Role, position: number): PlayerFi
     tag: normaliseTag(player.tag),
     startingTrophies: player.startingTrophies ?? null,
     trophyChange: player.trophyChange ?? null,
-    cards: cardsOf(player.cards),
+    cards: toStoredCards(player.cards),
   };
 }
 
