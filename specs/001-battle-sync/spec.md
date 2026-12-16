@@ -30,8 +30,9 @@ These three could not be answered from those sources and were decided by the own
 - Q: How should 2v2 battles be identified and stored? → A: By battle time plus all four players' tags,
   order-independent, so a 2v2 battle with a clanmate is still stored once.
 - Q: How long are opponents' names and tags kept in stored battles? → A: As long as the battle itself.
-- Q: Is the raw JSON of a response that fails validation kept for replay? → A: Yes: kept unparsed and quarantined for
-  30 days, read only by a replay after the schema is fixed. Allowed by constitution 1.1.0, principle IV.
+- Q: Is the raw JSON of a response that fails validation kept for replay? → A: Yes: kept unparsed and quarantined for 30
+  days. Only two things may read it: the replay job, which validates it again before storing anything; and the project
+  owner, to make a test fixture with all player names and tags replaced. Allowed by constitution 1.1.0, principle IV.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -126,6 +127,12 @@ check only the older ones are gone; replay a kept raw response and check it prod
 2. **Given** raw responses older than 30 days, **When** retention clean-up runs, **Then** they are deleted, and the
    battles and snapshots built from them are kept.
 3. **Given** a kept raw response, **When** it is replayed, **Then** no duplicate battles or snapshots are created.
+4. **Given** a quarantined response, **When** the owner exports it, **Then** the owner receives exactly that one
+   response, unparsed, with its endpoint, tag, fetch time and validation issues, to make a test fixture with all
+   player names and tags replaced.
+5. **Given** a quarantined response, **When** an agent, any part of the app (its screens and its API), or error
+   tracking tries to obtain it, **Then** none of them can read it: no screen or API route returns it, no agent or CI
+   job has access to it, no test fixture or preview seed contains it, and no error report includes it.
 
 ---
 
@@ -189,10 +196,13 @@ check only the older ones are gone; replay a kept raw response and check it prod
   that the same 2v2 battle from any participant's log is stored once.
 - **FR-017**: Opponents' names and tags in stored battles MUST be kept as long as the battle itself. (The 90-day
   deletion rule for former clan members is F2's.)
-- **FR-018**: A response that fails validation MUST be kept unparsed in a quarantine, with its endpoint, tag, fetch time
-  and validation issues, up to 1 MB per response. Quarantined responses MUST be deleted 30 days after fetch, MUST NOT
-  be read by anything except a replay run after the schema is fixed, and a replay MUST validate them against the
-  current schema before storing anything (FR-004, FR-010). Allowed by constitution 1.1.0, principle IV.
+- **FR-018**: A response that fails validation MUST be kept unparsed in a quarantine, separate from every table the app
+  reads, with its endpoint, tag, fetch time and validation issues, up to 1 MB per response. Quarantined responses MUST
+  be deleted 30 days after fetch. Only two things may read it: the replay job, which validates it again before storing
+  anything; and the project owner, to make a test fixture with all player names and tags replaced. The owner MUST be
+  able to export a single quarantined response for that purpose. A quarantined response MUST NOT be shown in the app,
+  sent to error tracking, or given to an agent with names or tags intact (FR-004, FR-010). Allowed by constitution
+  1.1.0, principle IV.
 
 ### Key Entities *(include if feature involves data)*
 
@@ -204,7 +214,7 @@ check only the older ones are gone; replay a kept raw response and check it prod
 - **Raw response**: The unmodified response of one fetch, with what was fetched (endpoint and tag) and when. Kept 30
   days for replay.
 - **Quarantined response**: A raw response that failed validation, with its endpoint, tag, fetch time and validation
-  issues. Kept 30 days; read only by replay. Never shown on a screen.
+  issues. Kept 30 days; read only by the replay job and by the owner (to make a fixture). Never shown in the app.
 - **Sync run**: One execution of the job: start and end time, outcome, battles fetched, battles new, error cause if
   failed. Recorded so failures are visible beyond the queue's 24-hour message retention.
 
@@ -237,8 +247,8 @@ check only the older ones are gone; replay a kept raw response and check it prod
   and both players' tags"; the constitution takes precedence and the two agree for 1v1 battles.
 - The health-check schedule and grace period are set by the owner in the monitoring service (period 15 minutes, grace
   chosen so the alert fires within 2 hours). This is a manual step outside the repository and is listed in the plan.
-- The quarantine also gives the sample needed to record a new synthetic fixture when a game update breaks validation;
-  names and tags are replaced before it becomes a fixture.
+- When a game update breaks validation, the owner exports the quarantined response and replaces all player names and
+  tags before it becomes a fixture; only then may an agent use it.
 - Error tracking gets only the path and issue count of a validation failure, never the response body.
 - Alerts on API error rates (429/5xx above 5% for an hour, 403 at once) and free-tier headroom are monitoring
   features described in the playbook, outside F1's acceptance criteria.
