@@ -3,15 +3,21 @@ import type { Env } from "../env";
 
 // Player and clan tags (#, or %23 in URLs, then the game's tag alphabet) are personal data (ADR-0003).
 const TAG = /(?:#|%23)[0289PYLQGRJCUV]{3,14}\b/gi;
+// A "name" value inside JSON embedded in a string (a response body in an error message): player
+// and clan names. In the serialised event its quotes are escaped (\"name\": \"...\"), so the
+// event's own fields, such as sdk.name, are untouched. Matches a value cut short, too.
+const EMBEDDED_NAME = /(\\"name\\":\s*\\")(?:[^"\\]|\\[^"])*/g;
 const DROPPED = new Set(["user", "request", "breadcrumbs", "extra", "server_name"]);
 
 /**
  * Drops the user (and any IP address), the request (URL, headers, cookies), breadcrumbs and extra
- * data, and redacts tags in every remaining string. The tunnel also runs it on browser events.
+ * data, and redacts tags, and names in any embedded JSON, in every remaining string. The tunnel
+ * also runs it on browser events.
  */
 export function scrubEvent<E extends object>(event: E): E {
   const kept = Object.fromEntries(Object.entries(event).filter(([key]) => !DROPPED.has(key)));
-  return JSON.parse(JSON.stringify(kept).replace(TAG, "#[tag]")) as E;
+  const text = JSON.stringify(kept).replace(TAG, "#[tag]").replace(EMBEDDED_NAME, "$1[redacted]");
+  return JSON.parse(text) as E;
 }
 
 // The defaults collect all of this. (GraphQL, AI and MCP settings apply only to unused integrations.)
