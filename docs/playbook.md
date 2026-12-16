@@ -150,6 +150,8 @@ The factory replaces line-by-line human review with machine-checkable evidence, 
 | Maintainer | Weekly scheduled Action | Cron | Triage Renovate PRs, quarantine flaky tests, fix docs drift | Merge tier 2+ |
 | Ops | Action on an alert webhook | Healthchecks or Sentry alert | Read the runbook, gather evidence, open an incident issue | Deploy, roll back, change data |
 
+The implementer normally takes one task per branch and PR; a feature PR covering all of one feature's ready tasks is allowed only on the owner's direct request, as `CLAUDE.md` describes.
+
 ### Risk tiers
 
 A `risk-tier` job reads the changed paths against `factory/policy.yml` and posts the tier as a required check; the highest-risk file sets the PR's tier. Small T0–T1 fixes under 50 lines take a **fast lane** that skips Spec Kit.
