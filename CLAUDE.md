@@ -7,7 +7,7 @@ The constitution (`.specify/memory/constitution.md`, from Phase 1) overrides any
 pnpm i | pnpm test | pnpm e2e | pnpm lint | pnpm typecheck | pnpm db:migrate:local | pnpm dev
 
 ## Workflow
-- Work only from a task issue labelled `ready`. One task, one branch, one PR, ideally under 300 changed lines.
+- Work only from task issues labelled `ready`. Normally one task, one branch, one PR, ideally under 300 changed lines. When the owner asks for a feature PR, implement all of one feature's ready tasks in tasks.md order on one branch, one commit per task, in one PR that closes them all.
 - Write the failing test first. Link the spec scenario in the PR body.
 - If CI fails, fix it in the same PR. Stop after 3 failed attempts and comment why.
 - Update `docs/architecture/` when you change the data model or API.
