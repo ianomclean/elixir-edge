@@ -4,6 +4,7 @@ import { runBattleSync, SyncError } from "../../src/ingest/battle-sync";
 import invalidLog from "../fixtures/battlelog-invalid.json?raw";
 import overlapA from "../fixtures/battlelog-overlap-a.json?raw";
 import overlapB from "../fixtures/battlelog-overlap-b.json?raw";
+import player from "../fixtures/player.json?raw";
 import {
   API_KEY,
   captureLogs,
@@ -194,5 +195,83 @@ describe("runBattleSync: battle log", () => {
       expect(text).not.toMatch(/#PQL/);
     }
     expect(logs.text().length).toBeGreaterThan(0);
+  });
+});
+
+describe("runBattleSync: profile (includeProfile)", () => {
+  it("makes one API call without the profile and two with it (FR-002)", async () => {
+    const { api, calls } = fixtureApi({ battlelog: [overlapA], player: [player] });
+    await runBattleSync(syncEnv(), message(false), { api });
+    expect(calls).toEqual(["/v1/players/%23PQL00000/battlelog"]);
+    expect(await count("profile_snapshot")).toBe(0);
+
+    const summary = await runBattleSync(syncEnv(), message(true), { api });
+    expect(calls.slice(1)).toEqual([
+      "/v1/players/%23PQL00000/battlelog",
+      "/v1/players/%23PQL00000",
+    ]);
+    expect(summary).toMatchObject({ outcome: "success", profileStored: true });
+    // taken_at is the profile response's fetch time, as kept with its raw body.
+    expect(
+      await count(
+        "profile_snapshot",
+        "taken_at = (SELECT fetched_at FROM raw_response WHERE endpoint = 'player')",
+      ),
+    ).toBe(1);
+    expect((await syncRuns()).map((r) => [r.include_profile, r.profile_stored])).toEqual([
+      [0, null],
+      [1, 1],
+    ]);
+  });
+
+  it("appends a snapshot every run, even when the profile is unchanged, keeping its raw body once", async () => {
+    const { api } = fixtureApi({ battlelog: [overlapA], player: [player] });
+    await runBattleSync(syncEnv(), message(true), { api });
+    await new Promise((resolve) => setTimeout(resolve, 5)); // a later fetch time
+    await runBattleSync(syncEnv(), message(true), { api });
+    expect(await count("profile_snapshot")).toBe(2);
+    expect(await count("raw_response", "endpoint = 'player'")).toBe(1);
+  });
+
+  it("stores the profile when the battle log fails, and fails the run", async () => {
+    const { api } = fixtureApi({ battlelog: [{ status: 500 }], player: [player] });
+    const err = await runBattleSync(syncEnv(), message(true), { api }).catch((e: unknown) => e);
+    expect((err as SyncError).detail).toEqual({
+      kind: "api_error",
+      status: 500,
+      endpoint: "battlelog",
+    });
+    expect(await count("profile_snapshot")).toBe(1);
+    expect((await syncRuns())[0]).toMatchObject({ outcome: "failed", profile_stored: 1 });
+  });
+
+  it("stores the battles when the profile is invalid, quarantines the profile and fails the run", async () => {
+    const invalidProfile = JSON.stringify({ ...JSON.parse(player), trophies: "many" });
+    const { api } = fixtureApi({ battlelog: [overlapA], player: [invalidProfile] });
+    const err = await runBattleSync(syncEnv(), message(true), { api }).catch((e: unknown) => e);
+    expect((err as SyncError).detail).toEqual({
+      kind: "validation",
+      endpoint: "player",
+      issueCount: 1,
+    });
+    expect(await count("battle")).toBe(25);
+    expect(await count("profile_snapshot")).toBe(0);
+    expect(await count("quarantined_response", "endpoint = 'player'")).toBe(1);
+    expect((await syncRuns())[0]).toMatchObject({
+      outcome: "failed",
+      battles_new: 25,
+      profile_stored: 0,
+    });
+  });
+
+  it("fails with the profile's HTTP status when only the profile fetch fails", async () => {
+    const { api } = fixtureApi({ battlelog: [overlapA], player: [{ status: 404 }] });
+    const err = await runBattleSync(syncEnv(), message(true), { api }).catch((e: unknown) => e);
+    expect((err as SyncError).detail).toEqual({
+      kind: "api_error",
+      status: 404,
+      endpoint: "player",
+    });
+    expect(await count("battle")).toBe(25);
   });
 });
