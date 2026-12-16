@@ -155,6 +155,10 @@ days, run retention each time, and check the data is still there at 89 days and 
    member and nothing deleted is restored.
 6. **Given** the owner, **When** the owner is missing from the member list, **Then** none of the owner's own data is
    ever scheduled for deletion.
+7. **Given** the previous successful member list had 40 members, **When** a valid member list that is empty or has
+   fewer than 20 members is synced, **Then** nobody is marked as having left, and the run fails and is reported.
+8. **Given** raw and quarantined responses fetched more than 30 days ago, **When** retention runs, **Then** none of
+   them exists any longer, so no player's data survives in them beyond 30 days (FR-015).
 
 ---
 
@@ -208,9 +212,8 @@ race is stored once with the five clans' finishing figures.
 
 ### Edge Cases
 
-- A member-list response is valid but empty or much shorter than usual (for example a game-side glitch): members
-  missing from it are marked as having left, but deletion only happens 90 days later and is cancelled as soon as a
-  later list includes them, so nothing is lost.
+- A member-list response is valid but empty, or has fewer than half as many members as the previous successful list
+  (for example a game-side glitch): nobody is marked as having left, and the run fails and is reported (FR-013).
 - A player leaves and rejoins several times within 90 days: each rejoin cancels the pending deletion; the 90 days run
   from the latest leave.
 - A clanmate plays more than 25 battles between two member syncs: older battles are lost; the run logs a possible gap
@@ -269,8 +272,10 @@ race is stored once with the five clans' finishing figures.
   until 90 days after they leave, for a clan member; and until 90 days after the battle was stored, for a player who
   was never a member (F1 FR-017). Whichever of these ends latest applies.
 - **FR-013**: A member MUST be recorded as having left at the fetch time of the first successful, validated member list
-  that does not include them. A failed or invalid fetch MUST NOT mark anyone as having left. A member who appears again
-  before their data is deleted MUST have their leave time cleared.
+  that does not include them. A failed or invalid fetch MUST NOT mark anyone as having left. A member list that is
+  empty, or has fewer than half as many members as the previous successful member list, MUST mark nobody as having
+  left; the run MUST fail and be reported instead. A member who appears again before their data is deleted MUST have
+  their leave time cleared.
 - **FR-014**: 90 days after a member left, retention MUST delete their member record, member snapshots and race
   participation records, and remove their tag from every stored battle. A battle left with no player whose tag is still
   kept, and not involving the owner, MUST be deleted whole. The owner's own data is never deleted by this rule.
