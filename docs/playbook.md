@@ -134,7 +134,7 @@ A fan-made companion app is allowed under Supercell's [Fan Content Policy](https
 The factory replaces line-by-line human review with machine-checkable evidence, and spends your attention only where risk is. It rests on four rules:
 
 1. **Evidence over review.** A PR merges because it carries proof: tests, mutation score, scans, contract diff and two independent agent reviews against the spec.
-2. **Agents never own their gates.** Workflows, thresholds, the constitution, `CLAUDE.md` and `factory/policy.yml` are tier 3: agents can propose changes to them, but never merge them.
+2. **Agents never own their gates.** Workflows, thresholds, the constitution, `CLAUDE.md` and `factory/policy.yml` are tier 3: agents can propose changes to them only when the owner asks directly in a session prompt, and never merge them.
 3. **Least privilege for agents.** No production credentials, no API key, no real player data in tests. The deploy token lives only in a GitHub `production` environment.
 4. **Autonomy is earned and lost on metrics.** Each level of the ladder needs four weeks at its thresholds. One escaped defect in a tier drops that tier back a level.
 
