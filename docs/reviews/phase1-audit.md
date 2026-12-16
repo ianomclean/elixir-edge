@@ -5,7 +5,7 @@
 | Date | 2026-12-10 |
 | Commit audited | `a713f95` (`main`) |
 | Auditor | Claude Code (Opus 5.5), acting as an independent reviewer at Ian's request |
-| Checked against | Constitution v1.0.0, `CLAUDE.md`, `factory/policy.yml`, `docs/Playbook.md` ("Gates on every PR"), ADR-0003, ADR-0005, OWASP ASVS 4.0 Level 2, OWASP Top 10 CI/CD Security Risks |
+| Checked against | Constitution v1.0.0, `CLAUDE.md`, `factory/policy.yml`, `docs/playbook.md` ("Gates on every PR"), ADR-0003, ADR-0005, OWASP ASVS 4.0 Level 2, OWASP Top 10 CI/CD Security Risks |
 | Scope | Every file in the repository, the live GitHub settings (ruleset, environments, Actions policy, security features), recent workflow runs, and the open follow-up issues |
 
 > AI-written report. Every finding below was checked against the code, the GitHub API or a workflow log, and the

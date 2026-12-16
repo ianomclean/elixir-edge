@@ -16,7 +16,7 @@ All game API calls go through one client module, from background jobs only, unde
 5 requests/second with backoff.
 
 ### IV. Validate Before Storing
-Every API response is validated with Zod before it is stored.
+Every API response is validated with Zod before it is stored in any table the app reads. One exception: a response that fails validation may be kept unparsed, up to 1 MB, in a separate quarantine for at most 30 days. Only two things may read it: the replay job, which validates it again before storing anything; and the project owner, to make a test fixture with all player names and tags replaced. It is never shown in the app, sent to error tracking, or given to an agent with names or tags intact.
 
 ### V. Battles Stored Once
 Battles are stored once each (de-duplicated by battle time and both player tags); raw JSON is
@@ -64,4 +64,4 @@ Vitest (workerd), Playwright, Stryker · pnpm with minimumReleaseAge.
 - Ian owns this constitution, CLAUDE.md and factory/policy.yml (tier 3).
 - Changes are proposed by PR with a reason and measured by the agent eval set before adoption.
 
-**Version**: 1.0.0 | **Ratified**: 2026-12-05 | **Last Amended**: 2026-12-05
+**Version**: 1.1.0 | **Ratified**: 2026-12-05 | **Last Amended**: 2026-12-16
