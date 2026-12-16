@@ -11,12 +11,6 @@ through the API client. Store every battle once (de-duplicated by battle time an
 snapshots. Keep raw JSON for 30 days. Ping Healthchecks after each successful run. Acceptance: no duplicate battles when
 the same battle appears in several logs; a missed run is alerted within 2 hours."
 
-## Dependency: constitution amendment
-
-FR-018 (quarantining responses that fail validation) needs principle IV of the constitution amended to allow it. The
-owner amends the constitution (tier 3) in a separate PR. Until that is merged, FR-018 MUST NOT be implemented, and a
-response that fails validation is not stored at all.
-
 ## Clarifications
 
 ### Session 2026-12-16
@@ -37,7 +31,7 @@ These three could not be answered from those sources and were decided by the own
   order-independent, so a 2v2 battle with a clanmate is still stored once.
 - Q: How long are opponents' names and tags kept in stored battles? → A: As long as the battle itself.
 - Q: Is the raw JSON of a response that fails validation kept for replay? → A: Yes: kept unparsed and quarantined for
-  30 days, read only by a replay after the schema is fixed. Requires the constitution amendment above.
+  30 days, read only by a replay after the schema is fixed. Allowed by constitution 1.1.0, principle IV.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -198,7 +192,7 @@ check only the older ones are gone; replay a kept raw response and check it prod
 - **FR-018**: A response that fails validation MUST be kept unparsed in a quarantine, with its endpoint, tag, fetch time
   and validation issues, up to 1 MB per response. Quarantined responses MUST be deleted 30 days after fetch, MUST NOT
   be read by anything except a replay run after the schema is fixed, and a replay MUST validate them against the
-  current schema before storing anything (FR-004, FR-010). Depends on the constitution amendment above.
+  current schema before storing anything (FR-004, FR-010). Allowed by constitution 1.1.0, principle IV.
 
 ### Key Entities *(include if feature involves data)*
 

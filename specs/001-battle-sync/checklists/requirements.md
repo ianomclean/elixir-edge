@@ -33,6 +33,6 @@
 
 - Three questions (2v2 battle identity, opponent data retention, raw JSON of invalid responses) could not be answered
   from issue #37, docs/Playbook.md or docs/product/. The owner decided them on the spec PR; they are recorded under
-  Clarifications. FR-018 depends on a constitution amendment to principle IV.
+  Clarifications. FR-018 is allowed by constitution 1.1.0, principle IV.
 - The spec names the health check, error tracking and the single API client because the issue and the constitution
   require them; no stack, library or storage technology is named.
