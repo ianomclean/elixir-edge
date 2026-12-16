@@ -15,6 +15,8 @@ const CardSchema = z.looseObject({
 const PlayerCardSchema = CardSchema.extend({
   level: z.number().int(),
   maxLevel: z.number().int(),
+  /** 1: played in the Evolution slot, 2: the Hero slot (research.md R9). Absent otherwise. */
+  evolutionLevel: z.number().int().optional(),
 });
 
 const ClanRefSchema = z.looseObject({ tag: Tag, name: z.string(), badgeId: z.number().int() });
@@ -30,6 +32,13 @@ export const PlayerSchema = z.looseObject({
   clan: ClanRefSchema.optional(),
   currentDeck: z.array(PlayerCardSchema),
   cards: z.array(PlayerCardSchema),
+  currentPathOfLegendSeasonResult: z
+    .looseObject({
+      leagueNumber: z.number().int(),
+      trophies: z.number().int(),
+      rank: z.number().int().nullable(),
+    })
+    .optional(),
 });
 
 const BattlePlayerSchema = z.looseObject({
@@ -38,6 +47,9 @@ const BattlePlayerSchema = z.looseObject({
   crowns: z.number().int(),
   cards: z.array(PlayerCardSchema),
   clan: ClanRefSchema.optional(),
+  startingTrophies: z.number().int().optional(),
+  /** Trophy or Path of Legends change. */
+  trophyChange: z.number().int().optional(),
 });
 
 export const BattleSchema = z.looseObject({
@@ -46,6 +58,8 @@ export const BattleSchema = z.looseObject({
   gameMode: z.looseObject({ id: z.number().int(), name: z.string() }),
   team: z.array(BattlePlayerSchema).min(1),
   opponent: z.array(BattlePlayerSchema).min(1),
+  /** Boat battles only: whether the owner's side won. */
+  boatBattleWon: z.boolean().optional(),
 });
 
 export const BattleLogSchema = z.array(BattleSchema);
@@ -108,6 +122,7 @@ export const PathOfLegendPlayersSchema = z.looseObject({
 
 export type Player = z.infer<typeof PlayerSchema>;
 export type Battle = z.infer<typeof BattleSchema>;
+export type BattleLog = z.infer<typeof BattleLogSchema>;
 export type Clan = z.infer<typeof ClanSchema>;
 export type CurrentRiverRace = z.infer<typeof CurrentRiverRaceSchema>;
 export type Cards = z.infer<typeof CardsSchema>;

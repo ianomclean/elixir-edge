@@ -59,6 +59,45 @@ export class GameApiValidationError extends Error {
   }
 }
 
+/** A validation issue without the offending value or message, safe to log and store (R3). */
+export interface ValidationIssue {
+  path: (string | number)[];
+  code: string;
+}
+
+/**
+ * A fetch that returned 2xx. `raw` is the exact response text, for keeping (FR-009) or
+ * quarantining (FR-018). It is never attached to an Error, so it can't reach error tracking.
+ */
+export type FetchResult<T> =
+  | { ok: true; data: T; raw: string; fetchedAt: string }
+  | { ok: false; issues: ValidationIssue[]; raw: string; fetchedAt: string };
+
+/** Reduces Zod issues to path and code only. */
+export function toValidationIssues(issues: readonly z.core.$ZodIssue[]): ValidationIssue[] {
+  return issues.map((issue) => ({
+    path: issue.path.map((key) => (typeof key === "number" ? key : String(key))),
+    code: issue.code,
+  }));
+}
+
+/** Validates response text: JSON first, then the schema. */
+export function validateRaw<S extends z.ZodType>(
+  schema: S,
+  raw: string,
+): { ok: true; data: z.infer<S> } | { ok: false; issues: ValidationIssue[] } {
+  let json: unknown;
+  try {
+    json = JSON.parse(raw);
+  } catch {
+    return { ok: false, issues: [{ path: [], code: "invalid_json" }] };
+  }
+  const parsed = schema.safeParse(json);
+  return parsed.success
+    ? { ok: true, data: parsed.data }
+    : { ok: false, issues: toValidationIssues(parsed.error.issues) };
+}
+
 export interface GameApiClientOptions {
   /** e.g. https://proxy.royaleapi.dev/v1 (from config, ADR-0002). */
   baseUrl: string;
@@ -71,6 +110,8 @@ export interface GameApiClientOptions {
   maxRetries?: number;
   /** First backoff delay after a 429; doubles each retry. Default 1000 ms. */
   baseBackoffMs?: number;
+  /** Clock for fetch times. Default: the current time. */
+  now?: () => Date;
 }
 
 export type GameApiClient = ReturnType<typeof createGameApiClient>;
@@ -81,6 +122,7 @@ export function createGameApiClient(options: GameApiClientOptions) {
   const minIntervalMs = options.minIntervalMs ?? 250;
   const maxRetries = options.maxRetries ?? 3;
   const baseBackoffMs = options.baseBackoffMs ?? 1000;
+  const now = options.now ?? (() => new Date());
   let nextSlot = 0;
 
   const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
@@ -93,9 +135,8 @@ export function createGameApiClient(options: GameApiClientOptions) {
     if (start > t) await sleep(start - t);
   }
 
-  // `toPath` runs inside the promise, so an invalid tag rejects rather than throwing synchronously.
-  async function get<S extends z.ZodType>(toPath: () => string, schema: S): Promise<z.infer<S>> {
-    const path = toPath();
+  // Fetches a path with throttling and 429 backoff; returns the body text of a 2xx response.
+  async function getText(path: string): Promise<{ raw: string; fetchedAt: string }> {
     for (let attempt = 0; ; attempt++) {
       await throttle();
       const res = await doFetch(`${baseUrl}${path}`, {
@@ -107,13 +148,37 @@ export function createGameApiClient(options: GameApiClientOptions) {
         continue;
       }
       if (!res.ok) throw new GameApiError(res.status, path);
-      const parsed = schema.safeParse(await res.json());
-      if (!parsed.success) throw new GameApiValidationError(path, parsed.error.issues);
-      return parsed.data;
+      return { raw: await res.text(), fetchedAt: now().toISOString() };
     }
   }
 
+  // `toPath` runs inside the promise, so an invalid tag rejects rather than throwing synchronously.
+  async function get<S extends z.ZodType>(toPath: () => string, schema: S): Promise<z.infer<S>> {
+    const path = toPath();
+    const { raw } = await getText(path);
+    const parsed = schema.safeParse(JSON.parse(raw));
+    if (!parsed.success) throw new GameApiValidationError(path, parsed.error.issues);
+    return parsed.data;
+  }
+
+  // Like `get`, but returns the raw text and a validation result instead of throwing on invalid data.
+  async function fetchWithRaw<S extends z.ZodType>(
+    toPath: () => string,
+    schema: S,
+  ): Promise<FetchResult<z.infer<S>>> {
+    const { raw, fetchedAt } = await getText(toPath());
+    const result = validateRaw(schema, raw);
+    return result.ok
+      ? { ok: true, data: result.data, raw, fetchedAt }
+      : { ok: false, issues: result.issues, raw, fetchedAt };
+  }
+
   return {
+    /** For battle sync: the owner's battle log with its raw body (research.md R3). */
+    fetchBattleLog: (tag: string) =>
+      fetchWithRaw(() => `/players/${encodeTag(tag)}/battlelog`, BattleLogSchema),
+    /** For battle sync: the player profile with its raw body. */
+    fetchPlayer: (tag: string) => fetchWithRaw(() => `/players/${encodeTag(tag)}`, PlayerSchema),
     getPlayer: (tag: string) => get(() => `/players/${encodeTag(tag)}`, PlayerSchema),
     getBattleLog: (tag: string) =>
       get(() => `/players/${encodeTag(tag)}/battlelog`, BattleLogSchema),
