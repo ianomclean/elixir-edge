@@ -11,25 +11,11 @@ through the API client. Store every battle once (de-duplicated by battle time an
 snapshots. Keep raw JSON for 30 days. Ping Healthchecks after each successful run. Acceptance: no duplicate battles when
 the same battle appears in several logs; a missed run is alerted within 2 hours."
 
-## Open questions for the owner
+## Dependency: constitution amendment
 
-These could not be answered from issue #37, `docs/Playbook.md` or `docs/product/`. Each has a provisional default so
-planning can start; please confirm or change it before the spec is approved.
-
-1. **How should 2v2 battles be identified and stored?** (FR-016) The rule "battle time and both players' tags" assumes
-   two players; a 2v2 battle has four. Options: (a) time plus all four tags, order-independent; (b) time plus the
-   owner's team's tags; (c) don't store 2v2 battles in v1. *Provisional default: (a), so a 2v2 battle with a clanmate
-   is still stored once.*
-2. **How long are opponents' names and tags kept in stored battles?** (FR-017) The 90-day deletion rule covers people
-   who leave the clan; opponents were never members, and the docs only say the app "keeps only what it needs".
-   Options: (a) as long as the battle; (b) name and tag removed after 90 days, the rest of the battle kept; (c) tag
-   only, never the name. *Provisional default: (a) for v1, recorded as a privacy decision for the owner.*
-3. **Should the raw JSON of a response that fails validation be kept for replay?** (FR-004, FR-009) The playbook's risk
-   table relies on raw JSON "kept 30 days for replay" when a game update changes data shapes, which is exactly when
-   validation fails; the constitution (IV) says every response is validated before it is stored. Options: (a) store
-   nothing from an invalid response; (b) keep the invalid raw response only, for 30 days, quarantined so nothing reads
-   it except a replay after the schema is fixed. *Provisional default: (a), the constitution's reading, until the owner
-   decides.*
+FR-018 (quarantining responses that fail validation) needs principle IV of the constitution amended to allow it. The
+owner amends the constitution (tier 3) in a separate PR. Until that is merged, FR-018 MUST NOT be implemented, and a
+response that fails validation is not stored at all.
 
 ## Clarifications
 
@@ -44,10 +30,14 @@ Answered from issue #37, `docs/Playbook.md` and `docs/product/` only.
 - Q: Which battles are stored, and how is the game mode recorded? → A: All battle types are stored; each is classified
   as ladder or Path of Legends, war, or other, the modes the deck doctor reports by (playbook, "How the deck doctor
   finds weaknesses").
-- Q: How should 2v2 battles be identified? → A: Not answerable from the sources; Open Question 1.
-- Q: How long are opponents' details kept? → A: Not answerable from the sources; Open Question 2.
-- Q: Is raw JSON kept for a response that fails validation? → A: Not answerable from the sources (they conflict with
-  the constitution); Open Question 3.
+
+These three could not be answered from those sources and were decided by the owner on the spec PR:
+
+- Q: How should 2v2 battles be identified and stored? → A: By battle time plus all four players' tags,
+  order-independent, so a 2v2 battle with a clanmate is still stored once.
+- Q: How long are opponents' names and tags kept in stored battles? → A: As long as the battle itself.
+- Q: Is the raw JSON of a response that fails validation kept for replay? → A: Yes: kept unparsed and quarantined for
+  30 days, read only by a replay after the schema is fixed. Requires the constitution amendment above.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -72,8 +62,11 @@ check the stored battles: each battle appears exactly once, with all its details
    **Then** exactly 30 distinct battles are stored.
 4. **Given** the same battle appears in two different players' logs (for example a battle between two clanmates, once
    F2 also syncs clanmates' logs), **When** both logs are synced, **Then** the battle is stored once.
-5. **Given** a battle log response that fails validation, **When** the run processes it, **Then** nothing from that
-   response is stored, the run is recorded as failed, and previously stored battles are untouched.
+5. **Given** a battle log response that fails validation, **When** the run processes it, **Then** no battles are stored
+   from it, the raw response is quarantined, the run is recorded as failed, and previously stored battles are
+   untouched.
+6. **Given** a quarantined battle log and a schema fixed to accept it, **When** the quarantined response is replayed,
+   **Then** its battles are stored once each, including battles that have since left the game's last-25 window.
 
 ---
 
@@ -149,14 +142,16 @@ check only the older ones are gone; replay a kept raw response and check it prod
   it records how many of the fetched battles were new; if all 25 are new, a possible gap is logged as a warning.
 - The API returns HTTP 429: the client backs off and retries; if retries are exhausted the run fails (User Story 2).
 - The API returns 403 (key or proxy IP problem) or a 5xx: the run fails and is reported.
-- A response fails validation (for example after a game update changes data shapes): nothing from that response is
-  stored, and the run fails loudly rather than storing partial or guessed data.
+- A response fails validation (for example after a game update changes data shapes): no battles or snapshots are
+  stored from it, its raw JSON is quarantined (FR-018), and the run fails loudly rather than storing partial or guessed
+  data.
+- A response that fails validation is larger than the quarantine size limit: it is not kept; only its path, size and
+  issue count are reported.
 - A run overlaps the next scheduled run, or two runs process the same log at once: the result is still one copy of each
   battle.
 - Battle types seen in the spike (ladder/Path of Legends, river race duels and PvP, boat battles, trail and others) are
   all stored; only the mode label differs.
-- Battles with more than two players (2v2): see Open Question 1.
-- A response fails validation: whether its raw JSON is kept is Open Question 3.
+- 2v2 battles: identified by battle time plus all four players' tags, in any order (FR-016).
 - Battle times are stored in UTC; the same battle must yield the same identity whichever log it came from.
 - Profile fetch succeeds but battle log fetch fails in the same run, or the reverse: whatever validated successfully is
   stored, and the run as a whole counts as failed.
@@ -171,7 +166,8 @@ check only the older ones are gone; replay a kept raw response and check it prod
 - **FR-003**: All game data MUST be fetched through the project's single game API client, which normalises tags, stays
   under 5 requests per second and backs off on HTTP 429.
 - **FR-004**: Every response MUST be validated against its schema before anything derived from it is stored; a response
-  that fails validation MUST NOT produce stored battles or snapshots.
+  that fails validation MUST NOT produce stored battles or snapshots. Its only permitted storage is quarantine
+  (FR-018).
 - **FR-005**: Each battle MUST be stored exactly once, identified by its battle time and the tags of both players. The
   identity MUST be the same whichever player's log the battle came from (the order of the two tags does not matter), so
   that F2's clanmate logs de-duplicate against the owner's.
@@ -195,9 +191,14 @@ check only the older ones are gone; replay a kept raw response and check it prod
 - **FR-014**: Each run MUST log how many battles it fetched and how many were new, and MUST warn when every fetched
   battle was new (a possible gap beyond the 25-battle window).
 - **FR-015**: Tests MUST use recorded fixtures with synthetic names and tags; no test or CI job may call the real API.
-- **FR-016**: 2v2 battles MUST be [NEEDS CLARIFICATION: identified and stored how? See Open Question 1.]
-- **FR-017**: Opponents' names and tags in stored battles MUST be retained for [NEEDS CLARIFICATION: how long? See
-  Open Question 2.]
+- **FR-016**: 2v2 battles MUST be stored, identified by battle time plus all four players' tags, order-independent, so
+  that the same 2v2 battle from any participant's log is stored once.
+- **FR-017**: Opponents' names and tags in stored battles MUST be kept as long as the battle itself. (The 90-day
+  deletion rule for former clan members is F2's.)
+- **FR-018**: A response that fails validation MUST be kept unparsed in a quarantine, with its endpoint, tag, fetch time
+  and validation issues, up to 1 MB per response. Quarantined responses MUST be deleted 30 days after fetch, MUST NOT
+  be read by anything except a replay run after the schema is fixed, and a replay MUST validate them against the
+  current schema before storing anything (FR-004, FR-010). Depends on the constitution amendment above.
 
 ### Key Entities *(include if feature involves data)*
 
@@ -208,6 +209,8 @@ check only the older ones are gone; replay a kept raw response and check it prod
   levels, current deck. Append-only, timestamped in UTC.
 - **Raw response**: The unmodified response of one fetch, with what was fetched (endpoint and tag) and when. Kept 30
   days for replay.
+- **Quarantined response**: A raw response that failed validation, with its endpoint, tag, fetch time and validation
+  issues. Kept 30 days; read only by replay. Never shown on a screen.
 - **Sync run**: One execution of the job: start and end time, outcome, battles fetched, battles new, error cause if
   failed. Recorded so failures are visible beyond the queue's 24-hour message retention.
 
@@ -240,8 +243,9 @@ check only the older ones are gone; replay a kept raw response and check it prod
   and both players' tags"; the constitution takes precedence and the two agree for 1v1 battles.
 - The health-check schedule and grace period are set by the owner in the monitoring service (period 15 minutes, grace
   chosen so the alert fires within 2 hours). This is a manual step outside the repository and is listed in the plan.
-- A response that fails validation is not stored, even as raw JSON (provisional, Open Question 3). The failure details
-  (path and issue count) go to error tracking instead.
+- The quarantine also gives the sample needed to record a new synthetic fixture when a game update breaks validation;
+  names and tags are replaced before it becomes a fixture.
+- Error tracking gets only the path and issue count of a validation failure, never the response body.
 - Alerts on API error rates (429/5xx above 5% for an hour, 403 at once) and free-tier headroom are monitoring
   features described in the playbook, outside F1's acceptance criteria.
 - No screen is part of F1; it produces stored data for later features.

@@ -13,7 +13,7 @@
 
 ## Requirement Completeness
 
-- [ ] No [NEEDS CLARIFICATION] markers remain
+- [x] No [NEEDS CLARIFICATION] markers remain
 - [x] Requirements are testable and unambiguous
 - [x] Success criteria are measurable
 - [x] Success criteria are technology-agnostic (no implementation details)
@@ -31,7 +31,8 @@
 
 ## Notes
 
-- Three questions (2v2 battle identity, opponent data retention, raw JSON of invalid responses) cannot be answered from issue #37,
-  docs/Playbook.md or docs/product/. They are listed as open questions at the top of the spec for the owner.
+- Three questions (2v2 battle identity, opponent data retention, raw JSON of invalid responses) could not be answered
+  from issue #37, docs/Playbook.md or docs/product/. The owner decided them on the spec PR; they are recorded under
+  Clarifications. FR-018 depends on a constitution amendment to principle IV.
 - The spec names the health check, error tracking and the single API client because the issue and the constitution
   require them; no stack, library or storage technology is named.
