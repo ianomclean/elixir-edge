@@ -2,8 +2,14 @@
 // INSERT … ON CONFLICT DO NOTHING per run. An existing battle, including one whose other players'
 // tags were deleted, is left exactly as it is, so overlapping logs, concurrent runs and replays
 // never duplicate or change a battle.
+import type { Battle } from "../ingest/schemas";
 import { computeBattleId } from "./battle-id";
-import type { BattleFields, NormalisedBattle, PlayerFields } from "./normalise";
+import {
+  normaliseBattle,
+  type BattleFields,
+  type NormalisedBattle,
+  type PlayerFields,
+} from "./normalise";
 
 export interface StoredBattle {
   battle: BattleFields & { battleId: string; storedAt: string };
@@ -78,4 +84,18 @@ export async function storeBattles(
   const results = await db.batch(statements);
   const added = battleIndexes.filter((i) => (results[i]?.meta.changes ?? 0) > 0).length;
   return { fetched: battles.length, new: added };
+}
+
+/** Normalises, identifies and stores a validated battle log (the job's and replay's one path). */
+export async function storeBattleLog(
+  db: D1Database,
+  key: CryptoKey,
+  ownerTag: string,
+  log: readonly Battle[],
+  storedAt: string,
+): Promise<{ fetched: number; new: number }> {
+  const battles = await Promise.all(
+    log.map((b) => identifyBattle(key, normaliseBattle(b, ownerTag), storedAt)),
+  );
+  return storeBattles(db, battles);
 }
