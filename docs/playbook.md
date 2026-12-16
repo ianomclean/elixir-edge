@@ -134,7 +134,7 @@ A fan-made companion app is allowed under Supercell's [Fan Content Policy](https
 The factory replaces line-by-line human review with machine-checkable evidence, and spends your attention only where risk is. It rests on four rules:
 
 1. **Evidence over review.** A PR merges because it carries proof: tests, mutation score, scans, contract diff and two independent agent reviews against the spec.
-2. **Agents never own their gates.** Workflows, thresholds, the constitution, `CLAUDE.md` and `factory/policy.yml` are tier 3: agents can propose changes to them, but never merge them.
+2. **Agents never own their gates.** Workflows, thresholds, the constitution, `CLAUDE.md` and `factory/policy.yml` are tier 3: agents can propose changes to them only when the owner asks directly in a session prompt, and never merge them.
 3. **Least privilege for agents.** No production credentials, no API key, no real player data in tests. The deploy token lives only in a GitHub `production` environment.
 4. **Autonomy is earned and lost on metrics.** Each level of the ladder needs four weeks at its thresholds. One escaped defect in a tier drops that tier back a level.
 
@@ -144,11 +144,13 @@ The factory replaces line-by-line human review with machine-checkable evidence, 
 | --- | --- | --- | --- | --- |
 | Spec writer | Claude Code cloud session | You open an issue labelled `idea` | Draft `spec.md` and open a PR | Merge; touch code |
 | Planner | Cloud session | Spec PR merged | Write `plan.md` and `tasks.md`; open one issue per task labelled `ready` | Merge; change the spec |
-| Implementer | Cloud session, auto-fix on | Issue labelled `ready` | Branch, write code and tests, open a PR, fix its own CI failures | Merge; edit tier-3 files; read secrets |
+| Implementer | Cloud session, auto-fix on | Issue labelled `ready` | Branch, write code and tests, open a PR, fix its own CI failures | Merge; edit tier-3 files unless the owner asks directly in a session prompt; read secrets |
 | Reviewer | claude-code-action | PR opened or updated | Check the diff against the spec and constitution; approve or request changes | Push code |
 | Security reviewer | claude-code-action, security prompt | PR opened or updated | Check against ASVS L2, the fan-content rules and the threat model | Push code |
 | Maintainer | Weekly scheduled Action | Cron | Triage Renovate PRs, quarantine flaky tests, fix docs drift | Merge tier 2+ |
 | Ops | Action on an alert webhook | Healthchecks or Sentry alert | Read the runbook, gather evidence, open an incident issue | Deploy, roll back, change data |
+
+The implementer normally takes one task per branch and PR; a feature PR covering all of one feature's ready tasks is allowed only on the owner's direct request, as `CLAUDE.md` describes.
 
 ### Risk tiers
 

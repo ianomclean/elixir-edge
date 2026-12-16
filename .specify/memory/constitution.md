@@ -33,8 +33,10 @@ fact.
 No secrets in code, tests, logs, issues or CI. Tests use recorded fixtures with synthetic names
 and tags.
 
-### IX. Tier-3 Files Are Off-Limits to Agents
-Agents never modify files classified as tier 3 in factory/policy.yml.
+### IX. Only the Owner Approves Tier-3 Changes
+Agents may draft changes to files classified as tier 3 in factory/policy.yml only when the owner
+asks directly in a session prompt. Only the owner approves and merges them; agent approvals never
+count.
 
 ### X. Authenticated, Fail Closed
 Every request is authenticated by Cloudflare Access and re-validated in the API (fail closed).
@@ -64,4 +66,4 @@ Vitest (workerd), Playwright, Stryker · pnpm with minimumReleaseAge.
 - Ian owns this constitution, CLAUDE.md and factory/policy.yml (tier 3).
 - Changes are proposed by PR with a reason and measured by the agent eval set before adoption.
 
-**Version**: 1.1.0 | **Ratified**: 2026-12-05 | **Last Amended**: 2026-12-16
+**Version**: 1.2.0 | **Ratified**: 2026-12-05 | **Last Amended**: 2026-12-16
