@@ -14,7 +14,7 @@ import {
 } from "./client";
 import { normaliseProfile, storeSnapshot } from "./profile";
 import { isUnchanged, keepRaw, quarantine, type Endpoint } from "./raw-store";
-import { replayQuarantine, type ReplaySchemas } from "./replay";
+import { replayQuarantine, replayRaw, type ReplaySchemas } from "./replay";
 import { runRetention } from "./retention";
 
 export type SyncErrorKind =
@@ -143,8 +143,14 @@ async function syncBattleLog(run: Run): Promise<void> {
       run.summary.battlesNew = 0;
       return;
     }
-    const storedAt = run.now().toISOString();
-    const counts = await storeBattleLog(run.db, run.key, run.ownerTag, result.data, storedAt);
+    // stored_at is the fetch time of the response a battle was first stored from, as in replay.
+    const counts = await storeBattleLog(
+      run.db,
+      run.key,
+      run.ownerTag,
+      result.data,
+      result.fetchedAt,
+    );
     // Kept after the battles, so a failed store is retried from the next poll, not skipped.
     await keepRaw(run.db, { ...ref, fetchedAt: result.fetchedAt, raw: result.raw });
     run.summary.battlesFetched = counts.fetched;
@@ -270,11 +276,20 @@ export async function runBattleSync(
     fail(run, { kind: "retention" });
   }
 
-  // Replay (research.md R6): retry the oldest quarantined response with the current schema.
+  // Replay (research.md R6): retry the oldest quarantined response with the current schema,
+  // then re-parse raw responses kept by an older parser version.
   try {
-    const replay = await replayQuarantine(db, { ...run, schemas: deps.schemas ?? {} });
-    if (replay?.replayed) {
-      log("log", "battle_sync.replayed", { source: replay.source, battlesNew: replay.battlesNew });
+    const replayDeps = { ...run, schemas: deps.schemas ?? {} };
+    const quarantined = await replayQuarantine(db, replayDeps);
+    if (quarantined?.replayed) {
+      log("log", "battle_sync.replayed", {
+        source: "quarantine",
+        battlesNew: quarantined.battlesNew,
+      });
+    }
+    const raw = await replayRaw(db, replayDeps);
+    if (raw.replayed > 0) {
+      log("log", "battle_sync.replayed", { source: "raw", battlesNew: raw.battlesNew });
     }
   } catch {
     fail(run, { kind: "storage" });
