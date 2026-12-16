@@ -182,8 +182,10 @@ screen, API route or error report exposes a raw response.
   battle time and tags are normalised before the battle ID is computed (tags uppercase, letter O as zero).
 - A battle whose other players' tags were deleted after 90 days appears again (for example in a clanmate's log under
   F2): it is matched by its battle ID and not stored again; the deleted tags are not restored (FR-006).
-- `BATTLE_ID_KEY` is changed or lost: new battle IDs no longer match stored ones, and battles whose tags are already
-  deleted can't be re-keyed. The key is therefore permanent once battles are stored (FR-019).
+- `BATTLE_ID_KEY` is compromised or lost: it is replaced, and a one-off job recomputes the battle IDs of battles that
+  still hold other players' tags, using the new key. Battles stored more than 90 days ago, whose tags are deleted, keep
+  their old IDs: they can no longer appear in a 25-battle log in practice, so a new duplicate of them is not expected
+  (FR-019).
 - `BATTLE_ID_KEY` is not set: the run fails and is reported; no battle is stored without a battle ID.
 - Profile fetch succeeds but battle log fetch fails in the same run, or the reverse: whatever validated successfully is
   stored, and the run as a whole counts as failed.
@@ -203,8 +205,8 @@ screen, API route or error report exposes a raw response.
 - **FR-005**: Each battle MUST be stored exactly once, identified by a battle ID: an HMAC-SHA-256 of the battle time
   plus the tags of all players in the battle, sorted, keyed with the Worker secret `BATTLE_ID_KEY` and computed when
   the battle is first stored. The battle ID MUST be permanent (never recomputed or changed, including after other
-  players' tags are deleted) and MUST be the same whichever
-  player's log the battle came from, so that F2's clanmate logs de-duplicate against the owner's.
+  players' tags are deleted), except by the one-off key-recovery job in FR-019, and MUST be the same whichever player's
+  log the battle came from, so that F2's clanmate logs de-duplicate against the owner's.
 - **FR-006**: Storing a battle that already exists MUST leave the stored battle unchanged and MUST NOT fail the run.
 - **FR-007**: Battles of every type MUST be stored. For each battle the system MUST store only these fields; any other
   field needs a change to this spec:
@@ -253,7 +255,9 @@ screen, API route or error report exposes a raw response.
   1.1.0, principle IV.
 - **FR-019**: `BATTLE_ID_KEY` MUST be held only as a Worker secret. It MUST NOT be logged, sent to error tracking,
   stored in the database, or put in code, tests, fixtures, CI or the preview seed; tests and previews use a synthetic
-  key. It MUST NOT be changed once battles have been stored (see Edge Cases).
+  key. It has no scheduled rotation. If it is ever compromised or lost, the recovery path is: replace it, then run a
+  one-off job that recomputes, with the new key, the battle IDs of battles that still hold other players' tags,
+  leaving battles older than 90 days as they are. The recovery job is not built in F1.
 
 ### Key Entities _(include if feature involves data)_
 
@@ -309,7 +313,10 @@ screen, API route or error report exposes a raw response.
   ID remains pseudonymised (not anonymous) personal data; it is read by nothing that displays it and deleted with the
   battle.
 - The owner creates `BATTLE_ID_KEY` as a Wrangler secret before battle sync is switched on (agents never handle
-  secrets), and the implementation adds it to the secrets list in `docs/architecture/README.md`.
+  secrets), keeps a copy of it in a password manager, and the implementation adds it to the secrets list in
+  `docs/architecture/README.md`.
+- If a compromised key is replaced, battles older than 90 days keep IDs made with the old key. Whoever holds the old
+  key could still test guessed tags against those IDs; this residual risk is accepted.
 - Deleting other players' tags 90 days after a battle is stored applies ADR-0003's 90-day bound (and constitution XII)
   to opponents and teammates who were never clan members.
 - Error tracking gets only the path and issue count of a validation failure, never the response body.
