@@ -31,9 +31,9 @@
 
 ## Notes
 
-- Six questions could not be answered from issue #61, docs/playbook.md or docs/product/. They are listed under "Open
-  questions for the owner" at the top of the spec, each with a suggested default that the spec uses until the owner
-  decides on the spec PR. No [NEEDS CLARIFICATION] markers are used.
+- Six questions could not be answered from issue #61, docs/playbook.md or docs/product/. The owner accepted the
+  suggested defaults on the spec PR, with additions for clanmates' battles and health checks; they are recorded under
+  Clarifications. No [NEEDS CLARIFICATION] markers are used.
 - Data minimisation follows the F1 spec: only listed fields are stored (FR-003, FR-004, FR-007 to FR-009, FR-011,
   FR-018), no player names outside the member record, and a non-member's data is deleted 90 days after they leave
   (FR-012 to FR-014, constitution XII).

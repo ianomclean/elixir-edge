@@ -4,37 +4,11 @@
 
 **Created**: 2026-12-16
 
-**Status**: Draft
+**Status**: Ready
 
 **Input**: Issue #61, "F2 Clan and river race sync": "Poll clan profile and members every 30 minutes, the current river
 race every 15 minutes on war days and hourly otherwise, the race log daily, and each member's battle log every 2 hours
 in jobs of 10 players. Delete non-members' data 90 days after they leave."
-
-## Open questions for the owner
-
-These could not be answered from issue #61, `docs/playbook.md` or `docs/product/`. Each has a suggested default, which
-the spec uses until the owner decides otherwise on the spec PR.
-
-1. **Which clan is synced?** The sources say "your clan" but not how it is identified. **Suggested default**: a
-   configured clan tag, set by the owner like the configured player tag. If the owner is not in the member list, a
-   warning is logged and the sync carries on (Assumptions).
-2. **How is "war day" decided for the river race cadence?** **Suggested default**: from the race period the game
-   reported in the latest stored race snapshot. A war or colosseum day means every 15 minutes; a training day means
-   hourly. With no stored snapshot, or one older than 2 hours, treat it as a war day (FR-006).
-3. **Which fields of clanmates' battles are stored, given no v1 screen yet names a use for them?** The playbook says
-   they "feed clan comparisons and the meta". **Suggested default**: exactly F1's battle field list (F1 FR-007), with
-   the changes in FR-011 so a battle the owner did not play can be stored; no names. A later feature that needs more
-   must change this spec.
-4. **What is kept from the race log?** The playbook asks for "finish positions over time" and "your clan's recent race
-   history". **Suggested default**: per finished race, each of the five clans' finish rank, name, tag and fame, plus
-   the clan's trophy change. No per-member participation from the race log (FR-009).
-5. **Path of Legends per member.** F5 shows each member's Path of Legends, but the members list does not include it,
-   and the issue does not poll member profiles. **Suggested default**: F2 does not fetch member profiles; F5's spec
-   decides how to get it (and adds the calls to the free-tier budget).
-6. **Health checks and alert windows for the F2 jobs.** The playbook names only the owner's 2-hour battle-sync alert.
-   **Suggested default**: one health check per F2 job (clan and members, river race, race log, member battles), each
-   alerting when no successful run has arrived for twice its longest interval: 1 hour, 2 hours, 48 hours and 4 hours
-   respectively (FR-016).
 
 ## Clarifications
 
@@ -69,6 +43,27 @@ only.
 - Q: May the client reuse a recent response instead of calling the API again? → A: Yes: the client caches each response
   for at least its polling interval (playbook, "Staying inside free limits"), so a retried or overlapping job within
   the interval makes no extra call (FR-001).
+
+These six could not be answered from those sources. The owner accepted the suggested defaults on the spec PR, with the
+additions noted:
+
+- Q: Which clan is synced? → A: A configured clan tag, set by the owner like the configured player tag. If the owner is
+  not in the member list, a warning is logged and the sync carries on (FR-002).
+- Q: How is "war day" decided for the river race cadence? → A: From the race period in the latest stored race
+  snapshot: a war or colosseum day means every 15 minutes, a training day hourly. With no snapshot from the last 2
+  hours, it is treated as a war day (FR-006).
+- Q: Which fields of clanmates' battles are stored? → A: Exactly F1's battle field list (F1 FR-007), with the changes
+  in FR-011 so a battle the owner did not play can be stored; no names. Added by the owner: a clanmate's stored battles
+  are deleted with the rest of their data 90 days after they leave the clan, and opponents in clanmates' battles follow
+  F1's rule: no names, tags deleted 90 days after the battle is stored (FR-011, FR-012, FR-014).
+- Q: What is kept from the race log? → A: Per finished race, each of the five clans' finish rank, name, tag and fame,
+  plus the clan's trophy change. No per-member participation (FR-009).
+- Q: How is each member's Path of Legends obtained, given the member list does not include it? → A: F2 does not fetch
+  member profiles; F5's spec decides how to get it and adds the calls to the free-tier budget.
+- Q: Which health checks and alert windows do the F2 jobs use? → A: One health check per F2 job, alerting when no
+  successful run has arrived for twice the job's longest interval. Added by the owner: the clan and members job reuses
+  the existing clan-sync check and its `HC_CLAN_SYNC_URL` secret; each check's name, period, grace and Worker secret
+  are listed in one table (FR-016).
 
 ## User Scenarios & Testing _(mandatory)_
 
@@ -146,9 +141,9 @@ days, run retention each time, and check the data is still there at 89 days and 
    having left at that fetch's time, and their data is kept for now.
 2. **Given** a player who left more than 90 days ago, **When** retention runs, **Then** their member record (name and
    tag), member snapshots and race participation records are deleted.
-3. **Given** the same player, **When** retention runs, **Then** their tag is removed from every stored battle; a
-   battle that then involves neither the owner nor any player whose data is still kept is deleted whole; battles
-   involving the owner keep all their fields except that tag.
+3. **Given** the same player, **When** retention runs, **Then** their stored battles are deleted, except battles that
+   the owner or another player whose data is still kept also played: those keep all their fields except the departed
+   player's tag.
 4. **Given** a player who left and rejoins within 90 days, **When** the next member list containing them is synced,
    **Then** the pending deletion is cancelled and their data is kept.
 5. **Given** a player whose data was deleted rejoins, **When** they are synced, **Then** they are treated as a new
@@ -267,7 +262,8 @@ race is stored once with the five clans' finishing figures.
   FR-006, FR-016), with only the fields F1 FR-007 lists, except: for a battle the owner did not play, the owner's tag
   and owner role are replaced by the tags of the clan members in it, and the result is recorded from the point of view
   of the clan member whose log it was first stored from; each side's crowns are stored either way. No player's name and
-  no clan name or tag is stored in a battle.
+  no clan name or tag is stored in a battle. Opponents in clanmates' battles follow F1's rule (F1 FR-017): their names
+  are never stored and their tags are deleted 90 days after the battle is stored.
 - **FR-012**: A player's tag in a stored battle MUST be kept: always, for the owner; while they are a clan member and
   until 90 days after they leave, for a clan member; and until 90 days after the battle was stored, for a player who
   was never a member (F1 FR-017). Whichever of these ends latest applies.
@@ -276,17 +272,26 @@ race is stored once with the five clans' finishing figures.
   empty, or has fewer than half as many members as the previous successful member list, MUST mark nobody as having
   left; the run MUST fail and be reported instead. A member who appears again before their data is deleted MUST have
   their leave time cleared.
-- **FR-014**: 90 days after a member left, retention MUST delete their member record, member snapshots and race
-  participation records, and remove their tag from every stored battle. A battle left with no player whose tag is still
-  kept, and not involving the owner, MUST be deleted whole. The owner's own data is never deleted by this rule.
+- **FR-014**: 90 days after a member left, retention MUST delete their member record, member snapshots, race
+  participation records and stored battles, with the rest of their data. A battle they played that the owner, or
+  another player whose data is still kept, also played MUST instead be kept with only the departed player's tag
+  removed. The owner's own data is never deleted by this rule.
   Deleted data MUST NOT be restored if the player rejoins.
 - **FR-015**: F2 MUST follow F1's raw-response and quarantine rules (F1 FR-004, FR-009, FR-010, FR-018): validate every
   response before storing; keep raw responses 30 days for replay only; quarantine invalid responses for 30 days; never
   show either in the app or send them to error tracking. Replaying MUST NOT create duplicate snapshots, races or battles.
 - **FR-016**: Each F2 job MUST send success and failure signals to its health check and report failures to error
   tracking as in F1 (F1 FR-011, FR-013), without secrets, response bodies, names or tags. Each check MUST alert the
-  owner when no successful run has arrived for twice the job's longest interval: clan and members 1 hour, river race 2
-  hours, race log 48 hours, member battles 4 hours.
+  owner when no successful run has arrived for twice the job's longest interval (period plus grace below). The member
+  battles run's jobs all signal the same check. Each check's address is held only as a Worker secret, as in F1.
+
+  | Job              | Healthchecks check     | Period     | Grace      | Alerts after | Worker secret                 |
+  | ---------------- | ---------------------- | ---------- | ---------- | ------------ | ----------------------------- |
+  | Clan and members | `clan-sync` (existing) | 30 minutes | 30 minutes | 1 hour       | `HC_CLAN_SYNC_URL` (existing) |
+  | River race       | `river-race-sync`      | 1 hour     | 1 hour     | 2 hours      | `HC_RIVER_RACE_SYNC_URL`      |
+  | Race log         | `race-log-sync`        | 1 day      | 1 day      | 48 hours     | `HC_RACE_LOG_SYNC_URL`        |
+  | Member battles   | `member-battle-sync`   | 2 hours    | 2 hours    | 4 hours      | `HC_MEMBER_BATTLE_SYNC_URL`   |
+
 - **FR-017**: Each run MUST be recorded with its kind, start and end time, outcome and counts (members listed, members
   joined and left, battles fetched and new) so failures are visible beyond the queue's 24-hour retention.
 - **FR-018**: Any data a v1 feature does not use MUST NOT be stored; a new field needs a change to this spec.
@@ -326,7 +331,7 @@ race is stored once with the five clans' finishing figures.
 
 ## Assumptions
 
-- The owner sets the clan tag as configuration, as with the player tag in F1 (open question 1). If the owner is not in
+- The owner sets the clan tag as configuration, as with the player tag in F1 (Clarifications). If the owner is not in
   the member list, a warning is logged and the sync continues.
 - The owner's own battles, profile snapshots and member snapshots are kept indefinitely, like F1's, whatever the
   owner's clan membership.
@@ -336,9 +341,10 @@ race is stored once with the five clans' finishing figures.
   and tags applies to players' clans in battles and is unchanged.
 - Raw and quarantined responses (for example other clans' participants and opponents' names) are kept only 30 days and
   read only by replay and the owner, as in F1.
-- Today's "when the war day ends" and F5's Path of Legends per member are left to those features' specs (open question
-  5); F2 stores the race period with each snapshot.
-- Health-check schedules and grace periods are set by the owner in the monitoring service; this is a manual step listed
-  in the plan.
+- Today's "when the war day ends" and F5's Path of Legends per member are left to those features' specs
+  (Clarifications); F2 stores the race period with each snapshot.
+- Health-check schedules and grace periods (FR-016) are set by the owner in the monitoring service; this is a manual
+  step listed in the plan. The owner creates the three new checks and their Worker secrets (agents never handle
+  secrets), and the implementation adds the secret names to the secrets list in `docs/architecture/README.md`.
 - The playbook's de-duplication "by time and opponent" is superseded by the constitution and F1's battle ID, as in F1.
 - No screen is part of F2; it produces stored data for F3, F5, F6 and F8.
