@@ -3,6 +3,7 @@ import { Hono } from "hono";
 import { accessAuth, type AccessVariables } from "./auth/access";
 import type { Env, JobMessage } from "./env";
 import { healthRoutes } from "./health";
+import { consumeJobs, scheduleJobs } from "./jobs";
 import { sentryOptions } from "./monitoring/sentry";
 import { monitoringRoutes } from "./monitoring/tunnel";
 import { noStore, securityHeaders } from "./security-headers";
@@ -31,24 +32,11 @@ app.all("*", async (c) => {
 const handler = {
   fetch: app.fetch,
 
-  // Cron every 15 minutes. Only logs for now; polling jobs come later.
-  scheduled(controller) {
-    console.log(
-      JSON.stringify({
-        event: "cron.tick",
-        cron: controller.cron,
-        scheduledTime: new Date(controller.scheduledTime).toISOString(),
-      }),
-    );
-  },
+  // Cron every 15 minutes: enqueues one battle-sync job (src/jobs.ts).
+  scheduled: (controller, env) => scheduleJobs(controller, env),
 
-  // No job kinds exist yet: log and acknowledge every message.
-  queue(batch) {
-    for (const message of batch.messages) {
-      console.log(JSON.stringify({ event: "queue.message", queue: batch.queue, id: message.id }));
-      message.ack();
-    }
-  },
+  // Runs each job, pings its health check, reports failures and acks every message.
+  queue: (batch, env) => consumeJobs(batch, env),
 } satisfies ExportedHandler<Env, JobMessage>;
 
 // Reports uncaught errors from every handler to Sentry, when SENTRY_DSN is set.
