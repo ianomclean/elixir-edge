@@ -1,0 +1,100 @@
+import { describe, expect, it } from "vitest";
+
+// Every recorded fixture must be synthetic (FR-015, constitution VIII): player and clan tags in the
+// #PQL range, player names "Test Player NNN" and clan names "Test Clan NN".
+const files = import.meta.glob("./*.json", { query: "?raw", import: "default", eager: true });
+
+const SYNC_FIXTURES = [
+  "battlelog-overlap-a.json",
+  "battlelog-overlap-b.json",
+  "battlelog-2v2.json",
+  "battlelog-2v2-opponent-view.json",
+  "battlelog-invalid.json",
+];
+
+const TAG_LIKE = /(?:#|%23)[0-9A-Z]{3,}/gi;
+const SYNTHETIC_TAG = /^(?:#|%23)PQL[0289PYLQGRJCUV]+$/;
+const SYNTHETIC_NAME = /^Test (?:Player \d{3}|Clan \d{2})$/;
+
+/** Problems in one fixture: non-synthetic tags anywhere, non-synthetic names of tagged objects. */
+function fixtureProblems(text: string): string[] {
+  const problems: string[] = [];
+  for (const match of text.matchAll(TAG_LIKE)) {
+    if (!SYNTHETIC_TAG.test(match[0].toUpperCase())) problems.push(`tag ${match[0]}`);
+  }
+  const walk = (value: unknown): void => {
+    if (Array.isArray(value)) {
+      value.forEach(walk);
+    } else if (value !== null && typeof value === "object") {
+      const record = value as Record<string, unknown>;
+      if ("tag" in record && "name" in record && !SYNTHETIC_NAME.test(String(record.name))) {
+        problems.push(`name ${JSON.stringify(record.name)}`);
+      }
+      Object.values(record).forEach(walk);
+    }
+  };
+  walk(JSON.parse(text));
+  return problems;
+}
+
+describe("recorded fixtures (apps/api/test/fixtures)", () => {
+  it("include the battle-sync fixtures", () => {
+    const names = Object.keys(files).map((path) => path.replace("./", ""));
+    expect(names).toEqual(expect.arrayContaining(SYNC_FIXTURES));
+  });
+
+  it.each(Object.entries(files))("%s holds only synthetic tags and names", (_path, text) => {
+    expect(fixtureProblems(text)).toEqual([]);
+  });
+});
+
+describe("fixtureProblems", () => {
+  it("flags a tag outside the #PQL range, raw or URL-encoded", () => {
+    expect(fixtureProblems('[{"tag":"#2YG92PQC2","name":"Test Player 001"}]')).toEqual([
+      "tag #2YG92PQC2",
+    ]);
+    expect(fixtureProblems('{"url":"/players/%239VRJ028J"}')).toEqual(["tag %239VRJ028J"]);
+  });
+
+  it("flags a player or clan name that isn't synthetic", () => {
+    expect(fixtureProblems('{"tag":"#PQL00000","name":"Real Person"}')).toEqual([
+      'name "Real Person"',
+    ]);
+  });
+
+  it("accepts synthetic tags and names, and ignores names of untagged objects (cards)", () => {
+    const ok = '{"tag":"#PQL00000","name":"Test Player 001","cards":[{"name":"Knight"}]}';
+    expect(fixtureProblems(ok)).toEqual([]);
+  });
+});
+
+describe("the 2v2 fixtures", () => {
+  it("hold one battle seen from both sides", () => {
+    const owner = JSON.parse(files["./battlelog-2v2.json"] ?? "[]") as Battle[];
+    const other = JSON.parse(files["./battlelog-2v2-opponent-view.json"] ?? "[]") as Battle[];
+    expect(owner).toHaveLength(1);
+    expect(other).toHaveLength(1);
+    expect(owner[0]?.team).toHaveLength(2);
+    expect(owner[0]?.opponent).toHaveLength(2);
+    expect(other[0]?.team).toEqual(owner[0]?.opponent);
+    expect(other[0]?.opponent).toEqual(owner[0]?.team);
+  });
+});
+
+describe("the overlap fixtures", () => {
+  it("are 25 battles each, overlapping by 20", () => {
+    const times = (name: string) =>
+      (JSON.parse(files[`./${name}`] ?? "[]") as Battle[]).map((b) => b.battleTime);
+    const a = times("battlelog-overlap-a.json");
+    const b = times("battlelog-overlap-b.json");
+    expect(a).toHaveLength(25);
+    expect(b).toHaveLength(25);
+    expect(b.filter((t) => a.includes(t))).toHaveLength(20);
+  });
+});
+
+interface Battle {
+  battleTime?: string;
+  team: unknown[];
+  opponent: unknown[];
+}
