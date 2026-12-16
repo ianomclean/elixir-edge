@@ -34,7 +34,7 @@ These three could not be answered from those sources and were decided by the own
   days. Only two things may read it: the replay job, which validates it again before storing anything; and the project
   owner, to make a test fixture with all player names and tags replaced. Allowed by constitution 1.1.0, principle IV.
 
-## User Scenarios & Testing *(mandatory)*
+## User Scenarios & Testing _(mandatory)_
 
 ### User Story 1 - Every battle I play is kept (Priority: P1)
 
@@ -157,7 +157,7 @@ check only the older ones are gone; replay a kept raw response and check it prod
 - Profile fetch succeeds but battle log fetch fails in the same run, or the reverse: whatever validated successfully is
   stored, and the run as a whole counts as failed.
 
-## Requirements *(mandatory)*
+## Requirements _(mandatory)_
 
 ### Functional Requirements
 
@@ -204,7 +204,7 @@ check only the older ones are gone; replay a kept raw response and check it prod
   sent to error tracking, or given to an agent with names or tags intact (FR-004, FR-010). Allowed by constitution
   1.1.0, principle IV.
 
-### Key Entities *(include if feature involves data)*
+### Key Entities _(include if feature involves data)_
 
 - **Battle**: One game, stored once. Identity: battle time plus both players' tags (order-independent). Holds type,
   mode, both sides' decks and card levels, crowns, trophy changes and result. Kept indefinitely (see FR-017 for
@@ -218,7 +218,7 @@ check only the older ones are gone; replay a kept raw response and check it prod
 - **Sync run**: One execution of the job: start and end time, outcome, battles fetched, battles new, error cause if
   failed. Recorded so failures are visible beyond the queue's 24-hour message retention.
 
-## Success Criteria *(mandatory)*
+## Success Criteria _(mandatory)_
 
 ### Measurable Outcomes
 
