@@ -35,8 +35,8 @@ only.
   minutes; the owner's battles reach storage through F1 and are de-duplicated by battle ID either way (FR-010).
 - Q: How long are clanmates' tags kept in stored battles? → A: While they are a member, and until 90 days after they
   leave (constitution XII). Players who were never members keep F1's rule: tag deleted 90 days after the battle is
-  stored (F1 FR-017). A battle that involved neither the owner nor any player whose data is still kept is deleted
-  whole (FR-012, FR-014).
+  stored (F1 FR-017). A departed member's battle that involved neither the owner, a current clan member nor a former
+  member still within their 90 days is deleted whole (FR-012, FR-014).
 - Q: What does "jobs of 10 players" mean for the free-tier limits? → A: Each job is one queue message making at most 10
   game API calls (one battle log per player), well under the 50 outbound calls a run may make (playbook, "Staying inside
   free limits"). The clan-and-members fetch (2 calls), the race fetch and the race-log fetch are each one job (FR-010).
@@ -142,8 +142,9 @@ days, run retention each time, and check the data is still there at 89 days and 
 2. **Given** a player who left more than 90 days ago, **When** retention runs, **Then** their member record (name and
    tag), member snapshots and race participation records are deleted.
 3. **Given** the same player, **When** retention runs, **Then** their stored battles are deleted, except battles that
-   the owner or another player whose data is still kept also played: those keep all their fields except the departed
-   player's tag.
+   the owner, a current clan member or a former member still within their 90 days also played: those keep all their
+   fields except the departed player's tag. A battle against a player who was never a member is deleted whole, even
+   if that opponent's tag is still within F1's 90-day window.
 4. **Given** a player who left and rejoins within 90 days, **When** the next member list containing them is synced,
    **Then** the pending deletion is cancelled and their data is kept.
 5. **Given** a player whose data was deleted rejoins, **When** they are synced, **Then** they are treated as a new
@@ -273,9 +274,10 @@ race is stored once with the five clans' finishing figures.
   left; the run MUST fail and be reported instead. A member who appears again before their data is deleted MUST have
   their leave time cleared.
 - **FR-014**: 90 days after a member left, retention MUST delete their member record, member snapshots, race
-  participation records and stored battles, with the rest of their data. A battle they played that the owner, or
-  another player whose data is still kept, also played MUST instead be kept with only the departed player's tag
-  removed. The owner's own data is never deleted by this rule.
+  participation records and stored battles, with the rest of their data. Only the owner, a current clan member, or a
+  former member still within their 90 days can keep a departed member's battle: a battle one of them also played MUST
+  instead be kept with only the departed player's tag removed. A player who was never a member never keeps one, even
+  while their own tag is within F1's 90-day window, so such a battle is deleted whole. The owner's own data is never deleted by this rule.
   Deleted data MUST NOT be restored if the player rejoins.
 - **FR-015**: F2 MUST follow F1's raw-response and quarantine rules (F1 FR-004, FR-009, FR-010, FR-018): validate every
   response before storing; keep raw responses 30 days for replay only; quarantine invalid responses for 30 days; never
@@ -348,3 +350,13 @@ race is stored once with the five clans' finishing figures.
   secrets), and the implementation adds the secret names to the secrets list in `docs/architecture/README.md`.
 - The playbook's de-duplication "by time and opponent" is superseded by the constitution and F1's battle ID, as in F1.
 - No screen is part of F2; it produces stored data for F3, F5, F6 and F8.
+
+## Notes for the plan
+
+From the security reviewer agent on the spec PR; the plan must cover both.
+
+1. The plan MUST state that raw and quarantined responses are kept only for replay and owner-made fixtures, are read
+   only by the replay job and the owner, and are deleted at 30 days, so the 90-day promise is not read as covering raw
+   data (FR-015).
+2. The plan MUST detect stale members, for example with a last-seen date per member, and treat a member not seen in the
+   API's member list for 90 days as having left even if the list never drops them (FR-013, FR-014).
