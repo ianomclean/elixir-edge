@@ -1,6 +1,6 @@
 # Threat model
 
-Status: **draft** (2026-12-20). Ian to review and adopt. The Security reviewer agent reads this file
+Status: **adopted** (2026-12-20) by Ian. The Security reviewer agent reads this file
 (`.github/workflows/agents.yml`).
 
 > AI-drafted from the code on `main` at F1 battle sync (#63 to #69). Every mitigation names the file that implements it;
@@ -15,17 +15,17 @@ Update this file whenever a change adds an asset, an entry point, an external se
 
 ## Threats with no mitigation
 
-Nothing in the repo addresses these yet. Each needs an owner decision: fix (open a task issue) or accept (record it here
-with the reason).
+Nothing in the repo prevents these. Ian decided each one on 2026-12-20: U2, U3 and U4 are to be fixed in a separate
+PR; U1, U5 and U6 are accepted, for the reason given.
 
-| # | STRIDE | Threat | Why nothing stops it | Impact |
-| --- | --- | --- | --- | --- |
-| U1 | Tampering | **The proxy, or anyone in front of the game API, alters responses**: invented battles, wrong trophies or results, stored as fact | `ingest/schemas.ts` checks shape, not truth. The response is not signed and nothing compares it with another source. ADR-0002 accepts that the proxy sees the key, not that it can change data | Wrong statistics (constitution VI); raw bodies kept 30 days show what was received but not whether it was true |
-| U2 | Denial of service | **A large `Retry-After` stalls the sync job.** `client.ts` sleeps for whatever the 429 says; the 10 s timeout covers the request, not the backoff | The cap the audit asked for (M4) was not added | The invocation runs until Cloudflare stops it; the message is retried up to 3 times, then dead-lettered. The missed ping makes Healthchecks alert, so it is noticed, not prevented |
-| U3 | Denial of service | **An oversized response.** `client.ts` reads the whole body with `res.text()`; only quarantine has a 1 MB cap, `raw_response` has none | No size limit on what is read or kept. The 10 s timeout bounds it only indirectly | Worker memory limit or D1 row-size errors; the run fails as `storage` and is retried next tick |
-| U4 | Tampering (CSRF) | **A cross-site page makes a signed-in user's browser POST to `/api/monitoring/tunnel`**, injecting fake error events into Sentry | `tunnel.ts` checks no `Origin` or `Sec-Fetch-Site` header, and has no token. Whether the browser sends the Access cookie on a cross-site POST depends on the Access application's SameSite setting, which is not in the repo (assumption 8) | Noise in Sentry and its quota. Low today, but **every future state-changing route inherits this** unless a shared check is added |
-| U5 | Information disclosure | **Deleted data stays restorable.** D1 Time Travel keeps point-in-time history, so other players' tags nulled at 90 days, and raw and quarantined bodies deleted at 30 days, can be restored for the Time Travel window afterwards | The retention job (`ingest/retention.ts`) deletes rows; it can't shorten Time Travel. Not mentioned in ADR-0003 or the runbook | Retention in constitution XII and ADR-0003 is longer in practice than written. Likely acceptable, but it should be stated |
-| U6 | Repudiation | **No record of owner reads of personal data**: `quarantine-export.ts`, or `wrangler d1 execute` against production | The app logs nothing about them. Cloudflare's account audit log may record API-token use (not checked) | Hard to show later who exported a quarantined body. Low while Ian is the only admin |
+| # | STRIDE | Threat | Why nothing stops it | Impact | Decision (2026-12-20) |
+| --- | --- | --- | --- | --- | --- |
+| U1 | Tampering | **The proxy, or anyone in front of the game API, alters responses**: invented battles, wrong trophies or results, stored as fact | `ingest/schemas.ts` checks shape, not truth. The response is not signed and nothing compares it with another source | Wrong statistics (constitution VI); raw bodies kept 30 days show what was received but not whether it was true | **Accepted.** ADR-0002 chose to trust the RoyaleAPI proxy as the only route to the official API |
+| U2 | Denial of service | **A large `Retry-After` stalls the sync job.** `client.ts` sleeps for whatever the 429 says; the 10 s timeout covers the request, not the backoff | The cap the audit asked for (M4) was not added | The invocation runs until Cloudflare stops it; the message is retried up to 3 times, then dead-lettered. The missed ping makes Healthchecks alert, so it is noticed, not prevented | **Fix** in a separate PR |
+| U3 | Denial of service | **An oversized response.** `client.ts` reads the whole body with `res.text()`; only quarantine has a 1 MB cap, `raw_response` has none | No size limit on what is read or kept. The 10 s timeout bounds it only indirectly | Worker memory limit or D1 row-size errors; the run fails as `storage` and is retried next tick | **Fix** in a separate PR |
+| U4 | Tampering (CSRF) | **A cross-site page makes a signed-in user's browser POST to `/api/monitoring/tunnel`**, injecting fake error events into Sentry | `tunnel.ts` checks no `Origin` or `Sec-Fetch-Site` header, and has no token | Noise in Sentry and its quota. Low today, but **every future state-changing route inherits this** unless a shared check is added | **Fix** in a separate PR: check `Origin`, whatever the Access cookie's SameSite setting |
+| U5 | Information disclosure | **Deleted data stays restorable.** D1 Time Travel can restore the database to any minute in the last **7 days** on Workers Free (this app's plan, ADR-0001; 30 days on Workers Paid). So other players' tags nulled at 90 days, and raw and quarantined bodies deleted at 30 days, stay restorable for up to 7 more days | Time Travel is always on, and Cloudflare documents no way to turn it off or shorten it ([Time Travel](https://developers.cloudflare.com/d1/reference/time-travel/), [D1 limits](https://developers.cloudflare.com/d1/platform/limits/), read 2026-12-20). The retention job (`ingest/retention.ts`) can't change it | In practice, tags are kept up to 97 days and raw bodies up to 37 days | **Accepted.** Only the owner's Cloudflare account can restore, and the extra 7 days can't be avoided on D1. Revisit if the plan changes to Workers Paid (30 days) |
+| U6 | Repudiation | **No record of owner reads of personal data**: `quarantine-export.ts`, or `wrangler d1 execute` against production | The app logs nothing about them. Cloudflare's account audit log may record API-token use (not checked) | Hard to show later who exported a quarantined body | **Accepted.** Ian is the single admin, so every such read is his |
 
 Partly mitigated threats with a known gap are in the main table below, with the gap named (M4 global rate limit, the
 unthrottled tunnel).
@@ -114,7 +114,7 @@ Paths are under `apps/api/` unless they start with `.github/`, `apps/web/` or `w
 | --- | --- | --- | --- | --- | --- |
 | T25 | Tampering | SSRF: the client picks where the tunnel sends | The target comes from the Worker's `SENTRY_DSN` only; the envelope's own DSN is overwritten | `src/monitoring/tunnel.ts` (`envelopeUrl`, `rewriteEnvelope`) | — |
 | T26 | Information disclosure | Personal data reaches Sentry from the browser or the Worker | Only `event` items are forwarded; user, request, breadcrumbs, extra and server name are dropped; tags and embedded names are redacted; the SDK collects no headers, cookies, bodies, query params or stack variables; events go through the Worker, so Sentry never sees the user's IP | `src/monitoring/sentry.ts`, `src/monitoring/tunnel.ts`, `apps/web/src/lib/monitoring.ts` | The envelope header (minus the DSN) is passed through unscrubbed; today the browser SDK puts no personal data there |
-| T27 | Spoofing, tampering | Fake events sent through the tunnel | Only callers who passed Access can reach it | `src/auth/access.ts` | Cross-site POSTs: **U4** |
+| T27 | Spoofing, tampering | Fake events sent through the tunnel | Only callers who passed Access can reach it | `src/auth/access.ts` | Cross-site POSTs: **U4** (fix planned) |
 | T28 | Denial of service | Floods use up the Sentry quota or Worker memory | 1 MB body cap; 404 when Sentry is off | `src/monitoring/tunnel.ts` | No rate limit; the body is read in full before the size check |
 | T29 | Information disclosure | The DSN reaches the browser | The browser gets a placeholder DSN and a boolean from `/api/monitoring/config` | `apps/web/src/lib/monitoring.ts`, `src/monitoring/tunnel.ts` | — |
 
@@ -122,7 +122,7 @@ Paths are under `apps/api/` unless they start with `.github/`, `apps/web/` or `w
 
 | # | STRIDE | Threat | Mitigation | Implemented in | Gap |
 | --- | --- | --- | --- | --- | --- |
-| T30 | Information disclosure | Other players' tags kept longer than ADR-0003 allows | Tags of non-owners set to NULL 90 days after the battle is stored, on every run; no name or clan columns | `src/ingest/retention.ts`, `src/db/schema.ts`, `test/ingest/retention.test.ts` | Time Travel: **U5** |
+| T30 | Information disclosure | Other players' tags kept longer than ADR-0003 allows | Tags of non-owners set to NULL 90 days after the battle is stored, on every run; no name or clan columns | `src/ingest/retention.ts`, `src/db/schema.ts`, `test/ingest/retention.test.ts` | Time Travel keeps 7 more days: **U5** (accepted) |
 | T31 | Information disclosure | Raw or quarantined bodies (real names and tags) leak | Deleted after 30 days; read only by `raw-store.ts` and `replay.ts`; never logged, returned by a route or attached to an `Error`; not in fixtures or the seed | `src/ingest/raw-store.ts`, `src/ingest/replay.ts`, `src/ingest/client.ts` (`FetchResult`), `test/architecture/raw-access.test.ts` | — |
 | T32 | Information disclosure | An exported quarantined body is committed or shared | Owner-only script; refuses any `--out` inside the repo (symlinks resolved); file mode 0600, never overwritten; redaction reminder; Gitleaks in CI | `scripts/quarantine-export.ts`, `scripts/quarantine-export.test.ts`, `.github/workflows/ci.yml` | The file on Ian's machine is his to delete |
 | T33 | Information disclosure | `BATTLE_ID_KEY` leaks | Imported once per run as a non-extractable `CryptoKey`; never logged, stored or put in an error; tests assert it is absent from logs and events | `src/battles/battle-id.ts`, `src/ingest/battle-sync.ts` (`SyncError` carries kind, status, endpoint, count only), `test/ingest/battle-sync-job.test.ts` | Residual risk of a leak is accepted (spec assumptions; runbook) |
@@ -132,7 +132,8 @@ Paths are under `apps/api/` unless they start with `.github/`, `apps/web/` or `w
 
 ## Delivery pipeline
 
-Carried over from the 2026-12-10 draft; statuses were **not** re-checked for this revision.
+Carried over from the 2026-12-10 draft; statuses were **not** re-checked for this revision. Phase 3's security check
+re-checks them.
 
 | # | STRIDE | Threat | Controls in place | Gaps (audit ID) |
 | --- | --- | --- | --- | --- |
@@ -161,7 +162,4 @@ These live outside the repo. They are true only if someone checks them. Record t
 6. Ian's GitHub and Cloudflare accounts use hardware-key or app-based 2FA.
 7. The GitHub environments `production`, `preview` and `preview-e2e` each allow deployments only from `main`.
    `preview` and `preview-e2e` were set on 2026-12-11 (#24).
-8. The Access applications' cookie setting: `SameSite=Lax` or `Strict` on `CF_Authorization` means a cross-site POST
-   carries no session, which closes most of U4.
-9. The Healthchecks checks for battle sync exist, match the 15-minute schedule and alert Ian.
-10. D1 Time Travel's retention window for `elixir-edge` (it depends on the Workers plan), for U5.
+8. The Healthchecks checks for battle sync exist, match the 15-minute schedule and alert Ian.
