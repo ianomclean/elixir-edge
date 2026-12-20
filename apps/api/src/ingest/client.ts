@@ -97,6 +97,56 @@ export class GameApiTimeoutError extends Error {
 }
 
 /**
+ * The largest response body the client reads, in bytes (U3). Also the cap on what raw-store.ts
+ * keeps as raw or quarantined, so nothing larger is ever stored.
+ */
+export const MAX_RESPONSE_BYTES = 1_048_576;
+
+/**
+ * A 2xx response whose body is over `MAX_RESPONSE_BYTES` (U3). The rest of the body is not read,
+ * and the run fails as an API error. Carries the path and the limit only, never any of the body.
+ */
+export class GameApiResponseTooLargeError extends Error {
+  constructor(
+    readonly path: string,
+    readonly limitBytes: number,
+  ) {
+    super(`Game API response for ${path} is over ${String(limitBytes)} bytes`);
+    this.name = "GameApiResponseTooLargeError";
+  }
+}
+
+/**
+ * Reads a body as UTF-8 text, as `res.text()` would, but stops and cancels it once it passes
+ * `limitBytes`. A `Content-Length` already over the limit is refused before reading; when the
+ * body is encoded that header is the compressed size, so only the count of read bytes is trusted.
+ */
+async function readCapped(res: Response, path: string, limitBytes: number): Promise<string> {
+  const declared = Number(res.headers.get("Content-Length"));
+  if (!res.headers.has("Content-Encoding") && declared > limitBytes) {
+    await res.body?.cancel();
+    throw new GameApiResponseTooLargeError(path, limitBytes);
+  }
+  if (!res.body) return "";
+  const reader = (res.body as ReadableStream<Uint8Array>).getReader();
+  const decoder = new TextDecoder();
+  const parts: string[] = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > limitBytes) {
+      await reader.cancel();
+      throw new GameApiResponseTooLargeError(path, limitBytes);
+    }
+    parts.push(decoder.decode(value, { stream: true }));
+  }
+  parts.push(decoder.decode());
+  return parts.join("");
+}
+
+/**
  * A 2xx response that wasn't JSON or didn't match its Zod schema. Carries the request path and
  * path-and-code issues only, never any part of the body, so it is safe to log or report.
  */
@@ -220,7 +270,8 @@ export function createGameApiClient(options: GameApiClientOptions) {
         return { retryAfterMs };
       }
       if (!res.ok) throw new GameApiError(res.status, path);
-      return { raw: await res.text(), fetchedAt: now().toISOString() };
+      const raw = await readCapped(res, path, MAX_RESPONSE_BYTES);
+      return { raw, fetchedAt: now().toISOString() };
     })();
     // Once the timeout has won, the aborted request's own rejection is expected: swallow it.
     request.catch(() => undefined);
