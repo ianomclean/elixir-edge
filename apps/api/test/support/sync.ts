@@ -25,7 +25,14 @@ export const message = (includeProfile = false): BattleSyncMessage => ({
   includeProfile,
 });
 
-export type Reply = string | { status: number; body?: string };
+/** A reply that never arrives: the request hangs until the client times out. */
+export const HANG = { hang: true } as const;
+
+/** A fixture body, an HTTP status (with an optional body), or a request that never answers. */
+export type Reply = string | { status: number; body?: string } | typeof HANG;
+
+export const isHang = (reply: Reply | undefined): reply is typeof HANG =>
+  typeof reply === "object" && "hang" in reply;
 
 /**
  * A client whose requests are answered by path: battle log and profile replies are taken from
@@ -45,6 +52,7 @@ export function fixtureApi(replies: { battlelog?: Reply[]; player?: Reply[] }) {
       const queue = path.endsWith("/battlelog") ? queues.battlelog : queues.player;
       const reply = queue.length > 1 ? queue.shift() : queue[0];
       if (reply === undefined) return Promise.resolve(new Response("no fixture", { status: 404 }));
+      if (isHang(reply)) return new Promise<Response>(() => undefined);
       const { status, body } = typeof reply === "string" ? { status: 200, body: reply } : reply;
       return Promise.resolve(new Response(body ?? "", { status }));
     },

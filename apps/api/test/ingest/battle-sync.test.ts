@@ -11,6 +11,7 @@ import {
   clearSyncTables,
   count,
   fixtureApi,
+  HANG,
   message,
   SYNTHETIC_KEY,
   syncEnv,
@@ -243,6 +244,27 @@ describe("runBattleSync: profile (includeProfile)", () => {
     });
     expect(await count("profile_snapshot")).toBe(1);
     expect((await syncRuns())[0]).toMatchObject({ outcome: "failed", profile_stored: 1 });
+  });
+
+  it("records a battle log that never answers as a failed run with api_error (#64)", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      const { api } = fixtureApi({ battlelog: [HANG], player: [player] });
+      const outcome = runBattleSync(syncEnv(), message(true), { api }).catch((e: unknown) => e);
+      await vi.advanceTimersByTimeAsync(10_000);
+      const err = await outcome;
+      expect(err).toBeInstanceOf(SyncError);
+      expect((err as SyncError).detail).toEqual({ kind: "api_error", endpoint: "battlelog" });
+      const [run] = await syncRuns();
+      expect(run).toMatchObject({ outcome: "failed", profile_stored: 1 });
+      expect(JSON.parse(run?.error_cause ?? "null")).toEqual({
+        kind: "api_error",
+        endpoint: "battlelog",
+      });
+      expect(run?.finished_at).not.toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("stores the battles when the profile is invalid, quarantines the profile and fails the run", async () => {
