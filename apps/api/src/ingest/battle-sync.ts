@@ -12,6 +12,7 @@ import {
   type FetchResult,
   type GameApiClient,
 } from "./client";
+import { normaliseProfile, storeSnapshot } from "./profile";
 import { isUnchanged, keepRaw, quarantine, type Endpoint } from "./raw-store";
 import { replayQuarantine, type ReplaySchemas } from "./replay";
 import { runRetention } from "./retention";
@@ -160,6 +161,38 @@ async function syncBattleLog(run: Run): Promise<void> {
   }
 }
 
+/**
+ * The profile (FR-002, FR-008). A snapshot is appended on every successful fetch, so the history
+ * has one per 30 minutes; an unchanged body is not kept again as raw.
+ */
+async function syncProfile(run: Run): Promise<void> {
+  const endpoint = "player";
+  run.summary.profileStored = false;
+  let result: Awaited<ReturnType<GameApiClient["fetchPlayer"]>>;
+  try {
+    result = await run.api.fetchPlayer(run.ownerTag);
+  } catch (err) {
+    fail(run, apiFailure(err, endpoint));
+    return;
+  }
+  try {
+    if (!result.ok) {
+      await quarantineFailed(run, endpoint, result);
+      return;
+    }
+    await storeSnapshot(run.db, normaliseProfile(result.data, result.fetchedAt));
+    await keepRaw(run.db, {
+      endpoint,
+      tag: run.ownerTag,
+      fetchedAt: result.fetchedAt,
+      raw: result.raw,
+    });
+    run.summary.profileStored = true;
+  } catch {
+    fail(run, { kind: "storage", endpoint });
+  }
+}
+
 /** Requires the key and the API client before anything is written (lifecycle step 1). */
 async function prepare(
   env: SyncEnv,
@@ -226,7 +259,9 @@ export async function runBattleSync(
   }
 
   const run: Run = { db, ...ready, ownerTag: normaliseTag(env.CR_PLAYER_TAG), now, summary };
+  // Each fetch independently: whatever validates is stored even if the other fails.
   await syncBattleLog(run);
+  if (message.includeProfile) await syncProfile(run);
 
   // Lifecycle step 4, after the fetches are stored, so a failure here is alerted too.
   try {
