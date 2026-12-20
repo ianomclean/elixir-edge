@@ -19,6 +19,8 @@ and guide apps under conditions. The app also stores clanmates' public game data
 4. Card images are shown as served by the API, unmodified. The app's own branding is original.
 5. API terms accepted in the developer portal; the key is kept secret.
 6. Data scope: only game data from the API. Non-members' data is deleted 90 days after they leave the clan.
+   This covers opponents and 2v2 teammates: their tags are deleted 90 days after a battle is stored, and their names are
+   never stored in battle records (raw API responses, which contain them, are deleted 30 days after fetch).
    Access is private (Cloudflare Access). Clanmates are told about the app and invited on request.
 7. Read-only: the app never asks for game logins and never automates gameplay.
 
