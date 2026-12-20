@@ -14,6 +14,8 @@ import {
   API_KEY,
   captureLogs,
   clearSyncTables,
+  HANG,
+  isHang,
   message,
   SYNTHETIC_KEY,
   syncEnv,
@@ -51,6 +53,8 @@ async function route(input: RequestInfo | URL, init?: RequestInit): Promise<Resp
   if (url.hostname === "proxy.royaleapi.dev") {
     seen.api.push(url.pathname);
     const reply = queue.length > 1 ? queue.shift() : queue[0];
+    // A request that never answers, until the client's timeout aborts it.
+    if (isHang(reply)) return new Promise<Response>(() => undefined);
     const { status, body } =
       typeof reply === "string" ? { status: 200, body: reply } : (reply ?? { status: 404 });
     return new Response(body ?? "", { status });
@@ -154,10 +158,11 @@ describe("queue(): battle-sync messages", () => {
     ["403 (key or proxy IP problem)", [{ status: 403, body: '{"reason":"accessDenied"}' }]],
     ["429 with retries exhausted", [{ status: 429 }]],
     ["an invalid body", [invalidLog]],
+    ["a request that never answers (#64)", [HANG]],
   ] as [string, Reply[]][])(
     "on %s: pings /fail once, no success ping, one scrubbed Sentry event (US2 AS 2, FR-013)",
     async (_case, replies) => {
-      vi.useFakeTimers({ toFake: ["setTimeout"] });
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
       const seen = network(replies);
       const done = deliver(jobEnv());
       await vi.runAllTimersAsync();

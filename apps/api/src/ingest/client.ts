@@ -49,6 +49,24 @@ export class GameApiError extends Error {
 }
 
 /**
+ * A request, or the reading of its body, that took longer than the client's timeout (#64). Not
+ * retried: the next cron tick is the retry. Carries the path without its query and the timeout
+ * only, never the URL, a header or any part of a body.
+ */
+export class GameApiTimeoutError extends Error {
+  readonly path: string;
+  constructor(
+    path: string,
+    readonly timeoutMs: number,
+  ) {
+    const bare = path.split("?")[0] ?? path;
+    super(`Game API timed out after ${String(timeoutMs)} ms for ${bare}`);
+    this.name = "GameApiTimeoutError";
+    this.path = bare;
+  }
+}
+
+/**
  * A 2xx response that wasn't JSON or didn't match its Zod schema. Carries the request path and
  * path-and-code issues only, never any part of the body, so it is safe to log or report.
  */
@@ -113,6 +131,11 @@ export interface GameApiClientOptions {
   maxRetries?: number;
   /** First backoff delay after a 429; doubles each retry. Default 1000 ms. */
   baseBackoffMs?: number;
+  /**
+   * Time allowed for each request, from sending it to reading the whole body. Default 10 000 ms,
+   * well inside one queue invocation. Backoff and throttle waits are not counted.
+   */
+  timeoutMs?: number;
   /** Clock for fetch times. Default: the current time. */
   now?: () => Date;
 }
@@ -125,6 +148,7 @@ export function createGameApiClient(options: GameApiClientOptions) {
   const minIntervalMs = options.minIntervalMs ?? 250;
   const maxRetries = options.maxRetries ?? 3;
   const baseBackoffMs = options.baseBackoffMs ?? 1000;
+  const timeoutMs = options.timeoutMs ?? 10_000;
   const now = options.now ?? (() => new Date());
   let nextSlot = 0;
 
@@ -138,20 +162,48 @@ export function createGameApiClient(options: GameApiClientOptions) {
     if (start > t) await sleep(start - t);
   }
 
-  // Fetches a path with throttling and 429 backoff; returns the body text of a 2xx response.
-  async function getText(path: string): Promise<{ raw: string; fetchedAt: string }> {
-    for (let attempt = 0; ; attempt++) {
-      await throttle();
+  type Attempt = { retryAfterMs: number } | { raw: string; fetchedAt: string };
+
+  // One request and its body, aborted and rejected with GameApiTimeoutError after `timeoutMs`.
+  // The race also covers a fetch that ignores its signal.
+  async function attempt(path: string, mayRetry: boolean): Promise<Attempt> {
+    const controller = new AbortController();
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const timedOut = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => {
+        reject(new GameApiTimeoutError(path, timeoutMs));
+        controller.abort();
+      }, timeoutMs);
+    });
+    const request = (async (): Promise<Attempt> => {
       const res = await doFetch(`${baseUrl}${path}`, {
         headers: { Authorization: `Bearer ${options.apiKey}`, Accept: "application/json" },
+        signal: controller.signal,
       });
-      if (res.status === 429 && attempt < maxRetries) {
-        const retryAfterMs = Number(res.headers.get("Retry-After") ?? 0) * 1000;
-        await sleep(Math.max(baseBackoffMs * 2 ** attempt, retryAfterMs || 0));
-        continue;
+      if (res.status === 429 && mayRetry) {
+        // Release the connection before the backoff; the body is never needed.
+        await res.body?.cancel();
+        return { retryAfterMs: Number(res.headers.get("Retry-After") ?? 0) * 1000 || 0 };
       }
       if (!res.ok) throw new GameApiError(res.status, path);
       return { raw: await res.text(), fetchedAt: now().toISOString() };
+    })();
+    // Once the timeout has won, the aborted request's own rejection is expected: swallow it.
+    request.catch(() => undefined);
+    try {
+      return await Promise.race([request, timedOut]);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  // Fetches a path with throttling, a timeout and 429 backoff; returns the body of a 2xx response.
+  async function getText(path: string): Promise<{ raw: string; fetchedAt: string }> {
+    for (let n = 0; ; n++) {
+      await throttle();
+      const result = await attempt(path, n < maxRetries);
+      if ("raw" in result) return result;
+      await sleep(Math.max(baseBackoffMs * 2 ** n, result.retryAfterMs));
     }
   }
 

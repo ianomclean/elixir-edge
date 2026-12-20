@@ -3,6 +3,7 @@ import {
   createGameApiClient,
   encodeTag,
   GameApiError,
+  GameApiTimeoutError,
   GameApiValidationError,
   InvalidTagError,
   normaliseTag,
@@ -202,6 +203,18 @@ describe("createGameApiClient: rate limiting", () => {
     expect(gaps(calls)).toEqual([1000, 2000]);
   });
 
+  it("cancels a 429 body before retrying, so its connection is released", async () => {
+    let cancelled = false;
+    const body = new ReadableStream({
+      cancel: () => {
+        cancelled = true;
+      },
+    });
+    const { client } = harness([new Response(body, { status: 429 }), json(cards)]);
+    await settle(client.getCards());
+    expect(cancelled).toBe(true);
+  });
+
   it("honours a longer Retry-After header", async () => {
     const { client, calls } = harness([json({}, 429, { "Retry-After": "5" }), json(cards)]);
     await settle(client.getCards());
@@ -302,5 +315,78 @@ describe("fetchBattleLog / fetchPlayer: validated data plus the exact raw body",
     const err = await settle(client.fetchBattleLog("#PQL00000"));
     expect(err).toBeInstanceOf(GameApiError);
     expect((err as GameApiError).status).toBe(429);
+  });
+});
+
+describe("createGameApiClient: request timeout (#64)", () => {
+  /** A fetch that records its signal and never resolves, unless aborted. */
+  function hangingFetch() {
+    const signals: (AbortSignal | undefined)[] = [];
+    const fetch = (_input: RequestInfo | URL, init?: RequestInit) => {
+      signals.push(init?.signal ?? undefined);
+      return new Promise<Response>(() => undefined);
+    };
+    return { fetch, signals };
+  }
+
+  it("rejects a request that never answers after 10 s by default, and aborts it", async () => {
+    const { fetch, signals } = hangingFetch();
+    const client = createGameApiClient({ baseUrl: BASE, apiKey: "test-key", fetch });
+    const outcome = client.fetchBattleLog("#PQL00000").catch((e: unknown) => e);
+    await vi.advanceTimersByTimeAsync(9_999);
+    expect(signals[0]?.aborted).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+    const err = await outcome;
+    expect(err).toBeInstanceOf(GameApiTimeoutError);
+    expect((err as GameApiTimeoutError).path).toBe("/players/%23PQL00000/battlelog");
+    expect(signals[0]?.aborted).toBe(true);
+  });
+
+  it("does not retry a timed-out request: the next cron tick is the retry", async () => {
+    const { fetch, signals } = hangingFetch();
+    const client = createGameApiClient({
+      baseUrl: BASE,
+      apiKey: "test-key",
+      fetch,
+      timeoutMs: 500,
+    });
+    const err = await settle(client.getCards());
+    expect(err).toBeInstanceOf(GameApiTimeoutError);
+    expect(signals).toHaveLength(1);
+  });
+
+  it("times out a body that never finishes arriving", async () => {
+    const stalled = new Response(new ReadableStream({ start: () => undefined }), { status: 200 });
+    const { client } = harness([stalled], { timeoutMs: 500 });
+    const err = await settle(client.fetchPlayer("#PQL00000"));
+    expect(err).toBeInstanceOf(GameApiTimeoutError);
+  });
+
+  it("carries the path only: no body, URL query, base URL or key", async () => {
+    const { fetch } = hangingFetch();
+    const client = createGameApiClient({
+      baseUrl: BASE,
+      apiKey: "test-key",
+      fetch,
+      timeoutMs: 500,
+    });
+    const err = (await settle(client.getPathOfLegendPlayers(57000249, 5))) as GameApiTimeoutError;
+    expect(err).toBeInstanceOf(GameApiTimeoutError);
+    expect(err.path).toBe("/locations/57000249/pathoflegend/players");
+    const everything = [
+      err.message,
+      String(err),
+      JSON.stringify(err),
+      ...Object.values(err as object).map(String),
+    ].join("\n");
+    for (const secret of ["test-key", "proxy.example.test", "limit=", "?"]) {
+      expect(everything).not.toContain(secret);
+    }
+  });
+
+  it("clears the timer when the answer arrives in time", async () => {
+    const { client } = harness([json(cards)], { timeoutMs: 500 });
+    await settle(client.getCards());
+    expect(vi.getTimerCount()).toBe(0);
   });
 });

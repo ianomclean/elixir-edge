@@ -41,7 +41,7 @@ Previews and local runs have no `HC_BATTLE_SYNC_URL`, so they send nothing.
 
    | `kind`                  | Meaning                                                    | What to do                                                                                                        |
    | ----------------------- | ---------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-   | `api_error`             | The game API answered with `status` (or not at all)        | 403: check `CR_API_KEY` and the proxy IP allowlist. 429: wait; the client already backed off. 5xx: wait a tick |
+   | `api_error`             | The game API answered with `status`, or not at all (no `status`: network error or no answer within the 10 s timeout) | 403: check `CR_API_KEY` and the proxy IP allowlist. 429: wait; the client already backed off. 5xx or no `status`: wait a tick |
    | `validation`            | A response no longer matches the schema (game update)      | See "A quarantined response" below                                                                                |
    | `quarantine_too_large`  | An invalid response over 1 MB: not kept                    | As for `validation`, but there is no body to export; record a new fixture from a fresh response instead           |
    | `storage`               | A D1 write failed                                          | Check D1 status and free-tier limits in the Cloudflare dashboard                                                  |
