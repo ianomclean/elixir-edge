@@ -181,6 +181,8 @@ export function createGameApiClient(options: GameApiClientOptions) {
         signal: controller.signal,
       });
       if (res.status === 429 && mayRetry) {
+        // Release the connection before the backoff; the body is never needed.
+        await res.body?.cancel();
         return { retryAfterMs: Number(res.headers.get("Retry-After") ?? 0) * 1000 || 0 };
       }
       if (!res.ok) throw new GameApiError(res.status, path);

@@ -203,6 +203,18 @@ describe("createGameApiClient: rate limiting", () => {
     expect(gaps(calls)).toEqual([1000, 2000]);
   });
 
+  it("cancels a 429 body before retrying, so its connection is released", async () => {
+    let cancelled = false;
+    const body = new ReadableStream({
+      cancel: () => {
+        cancelled = true;
+      },
+    });
+    const { client } = harness([new Response(body, { status: 429 }), json(cards)]);
+    await settle(client.getCards());
+    expect(cancelled).toBe(true);
+  });
+
   it("honours a longer Retry-After header", async () => {
     const { client, calls } = harness([json({}, 429, { "Retry-After": "5" }), json(cards)]);
     await settle(client.getCards());
