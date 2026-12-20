@@ -1,100 +1,167 @@
 # Threat model
 
-Status: **draft** (2026-12-10). Ian to review and adopt. The Security reviewer agent reads this file
+Status: **draft** (2026-12-20). Ian to review and adopt. The Security reviewer agent reads this file
 (`.github/workflows/agents.yml`).
 
-> AI-drafted from the Phase 1 audit (`docs/reviews/phase1-audit.md`). The finding IDs (C1, H2, …) refer to that
-> report.
+> AI-drafted from the code on `main` at F1 battle sync (#63 to #69). Every mitigation names the file that implements it;
+> a control that lives outside the repo (Cloudflare or GitHub settings) says so. Audit IDs (C1, H2, M4, …) refer to
+> `docs/reviews/phase1-audit.md`.
 
-Update this file whenever a change adds an asset, a trust boundary, an external service, a secret or a workflow.
+Scope: the app as built so far, one Worker (`elixir-edge`) with the Access check, three API routes, the static web build,
+the 15-minute cron, the queue consumer that runs battle sync, and its calls to the game API, Healthchecks and Sentry. The
+delivery pipeline (GitHub, CI, agents) is in [its own section](#delivery-pipeline) near the end.
 
-## What we are protecting
+Update this file whenever a change adds an asset, an entry point, an external service, a secret or a workflow.
+
+## Threats with no mitigation
+
+Nothing in the repo addresses these yet. Each needs an owner decision: fix (open a task issue) or accept (record it here
+with the reason).
+
+| # | STRIDE | Threat | Why nothing stops it | Impact |
+| --- | --- | --- | --- | --- |
+| U1 | Tampering | **The proxy, or anyone in front of the game API, alters responses**: invented battles, wrong trophies or results, stored as fact | `ingest/schemas.ts` checks shape, not truth. The response is not signed and nothing compares it with another source. ADR-0002 accepts that the proxy sees the key, not that it can change data | Wrong statistics (constitution VI); raw bodies kept 30 days show what was received but not whether it was true |
+| U2 | Denial of service | **A large `Retry-After` stalls the sync job.** `client.ts` sleeps for whatever the 429 says; the 10 s timeout covers the request, not the backoff | The cap the audit asked for (M4) was not added | The invocation runs until Cloudflare stops it; the message is retried up to 3 times, then dead-lettered. The missed ping makes Healthchecks alert, so it is noticed, not prevented |
+| U3 | Denial of service | **An oversized response.** `client.ts` reads the whole body with `res.text()`; only quarantine has a 1 MB cap, `raw_response` has none | No size limit on what is read or kept. The 10 s timeout bounds it only indirectly | Worker memory limit or D1 row-size errors; the run fails as `storage` and is retried next tick |
+| U4 | Tampering (CSRF) | **A cross-site page makes a signed-in user's browser POST to `/api/monitoring/tunnel`**, injecting fake error events into Sentry | `tunnel.ts` checks no `Origin` or `Sec-Fetch-Site` header, and has no token. Whether the browser sends the Access cookie on a cross-site POST depends on the Access application's SameSite setting, which is not in the repo (assumption 8) | Noise in Sentry and its quota. Low today, but **every future state-changing route inherits this** unless a shared check is added |
+| U5 | Information disclosure | **Deleted data stays restorable.** D1 Time Travel keeps point-in-time history, so other players' tags nulled at 90 days, and raw and quarantined bodies deleted at 30 days, can be restored for the Time Travel window afterwards | The retention job (`ingest/retention.ts`) deletes rows; it can't shorten Time Travel. Not mentioned in ADR-0003 or the runbook | Retention in constitution XII and ADR-0003 is longer in practice than written. Likely acceptable, but it should be stated |
+| U6 | Repudiation | **No record of owner reads of personal data**: `quarantine-export.ts`, or `wrangler d1 execute` against production | The app logs nothing about them. Cloudflare's account audit log may record API-token use (not checked) | Hard to show later who exported a quarantined body. Low while Ian is the only admin |
+
+Partly mitigated threats with a known gap are in the main table below, with the gap named (M4 global rate limit, the
+unthrottled tunnel).
+
+## Assets
 
 | Asset | Why it matters | Where it lives |
 | --- | --- | --- |
-| A1 Production app and data | Clanmates' game data is personal data (ADR-0003), and stats must be honest (constitution VI) | Worker `elixir-edge`, D1 `elixir-edge` |
-| A2 Game API key `CR_API_KEY` | Supercell's API terms require it to be kept secret; a leak means revoking it and re-creating it | Wrangler secret (production only); Ian's laptop |
-| A3 Cloudflare API tokens | Can deploy any Worker and edit any D1 database in the account, including production. That includes the preview token: Cloudflare can't scope a token to one Worker or database | GitHub environments `production` and `preview`, both usable only from `main` |
-| A4 Access service tokens | Production token: reaches production. Preview token: reaches previews only, *if* Access is set up as below | `production` and `preview-e2e` environments |
-| A5 `CLAUDE_CODE_OAUTH_TOKEN` | Runs Claude on Ian's subscription; also yields the Claude GitHub App's write token in `claude.yml` | Repository secret |
-| A6 The `main` branch and the factory's gates | Whatever reaches `main` deploys to production; the gates are what make agent-written code trustworthy | GitHub ruleset, `.github/`, `factory/policy.yml` |
-| A7 Fan-content compliance | Breaching Supercell's Fan Content Policy could end the project | Footer, name, manifest, domain |
+| A1 Battle data | The owner's battles, trophies and profile history. Must be complete and honest (constitution V, VI) | D1 `elixir-edge`: `battle`, `battle_player`, `profile_snapshot`, `sync_run` (`apps/api/src/db/schema.ts`) |
+| A2 Other players' tags | Opponents and 2v2 teammates are not users of the app: their tags are personal data (ADR-0003). Kept 90 days, then set to NULL | `battle_player.tag`; inside raw and quarantined bodies; in battle IDs only as HMAC input |
+| A3 `BATTLE_ID_KEY` | The HMAC key that makes battle IDs unlinkable to guessed tags. Leaked: anyone can test guesses against stored IDs. Lost: new IDs differ, so battles can be stored twice | Wrangler secret (production); Ian's password manager. Tests use a synthetic key (`apps/api/vitest.config.ts`) |
+| A4 `CR_API_KEY` | Supercell's terms require it to be secret; leaked means revoke and re-create | Wrangler secret (production only); the RoyaleAPI proxy sees it on every call (ADR-0002) |
+| A5 Healthchecks URLs `HC_BATTLE_SYNC_URL`, `HC_CLAN_SYNC_URL` | The URL is the credential. Leaked: anyone can ping "success" and hide a broken sync, or ping `/fail` to raise false alarms | Wrangler secrets (production only) |
+| A6 `SENTRY_DSN` | Leaked: anyone can send events to the project and use its quota. Sentry treats DSNs as semi-public, but this app never gives it to the browser | Wrangler secret (production only) |
+| A7 Raw and quarantined responses | Exact API bodies, **with real player names and tags**, kept 30 days for replay. Quarantined ones also failed validation, so they may be malformed or hostile | `raw_response`, `quarantined_response` (gzip); an owner export file on Ian's machine |
 
-## Who might attack, or make mistakes
-
-| Actor | Capability | Motivation |
-| --- | --- | --- |
-| Internet stranger | Can reach the `workers.dev` hostnames, read the public repo and CI logs, open issues and comment, and open fork PRs (workflows need approval) | Data, free compute, tokens |
-| Prompt-injection author | Writes text an agent will read: issue bodies, PR descriptions, code comments, game data such as player and clan names | Make an agent push code, approve a PR or leak a token |
-| A mistaken or compromised agent | Pushes branches and opens PRs through the Claude GitHub App | Not malicious, but can be steered by the actor above |
-| Compromised dependency or Action | Runs code during install, build, test or a workflow step | Steal CI secrets, tamper with builds |
-| Clan member with Access | Signed in to the app | Curiosity; not trusted with admin powers (there are none yet) |
-| Ian | Admin on everything | Not a threat, but tired or rushed merges are a risk; the gates exist for this |
-
-## Trust boundaries and data flows
+## Entry points
 
 ```
-Browser ──HTTPS──▶ [Cloudflare Access] ──JWT──▶ Worker elixir-edge ──▶ D1, Queues, ASSETS
-                    (edge, boundary B1)          (re-validates the JWT: B2)
-                                                        │ cron and queue jobs only
-                                                        ▼
-                                                 RoyaleAPI proxy ──▶ Supercell API   (B3: third party sees A2)
-
-GitHub PR (untrusted) ──▶ CI with no secrets (ci, preview build)
-                      ──▶ agents.yml (A5)                                (B4: PR code next to a secret)
-                      ──▶ preview-deploy upload (main's code; PR artifact as data; A3 preview)
-                      ──▶ preview-deploy e2e (PR code; preview Access token only)
-main ──▶ deploy.yml (A3 production) ──▶ Worker elixir-edge              (B5: the only path to production)
+Browser ──HTTPS──▶ [Cloudflare Access] ──JWT──▶ Worker fetch ──▶ /api/health, /api/monitoring/*, ASSETS
+                   (E1, edge)                    (access.ts re-checks every request)
+                                                          │ POST /api/monitoring/tunnel (E5)
+                                                          ▼
+                                                    Sentry (Worker's DSN)
+Cloudflare cron (E2) ──▶ scheduled() ──send──▶ Queue elixir-edge-jobs (E3) ──▶ queue() ──▶ battle sync
+                                                                                   │
+                         D1 ◀── validated rows, raw bodies ◀───────────────────────┤
+                         Healthchecks ◀── ping ◀──────────────────────────────────┤
+                         RoyaleAPI proxy (E4) ──▶ Supercell API   ◀── CR_API_KEY ──┘
 ```
 
-| Boundary | What crosses it | Control |
-| --- | --- | --- |
-| B1 Internet to Cloudflare Access | Every request | Access application with an email allow-list and one-time PIN; service-token policies for CI |
-| B2 Access to the Worker | `Cf-Access-Jwt-Assertion` | `src/auth/access.ts` checks RS256, the team issuer, the AUD, `exp`, `iat` and `nbf` on **every** request, assets included (`run_worker_first`), and fails closed |
-| B3 Worker to the game API | `CR_API_KEY`, game data | `ingest/client.ts` only, from jobs only; Zod on every response; tag normalisation; throttle and back off (M4: not yet global) |
-| B4 PR code to CI | Code, artifacts, text | No secrets in jobs that run PR code; base-branch agent config; `workflow_run` split for previews; `pull_request_target` only in risk-tier (ADR-0005). Gaps: H1, H2 |
-| B5 `main` to production | The merged commit | `deploy.yml` in the `production` environment (branch policy `main`); smoke test and rollback. Gap: **C1**, because the ruleset doesn't control what reaches `main` |
-| B6 Preview to production | Nothing, by design | A separate Worker, D1, queues, Access application and AUD; fixtures mode with no key. The `preview` and `preview-e2e` environments accept only `main` (#24). Gaps: H3 residual (the preview token is account-wide, because previews share production's Cloudflare account), M2 (Access setup isn't checked) |
+| Entry point | Who can reach it | What crosses it | Handler |
+| --- | --- | --- | --- |
+| E1 Cloudflare Access, then the Worker's `fetch` | Anyone on the internet reaches Access; only allow-listed emails and service tokens get past it | Every HTTP request, static assets included (`run_worker_first`) | `apps/api/src/index.ts`, `apps/api/src/auth/access.ts` |
+| E2 Cron `*/15 * * * *` | Cloudflare only; `scheduled()` has no HTTP route in production | The scheduled time | `apps/api/src/jobs.ts` (`scheduleJobs`) |
+| E3 Queue `elixir-edge-jobs` | The Worker's `JOBS` producer binding; anyone with Cloudflare account access (dashboard or API) | A job message | `apps/api/src/jobs.ts` (`consumeJobs`) |
+| E4 The game API via the RoyaleAPI proxy | Outbound from jobs only; the response is untrusted input from a third party | `CR_API_KEY` out; battle log and profile JSON in | `apps/api/src/ingest/client.ts` |
+| E5 The Sentry tunnel `POST /api/monitoring/tunnel` | Any request that passed E1 | A browser-built Sentry envelope, up to 1 MB | `apps/api/src/monitoring/tunnel.ts` |
 
-## Threats (STRIDE) and controls
+## Threats (STRIDE) and mitigations
 
-| # | Threat | Boundary or asset | Controls in place | Gaps (audit ID) | Residual risk |
+Paths are under `apps/api/` unless they start with `.github/`, `apps/web/` or `wrangler.jsonc`.
+
+### E1 Cloudflare Access and the Worker
+
+| # | STRIDE | Threat | Mitigation | Implemented in | Gap |
 | --- | --- | --- | --- | --- | --- |
-| T1 | **Spoofing:** reach the app without signing in | B1, B2, A1 | Access at the edge; Worker JWT check on every path; 20+ negative tests; the e2e 403 check | M2: Access config isn't in the repo | Low |
-| T2 | **Spoofing:** forge a JWT (alg none, HS256 confusion, a rogue JWKS) | B2 | `algorithms: ["RS256"]`; issuer pinned to `*.cloudflareaccess.com`; the certs override works only when the request and the URL are both on localhost; tests for each | — | Low |
-| T3 | **Spoofing:** use the preview service token on production | B6, A4 | A separate preview AUD; the production Worker checks its own AUD | M2: production's Access policy must not allow the preview token | Low, if verified |
-| T4 | **Tampering:** push unreviewed code to `main` | B5, A6 | Gates exist, but are advisory | **C1**: no PR, checks or code-owner review required | **High** until fixed |
-| T5 | **Tampering:** a malicious or impostor Action or dependency in CI | B4, B5 | SHA pins; image digests; lockfile; `minimumReleaseAge`; `allowBuilds`; `--ignore-scripts` in deploy; OSV gate | C2: a tag-object pin in `nightly.yml` (the genuine release; fixed and checked in CI by PR #26); M5: SHA pinning not enforced in settings; L2 | Low once PR #26 merges |
-| T6 | **Elevation:** PR code runs next to a secret (poisoned pipeline) | B4, A5, A3 | Split workflows; base-branch agent config; no-secret CI | **H1** (#15); **H2** (`claude.yml`); **H3** residual: the preview token can reach production, but only `main`'s workflows can use it now that the environments are restricted (#24) | High until fixed |
-| T7 | **Elevation:** prompt injection makes an agent push, approve or leak | A5, A6 | Reviewer agents are read-only, with a tool allowlist and a verdict schema; the verdict is sanitised and checked for credentials | H2: `claude.yml` has write access and no allowlist; C1 makes any push reach `main`; M5 and #16 let bot approvals count | Medium |
-| T8 | **Information disclosure:** secrets in the repo, logs or artifacts | A2 to A5 | Gitleaks (pre-commit and CI); push protection; secrets in environments; `env`-only use; no ZAP or Gitleaks uploads (public repo); error types carry no headers | L3: ZAP puts the token on the command line; L9: the hook skips when Gitleaks is missing | Low |
-| T9 | **Information disclosure:** personal data cached or leaked | A1 | `no-store` on the API; `private, no-cache` on pages; strict CSP; `Referrer-Policy: no-referrer`; synthetic fixtures and seed | Retention job for non-members (constitution XII) not built yet | Low now; revisit with ingestion |
-| T10 | **Information disclosure:** a third party sees the API key | B3, A2 | Accepted in ADR-0002; the key is read-only and public-data only; rotate if exposed | — | Accepted |
-| T11 | **Denial of service:** API rate limits, or free-tier exhaustion | B3, A1 | Throttle and 429 back-off; queues; constitution XI (an ADR above 50% of a limit) | M4: the throttle is per instance; no timeout | Medium once jobs exist |
-| T12 | **Repudiation:** can't tell who or what changed production | B5 | Deploy messages carry the commit SHA; Actions logs; Worker observability | No alerting; C1 allows direct pushes without a PR record | Medium |
-| T13 | **Tampering:** a PR's seed or migrations corrupt shared preview data | B6 | Seed guard (data only, synthetic tags); the preview DB only | L5 (#19): the guard can be bypassed; PR migrations are unrestricted on the preview DB | Low (preview only) |
-| T14 | **Compliance:** trademark in name or domain, or a missing disclaimer | A7 | `fan-content.ts` gate in CI; e2e checks; footer in `Layout` | — | Low |
+| T1 | Spoofing | Reach the app or an asset without signing in | Access at the edge; the Worker re-checks the JWT on every request, before any route or asset, and fails closed on missing or malformed config | `src/auth/access.ts`, `src/index.ts` (middleware order), `wrangler.jsonc` (`run_worker_first`); tests in `test/auth/access.test.ts` | Access policies are not in the repo (M2; assumptions 1 to 3) |
+| T2 | Spoofing | Forge a JWT: `alg: none`, HS256 with the public key, a rogue JWKS, wrong issuer or AUD | `algorithms: ["RS256"]`; issuer pinned to a `*.cloudflareaccess.com` team; AUD must be 64 hex; keys only from the team's certs URL; the certs override works only when both the request and the override are on localhost; 16 KB token cap | `src/auth/access.ts` | — |
+| T3 | Spoofing | Replay a stolen or expired token | `exp` and `iat` required, `nbf` checked, 30 s clock tolerance | `src/auth/access.ts` | Session length is an Access setting, not in the repo |
+| T4 | Spoofing | Use the preview service token on production | Production checks its own AUD; previews have their own Access application and AUD; the preview deploy fails if the AUDs match | `src/auth/access.ts`, `wrangler.jsonc`, `.github/workflows/preview-deploy.yml` | Production's Access policy must not allow the preview token (assumption 1) |
+| T5 | Information disclosure | Battle data or pages kept in a shared or browser cache | `Cache-Control: no-store` on `/api/*`, `private, no-cache` on the web build, also on 403s | `src/security-headers.ts` (`noStore`), `src/index.ts`, `src/auth/access.ts` | — |
+| T6 | Tampering, information disclosure | XSS, clickjacking, referrer leaks in the web app | Strict CSP (`'self'` only, no inline code), `frame-ancestors 'none'`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, COOP and CORP `same-origin`, HSTS | `src/security-headers.ts` | — |
+| T7 | Information disclosure | A route exposes battle data, raw bodies or secrets | No route reads battle tables yet; raw and quarantined tables may be read only by `raw-store.ts` and `replay.ts`, and no Hono route module may import them; `/api/monitoring/config` returns a boolean, never the DSN; unknown `/api/*` is a plain 404 | `src/index.ts`, `src/monitoring/tunnel.ts`, `test/architecture/raw-access.test.ts` | — |
+| T8 | Elevation of privilege | A signed-in user does something only the owner should | There are no roles and no write or admin routes: every authenticated caller can only read health and send error events | `src/index.ts` | Revisit when the first write or owner-only route is added |
+| T9 | Denial of service | Request floods use up the Workers free tier | Access rejects unauthenticated traffic at the edge, before the Worker runs | Access (outside the repo) | Signed-in users and the service tokens are not rate-limited |
+| T10 | Information disclosure | Denied requests leak why, or log personal data | 403 body is always `{"error":"forbidden"}`; the log has the reason and path only, never the token or email | `src/auth/access.ts` | — |
+
+### E2 Cron and E3 queue
+
+| # | STRIDE | Threat | Mitigation | Implemented in | Gap |
+| --- | --- | --- | --- | --- | --- |
+| T11 | Spoofing, tampering | A forged or malformed queue message steers the job | Every message is checked against a strict Zod schema; an unknown one is acked and logged without its body. The only effect of a valid forged message is one extra sync run | `src/jobs.ts` (`JobMessageSchema`) | Account-level access to the queue is a Cloudflare setting |
+| T12 | Spoofing | Trigger the cron from outside | `scheduled()` has no HTTP route in production; the cron only enqueues | `src/index.ts`, `src/jobs.ts`, `wrangler.jsonc` (previews have no cron) | — |
+| T13 | Repudiation | No record of what a run did or why it failed | One `sync_run` row per run with counts and an error cause, kept 90 days; Healthchecks success or `/fail` ping; Sentry report | `src/ingest/battle-sync.ts`, `src/ingest/retention.ts`, `src/monitoring/healthchecks.ts`, `src/jobs.ts` | — |
+| T14 | Denial of service | Sync silently stops (job crashes, key missing, cron removed) | Healthchecks alerts on a missed or failed ping; a missing key fails the run loudly instead of falling back | `src/monitoring/healthchecks.ts`, `src/ingest/client.ts` (`MissingApiKeyError`), `src/battles/battle-id.ts` (`MissingBattleIdKeyError`) | Needs the Healthchecks schedule set up (outside the repo) |
+| T15 | Denial of service | Jobs use more than half a free-tier daily limit | At most 2 API calls per run; one quarantine and 2 raw replays per run; budget test per run and per day | `src/ingest/replay.ts` (`RAW_REPLAYS_PER_RUN`), `test/ingest/budget.test.ts` | — |
+
+### E4 The game API via the proxy
+
+| # | STRIDE | Threat | Mitigation | Implemented in | Gap |
+| --- | --- | --- | --- | --- | --- |
+| T16 | Tampering | A malformed or hostile response corrupts stored data | Zod validation before anything is stored; failures are quarantined unparsed (≤ 1 MB, 30 days) and replayed only after re-validation | `src/ingest/client.ts` (`validateRaw`), `src/ingest/schemas.ts`, `src/ingest/raw-store.ts`, `src/ingest/replay.ts` | Shape only, not truth: **U1** |
+| T17 | Tampering | A tag injects a path or query into the API URL | Tags normalised (uppercase, O to 0), checked against the tag alphabet and URL-encoded | `src/ingest/client.ts` (`normaliseTag`, `encodeTag`) | — |
+| T18 | Tampering | The same battle stored twice (overlapping logs, retries, replay) | Keyed battle ID from battle time and sorted tags; `INSERT … ON CONFLICT DO NOTHING` | `src/battles/battle-id.ts`, `src/battles/store.ts` | A new `BATTLE_ID_KEY` re-stores recent battles until the recovery job exists (`docs/runbooks/battle-sync.md`) |
+| T19 | Tampering | SQL injection from response fields | Every query binds parameters; the export script's only interpolated value is checked to be digits | `src/battles/store.ts`, `src/ingest/raw-store.ts`, `src/ingest/profile.ts`, `src/ingest/retention.ts`, `scripts/quarantine-export.ts` | — |
+| T20 | Elevation of privilege | Prompt injection in player or clan names reaches an agent | Names are never stored outside raw bodies; fixtures and the preview seed are synthetic; raw bodies never reach a fixture, the seed, logs or Sentry; the export reminds the owner never to give a body to an agent | `src/battles/normalise.ts`, `src/db/schema.ts` (no name columns), `scripts/check-seed.ts`, `test/architecture/raw-access.test.ts`, `scripts/quarantine-export.ts` | — |
+| T21 | Information disclosure | `CR_API_KEY` leaks through logs, errors or Sentry | The key is used only in the request header; errors carry status and path only; Sentry collects no headers and no breadcrumbs; tests assert the key is absent from logs and events | `src/ingest/client.ts`, `src/monitoring/sentry.ts`, `test/ingest/battle-sync-job.test.ts` | — |
+| T22 | Information disclosure | The proxy sees `CR_API_KEY` | Accepted in ADR-0002: read-only key for public data; rotate if exposed | `docs/adr/0002-game-data-source.md` | Accepted |
+| T23 | Information disclosure | Previews call the real API or need the key | Fixtures mode serves recorded, synthetic fixtures; live mode refuses to start without a key | `src/ingest/fixtures.ts`, `src/ingest/client.ts` (`gameApiFromEnv`), `wrangler.jsonc` (`env.preview`) | — |
+| T24 | Denial of service | Exceeding 5 requests/second, or ignoring 429s | 250 ms throttle per client; exponential backoff on 429, up to 3 retries; 10 s timeout per request | `src/ingest/client.ts` | Per client, not global (M4); uncapped `Retry-After` (**U2**); no body size cap (**U3**) |
+
+### E5 The Sentry tunnel
+
+| # | STRIDE | Threat | Mitigation | Implemented in | Gap |
+| --- | --- | --- | --- | --- | --- |
+| T25 | Tampering | SSRF: the client picks where the tunnel sends | The target comes from the Worker's `SENTRY_DSN` only; the envelope's own DSN is overwritten | `src/monitoring/tunnel.ts` (`envelopeUrl`, `rewriteEnvelope`) | — |
+| T26 | Information disclosure | Personal data reaches Sentry from the browser or the Worker | Only `event` items are forwarded; user, request, breadcrumbs, extra and server name are dropped; tags and embedded names are redacted; the SDK collects no headers, cookies, bodies, query params or stack variables; events go through the Worker, so Sentry never sees the user's IP | `src/monitoring/sentry.ts`, `src/monitoring/tunnel.ts`, `apps/web/src/lib/monitoring.ts` | The envelope header (minus the DSN) is passed through unscrubbed; today the browser SDK puts no personal data there |
+| T27 | Spoofing, tampering | Fake events sent through the tunnel | Only callers who passed Access can reach it | `src/auth/access.ts` | Cross-site POSTs: **U4** |
+| T28 | Denial of service | Floods use up the Sentry quota or Worker memory | 1 MB body cap; 404 when Sentry is off | `src/monitoring/tunnel.ts` | No rate limit; the body is read in full before the size check |
+| T29 | Information disclosure | The DSN reaches the browser | The browser gets a placeholder DSN and a boolean from `/api/monitoring/config` | `apps/web/src/lib/monitoring.ts`, `src/monitoring/tunnel.ts` | — |
+
+### Assets at rest
+
+| # | STRIDE | Threat | Mitigation | Implemented in | Gap |
+| --- | --- | --- | --- | --- | --- |
+| T30 | Information disclosure | Other players' tags kept longer than ADR-0003 allows | Tags of non-owners set to NULL 90 days after the battle is stored, on every run; no name or clan columns | `src/ingest/retention.ts`, `src/db/schema.ts`, `test/ingest/retention.test.ts` | Time Travel: **U5** |
+| T31 | Information disclosure | Raw or quarantined bodies (real names and tags) leak | Deleted after 30 days; read only by `raw-store.ts` and `replay.ts`; never logged, returned by a route or attached to an `Error`; not in fixtures or the seed | `src/ingest/raw-store.ts`, `src/ingest/replay.ts`, `src/ingest/client.ts` (`FetchResult`), `test/architecture/raw-access.test.ts` | — |
+| T32 | Information disclosure | An exported quarantined body is committed or shared | Owner-only script; refuses any `--out` inside the repo (symlinks resolved); file mode 0600, never overwritten; redaction reminder; Gitleaks in CI | `scripts/quarantine-export.ts`, `scripts/quarantine-export.test.ts`, `.github/workflows/ci.yml` | The file on Ian's machine is his to delete |
+| T33 | Information disclosure | `BATTLE_ID_KEY` leaks | Imported once per run as a non-extractable `CryptoKey`; never logged, stored or put in an error; tests assert it is absent from logs and events | `src/battles/battle-id.ts`, `src/ingest/battle-sync.ts` (`SyncError` carries kind, status, endpoint, count only), `test/ingest/battle-sync-job.test.ts` | Residual risk of a leak is accepted (spec assumptions; runbook) |
+| T34 | Denial of service | `BATTLE_ID_KEY` lost | Owner keeps a copy in the password manager; recovery steps written down | `docs/runbooks/battle-sync.md` | The recovery job is not built (FR-019) |
+| T35 | Information disclosure, spoofing | Healthchecks URLs leak and are used to fake a healthy sync | The URL is never logged, even on failure; Sentry breadcrumbs (which would hold fetch URLs) are off | `src/monitoring/healthchecks.ts`, `src/monitoring/sentry.ts` | If leaked, only rotating the check helps |
+| T36 | Information disclosure | Secrets committed to the repo | Secrets only via `wrangler secret put`; Gitleaks pre-commit and in CI | `wrangler.jsonc` (comment), `lefthook.yml`, `.gitleaks.toml`, `.github/workflows/ci.yml` | — |
+
+## Delivery pipeline
+
+Carried over from the 2026-12-10 draft; statuses were **not** re-checked for this revision.
+
+| # | STRIDE | Threat | Controls in place | Gaps (audit ID) |
+| --- | --- | --- | --- | --- |
+| P1 | Tampering | Push unreviewed code to `main` (whatever reaches `main` deploys) | Gates exist but are advisory | **C1**: no PR, checks or code-owner review required |
+| P2 | Tampering | A malicious or impostor Action or dependency in CI | SHA pins; image digests; lockfile; `minimumReleaseAge`; `allowBuilds`; `--ignore-scripts` in deploy; OSV gate | M5: SHA pinning not enforced in settings; L2 |
+| P3 | Elevation of privilege | PR code runs next to a secret | Split workflows; base-branch agent config; no-secret CI; preview environments accept only `main` (#24) | **H1** (#15); **H2** (`claude.yml`); **H3** residual: the preview Cloudflare token can reach production (same account) |
+| P4 | Elevation of privilege | Prompt injection makes an agent push, approve or leak | Reviewer agents are read-only, with a tool allowlist and a verdict schema; verdicts are sanitised and checked for credentials | H2; C1; M5 and #16 let bot approvals count |
+| P5 | Information disclosure | Secrets in logs or artifacts | Gitleaks; push protection; secrets in environments; no ZAP or Gitleaks uploads | L3: ZAP puts the token on the command line; L9: the hook skips when Gitleaks is missing |
+| P6 | Repudiation | Can't tell who or what changed production | Deploy messages carry the commit SHA; Actions logs; Worker observability | No alerting; C1 allows direct pushes |
+| P7 | Tampering | A PR's seed or migrations corrupt preview data | Seed guard (data only, synthetic tags); preview DB only | L5 (#19) |
+| P8 | Compliance | Trademark in name or domain, or a missing disclaimer | `.github/scripts/fan-content.ts` in CI; e2e checks; footer in `apps/web/src/components/Footer.tsx` | — |
 
 ## Assumptions that need checking by hand
 
 These live outside the repo. They are true only if someone checks them. Record the date and who checked.
 
-1. Production's Access application covers `elixir-edge.<sub>.workers.dev`. Its policies allow Ian's email list and
-   the **production** service token only.
+1. Production's Access application covers `elixir-edge.<sub>.workers.dev`. Its policies allow Ian's email list and the
+   **production** service token only.
 2. A separate preview Access application covers `elixir-edge-preview.<sub>.workers.dev` and
    `*-elixir-edge-preview.<sub>.workers.dev`. It allows only the **preview** service token and Ian. Its AUD equals
    `env.preview.vars.ACCESS_AUD`.
 3. Production's preview URLs are either disabled or covered by production's Access application.
-4. The Cloudflare tokens in `production` and `preview` have the narrowest permissions Cloudflare allows. The preview
-   token needs only Account · D1 · Edit and Account · Workers Scripts · Edit, for this account only (see
-   `docs/architecture/README.md`). Both are account-wide for Workers and D1 (H3), which is why a separate preview
-   account is recommended.
+4. The Cloudflare tokens in `production` and `preview` have the narrowest permissions Cloudflare allows (see
+   `docs/architecture/README.md`). Both are account-wide for Workers and D1 (H3).
 5. The Claude GitHub App is installed only on this repo, with the permissions it needs.
 6. Ian's GitHub and Cloudflare accounts use hardware-key or app-based 2FA.
-7. The GitHub environments `production`, `preview` and `preview-e2e` each allow deployments only from `main`
-   (`gh api repos/ianomclean/elixir-edge/environments`). `preview` and `preview-e2e` were set on 2026-12-11 (#24).
-
-## Open risks to fix (from the audit)
-
-C1 ruleset · H1 (#15) · H2 `claude.yml` · H3 residual: preview shares production's Cloudflare account (#24) · M1 missing gates ·
-M2 Access verification · M4 global rate limit. See `docs/reviews/phase1-audit.md` for the fixes.
+7. The GitHub environments `production`, `preview` and `preview-e2e` each allow deployments only from `main`.
+   `preview` and `preview-e2e` were set on 2026-12-11 (#24).
+8. The Access applications' cookie setting: `SameSite=Lax` or `Strict` on `CF_Authorization` means a cross-site POST
+   carries no session, which closes most of U4.
+9. The Healthchecks checks for battle sync exist, match the 15-minute schedule and alert Ian.
+10. D1 Time Travel's retention window for `elixir-edge` (it depends on the Workers plan), for U5.
