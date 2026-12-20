@@ -48,11 +48,14 @@ export class GameApiError extends Error {
   }
 }
 
-/** A response that didn't match its Zod schema. */
+/**
+ * A 2xx response that wasn't JSON or didn't match its Zod schema. Carries the request path and
+ * path-and-code issues only, never any part of the body, so it is safe to log or report.
+ */
 export class GameApiValidationError extends Error {
   constructor(
     readonly path: string,
-    readonly issues: z.core.$ZodIssue[],
+    readonly issues: ValidationIssue[],
   ) {
     super(`Game API response for ${path} failed validation (${String(issues.length)} issues)`);
     this.name = "GameApiValidationError";
@@ -156,9 +159,10 @@ export function createGameApiClient(options: GameApiClientOptions) {
   async function get<S extends z.ZodType>(toPath: () => string, schema: S): Promise<z.infer<S>> {
     const path = toPath();
     const { raw } = await getText(path);
-    const parsed = schema.safeParse(JSON.parse(raw));
-    if (!parsed.success) throw new GameApiValidationError(path, parsed.error.issues);
-    return parsed.data;
+    // validateRaw catches JSON.parse's SyntaxError, whose message would quote the body.
+    const result = validateRaw(schema, raw);
+    if (!result.ok) throw new GameApiValidationError(path, result.issues);
+    return result.data;
   }
 
   // Like `get`, but returns the raw text and a validation result instead of throwing on invalid data.

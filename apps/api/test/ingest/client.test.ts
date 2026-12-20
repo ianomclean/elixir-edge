@@ -144,6 +144,31 @@ describe("createGameApiClient: endpoints and validation", () => {
     await expect(client.getPlayer("#PQL00000")).rejects.toBeInstanceOf(GameApiValidationError);
   });
 
+  it("rejects a response that doesn't match the schema with path and code only", async () => {
+    const { client } = harness([json({ ...player, trophies: "lots" })]);
+    const err = await client.getPlayer("#PQL00000").catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(GameApiValidationError);
+    expect((err as GameApiValidationError).issues).toEqual([
+      { path: ["trophies"], code: "invalid_type" },
+    ]);
+  });
+
+  it.each([
+    ["an HTML page", "<html><body>Test Player 001 #PQL00000</body></html>"],
+    ["a truncated body", '{"tag":"#PQL00000","name":"Test Player 001","trophies":'],
+    ["plain text", "Test Player 001 is not available"],
+  ])("never quotes a non-JSON 2xx body (%s) in the error", async (_case, body) => {
+    const { client } = harness([new Response(body, { status: 200 })]);
+    const err = await client.getPlayer("#PQL00000").catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(GameApiValidationError);
+    expect((err as GameApiValidationError).issues).toEqual([{ path: [], code: "invalid_json" }]);
+    const e = err as Error;
+    const everything = [e.message, String(e), e.stack ?? "", JSON.stringify(e)].join("\n");
+    expect(everything).not.toContain("Test Player");
+    expect(everything).not.toContain("#PQL00000");
+    expect(everything).not.toContain(body.slice(0, 10));
+  });
+
   it("throws GameApiError on a non-429 error without retrying", async () => {
     const { client, calls } = harness([json({ reason: "notFound" }, 404)]);
     const err = await client.getPlayer("#PQL00000").catch((e: unknown) => e);
