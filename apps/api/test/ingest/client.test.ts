@@ -3,10 +3,12 @@ import {
   createGameApiClient,
   encodeTag,
   GameApiError,
+  GameApiResponseTooLargeError,
   GameApiRetryAfterTooLongError,
   GameApiTimeoutError,
   GameApiValidationError,
   InvalidTagError,
+  MAX_RESPONSE_BYTES,
   normaliseTag,
   type GameApiClientOptions,
 } from "../../src/ingest/client";
@@ -352,6 +354,66 @@ describe("fetchBattleLog / fetchPlayer: validated data plus the exact raw body",
     const err = await settle(client.fetchBattleLog("#PQL00000"));
     expect(err).toBeInstanceOf(GameApiError);
     expect((err as GameApiError).status).toBe(429);
+  });
+});
+
+describe("createGameApiClient: response size cap (U3)", () => {
+  const LIMIT = 1_048_576;
+
+  it("reads a body of exactly 1 MB", async () => {
+    expect(MAX_RESPONSE_BYTES).toBe(LIMIT);
+    const { client } = harness([text("x".repeat(LIMIT))]);
+    const result = await settle(client.fetchBattleLog("#PQL00000"));
+    expect(result).toMatchObject({ ok: false });
+    expect((result as { raw: string }).raw).toHaveLength(LIMIT);
+  });
+
+  it("refuses a body over 1 MB with the path and limit only, never the body", async () => {
+    const { client } = harness([text("x".repeat(LIMIT + 1))]);
+    const err = await settle(client.fetchBattleLog("#PQL00000"));
+    expect(err).toBeInstanceOf(GameApiResponseTooLargeError);
+    expect(err).toMatchObject({ path: "/players/%23PQL00000/battlelog", limitBytes: LIMIT });
+    expect((err as Error).message).not.toContain("xxxx");
+    expect(JSON.stringify(err)).not.toContain("xxxx");
+  });
+
+  it("counts UTF-8 bytes, not characters", async () => {
+    const { client } = harness([text("é".repeat(LIMIT / 2 + 1))]);
+    expect(await settle(client.getCards())).toBeInstanceOf(GameApiResponseTooLargeError);
+  });
+
+  it("stops reading an endless body once it passes the cap, and cancels it", async () => {
+    let cancelled = false;
+    let sent = 0;
+    const chunk = new Uint8Array(64 * 1024).fill(0x78);
+    const body = new ReadableStream<Uint8Array>({
+      pull: (controller) => {
+        sent += chunk.byteLength;
+        controller.enqueue(chunk);
+      },
+      cancel: () => {
+        cancelled = true;
+      },
+    });
+    const { client } = harness([new Response(body, { status: 200 })]);
+    expect(await settle(client.fetchBattleLog("#PQL00000"))).toBeInstanceOf(
+      GameApiResponseTooLargeError,
+    );
+    expect(cancelled).toBe(true);
+    expect(sent).toBeLessThan(LIMIT + 4 * chunk.byteLength);
+  });
+
+  it("refuses at once when Content-Length already says it is over 1 MB, cancelling the body", async () => {
+    let cancelled = false;
+    const body = new ReadableStream<Uint8Array>({
+      cancel: () => {
+        cancelled = true;
+      },
+    });
+    const res = new Response(body, { headers: { "Content-Length": String(LIMIT + 1) } });
+    const { client } = harness([res]);
+    expect(await settle(client.getCards())).toBeInstanceOf(GameApiResponseTooLargeError);
+    expect(cancelled).toBe(true);
   });
 });
 
