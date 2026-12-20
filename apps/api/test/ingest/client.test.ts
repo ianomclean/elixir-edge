@@ -3,6 +3,7 @@ import {
   createGameApiClient,
   encodeTag,
   GameApiError,
+  GameApiRetryAfterTooLongError,
   GameApiTimeoutError,
   GameApiValidationError,
   InvalidTagError,
@@ -219,6 +220,42 @@ describe("createGameApiClient: rate limiting", () => {
     const { client, calls } = harness([json({}, 429, { "Retry-After": "5" }), json(cards)]);
     await settle(client.getCards());
     expect(gaps(calls)).toEqual([5000]);
+  });
+
+  it("waits a Retry-After of exactly 60 s, the cap (U2)", async () => {
+    const { client, calls } = harness([json({}, 429, { "Retry-After": "60" }), json(cards)]);
+    await settle(client.getCards());
+    expect(gaps(calls)).toEqual([60_000]);
+  });
+
+  it("fails at once, without waiting, when Retry-After asks for more than 60 s (U2)", async () => {
+    const { client, calls } = harness([json({}, 429, { "Retry-After": "61" }), json(cards)]);
+    const outcome = client.getCards().catch((e: unknown) => e);
+    await vi.advanceTimersByTimeAsync(0);
+    const err = await outcome;
+    expect(err).toBeInstanceOf(GameApiRetryAfterTooLongError);
+    expect(err).toBeInstanceOf(GameApiError);
+    expect((err as GameApiRetryAfterTooLongError).status).toBe(429);
+    expect((err as GameApiRetryAfterTooLongError).retryAfterMs).toBe(61_000);
+    expect((err as Error).message).not.toContain("test-key");
+    expect(calls).toHaveLength(1);
+  });
+
+  it("applies the same cap to a Retry-After given as an HTTP date (U2)", async () => {
+    const later = new Date(Date.now() + 2 * 60 * 60 * 1000).toUTCString();
+    const { client, calls } = harness([json({}, 429, { "Retry-After": later }), json(cards)]);
+    const err = await settle(client.getCards());
+    expect(err).toBeInstanceOf(GameApiRetryAfterTooLongError);
+    expect(calls).toHaveLength(1);
+  });
+
+  it("waits until a near HTTP-date Retry-After", async () => {
+    const soon = new Date(Date.now() + 30_000).toUTCString();
+    const { client, calls } = harness([json({}, 429, { "Retry-After": soon }), json(cards)]);
+    await settle(client.getCards());
+    const [gap] = gaps(calls);
+    expect(gap).toBeGreaterThanOrEqual(29_000);
+    expect(gap).toBeLessThanOrEqual(30_000);
   });
 
   it("gives up after the maximum retries", async () => {
