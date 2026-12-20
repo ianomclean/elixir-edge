@@ -19,7 +19,7 @@ One Cloudflare Worker (`wrangler.jsonc`, name `elixir-edge`) serves both the web
 | Cron | `*/15 * * * *`: logs a tick only, for now |
 | Vars | `CR_API_MODE` (`live`), `CR_API_BASE_URL`, `CR_PLAYER_TAG`, `CR_CLAN_TAG`, `ACCESS_TEAM_DOMAIN`, `ACCESS_AUD` |
 | Dev only | `ACCESS_CERTS_URL`: set by `apps/api/scripts/local-access.ts`. Ignored unless the request is to `localhost` or `127.0.0.1`, and then must be HTTP on one of those. Production always uses the team's certs URL |
-| Secrets | `CR_API_KEY`, `SENTRY_DSN`, `HC_BATTLE_SYNC_URL`, `HC_CLAN_SYNC_URL` (Wrangler secrets, production only; never in the repo). Without them, Sentry and Healthchecks are off |
+| Secrets | `CR_API_KEY`, `SENTRY_DSN`, `HC_BATTLE_SYNC_URL`, `HC_CLAN_SYNC_URL`, `BATTLE_ID_KEY` (Wrangler secrets, production only; never in the repo). Without them, Sentry and Healthchecks are off. `BATTLE_ID_KEY` is the HMAC key for battle IDs (32 random bytes, hex; the owner keeps a copy in the password manager); battle sync fails without it. Tests use the synthetic key in `apps/api/vitest.config.ts` |
 
 ## Preview Worker
 
@@ -63,6 +63,14 @@ The seed is data only (INSERT, INSERT OR REPLACE/IGNORE, DELETE FROM), and every
 | Table | Columns | Purpose |
 | --- | --- | --- |
 | `health` | `id` integer PK, `checked_at` text (UTC ISO-8601) | Proves the database is reachable and migrated |
+| `battle` | `battle_id` text PK (keyed HMAC, [contract](../../specs/001-battle-sync/contracts/battle-id.md)), `battle_time`, `stored_at`, `type`, `game_mode_id`, `game_mode_name`, `mode_class` (`ladder_pol`\|`war`\|`other`), `owner_crowns`, `opponent_crowns`, `result` (`win`\|`loss`\|`draw`) | One row per battle, stored once and kept indefinitely. Only FR-007's fields: no names, no clans |
+| `battle_player` | PK (`battle_id`, `role`, `position`); `role` (`owner`\|`teammate`\|`opponent`), `tag` (nullable), `starting_trophies`, `trophy_change`, `cards` (JSON) | One row per player per battle. Other players' tags are set to NULL 90 days after the battle is stored. No name or clan columns |
+| `profile_snapshot` | `id` PK, `player_tag`, `taken_at` (unique together), `trophies`, `best_trophies`, `pol_league_number`, `pol_trophies`, `pol_rank`, `current_deck` (JSON), `cards` (JSON) | Append-only profile history |
+| `raw_response` | `id` PK, `endpoint`, `tag`, `fetched_at`, `sha256`, `body` (gzip), `parser_version` | Raw responses that data was stored from. Deleted after 30 days; read only by the replay job |
+| `quarantined_response` | `id` PK, `endpoint`, `tag`, `fetched_at`, `size_bytes` (≤ 1 MB), `sha256` (unique with `endpoint`), `issues` (JSON `{path, code}`), `body` (gzip), `status` (`pending`\|`replayed`), `replayed_at` | Responses that failed validation. Deleted after 30 days; read only by replay and the owner's export script (constitution IV) |
+| `sync_run` | `id` PK, `kind`, `scheduled_time`, `started_at`, `finished_at`, `outcome` (`running`\|`success`\|`failed`), `include_profile`, `battles_fetched`, `battles_new`, `profile_stored`, `error_cause` (JSON) | One row per job run; deleted after 90 days |
+
+Full rules: [specs/001-battle-sync/data-model.md](../../specs/001-battle-sync/data-model.md).
 
 ## API
 

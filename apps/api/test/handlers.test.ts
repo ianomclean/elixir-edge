@@ -24,12 +24,15 @@ describe("scheduled", () => {
   });
 });
 
+// Not a known job kind: the consumer must still acknowledge it.
+const noop = { kind: "noop" } as unknown as JobMessage;
+
 describe("queue", () => {
   it("acknowledges every message", async () => {
     vi.spyOn(console, "log").mockImplementation(() => undefined);
     const batch = createMessageBatch<JobMessage>("elixir-edge-jobs", [
-      { id: "a", timestamp: new Date(0), attempts: 1, body: { kind: "noop" } },
-      { id: "b", timestamp: new Date(0), attempts: 1, body: { kind: "noop" } },
+      { id: "a", timestamp: new Date(0), attempts: 1, body: noop },
+      { id: "b", timestamp: new Date(0), attempts: 1, body: noop },
     ]);
     const ctx = createExecutionContext();
     await handler.queue?.(batch, env, ctx);

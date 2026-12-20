@@ -8,12 +8,15 @@ import {
   normaliseTag,
   type GameApiClientOptions,
 } from "../../src/ingest/client";
+import invalidLogText from "../fixtures/battlelog-invalid.json?raw";
 import battlelog from "../fixtures/battlelog.json";
+import battlelogText from "../fixtures/battlelog.json?raw";
 import cards from "../fixtures/cards.json";
 import clan from "../fixtures/clan.json";
 import currentRiverRace from "../fixtures/currentriverrace.json";
 import pathOfLegendPlayers from "../fixtures/pathoflegend-players.json";
 import player from "../fixtures/player.json";
+import playerText from "../fixtures/player.json?raw";
 
 const BASE = "https://proxy.example.test/v1";
 
@@ -141,6 +144,31 @@ describe("createGameApiClient: endpoints and validation", () => {
     await expect(client.getPlayer("#PQL00000")).rejects.toBeInstanceOf(GameApiValidationError);
   });
 
+  it("rejects a response that doesn't match the schema with path and code only", async () => {
+    const { client } = harness([json({ ...player, trophies: "lots" })]);
+    const err = await client.getPlayer("#PQL00000").catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(GameApiValidationError);
+    expect((err as GameApiValidationError).issues).toEqual([
+      { path: ["trophies"], code: "invalid_type" },
+    ]);
+  });
+
+  it.each([
+    ["an HTML page", "<html><body>Test Player 001 #PQL00000</body></html>"],
+    ["a truncated body", '{"tag":"#PQL00000","name":"Test Player 001","trophies":'],
+    ["plain text", "Test Player 001 is not available"],
+  ])("never quotes a non-JSON 2xx body (%s) in the error", async (_case, body) => {
+    const { client } = harness([new Response(body, { status: 200 })]);
+    const err = await client.getPlayer("#PQL00000").catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(GameApiValidationError);
+    expect((err as GameApiValidationError).issues).toEqual([{ path: [], code: "invalid_json" }]);
+    const e = err as Error;
+    const everything = [e.message, String(e), e.stack ?? "", JSON.stringify(e)].join("\n");
+    expect(everything).not.toContain("Test Player");
+    expect(everything).not.toContain("#PQL00000");
+    expect(everything).not.toContain(body.slice(0, 10));
+  });
+
   it("throws GameApiError on a non-429 error without retrying", async () => {
     const { client, calls } = harness([json({ reason: "notFound" }, 404)]);
     const err = await client.getPlayer("#PQL00000").catch((e: unknown) => e);
@@ -189,5 +217,90 @@ describe("createGameApiClient: rate limiting", () => {
     expect(err).toBeInstanceOf(GameApiError);
     expect((err as GameApiError).status).toBe(429);
     expect(calls).toHaveLength(3);
+  });
+});
+
+const text = (body: string, status = 200) =>
+  new Response(body, { status, headers: { "Content-Type": "application/json" } });
+
+describe("fetchBattleLog / fetchPlayer: validated data plus the exact raw body", () => {
+  const fixedNow = { now: () => new Date("2026-12-10T12:00:00.000Z") };
+
+  it("returns ok with the parsed battle log, the exact response text and the fetch time", async () => {
+    const { client, calls } = harness([text(battlelogText)], fixedNow);
+    const result = await client.fetchBattleLog("#pql0000o");
+    expect(calls[0]?.url).toBe(`${BASE}/players/%23PQL00000/battlelog`);
+    expect(result.ok).toBe(true);
+    expect(result.raw).toBe(battlelogText);
+    expect(result.fetchedAt).toBe("2026-12-10T12:00:00.000Z");
+    if (!result.ok) throw new Error("expected ok");
+    expect(result.data).toHaveLength(battlelog.length);
+  });
+
+  it("keeps the fields battle sync needs (research.md R9)", async () => {
+    const { client } = harness([text(battlelogText), text(playerText)], { minIntervalMs: 0 });
+    const log = await client.fetchBattleLog("#PQL00000");
+    const profile = await client.fetchPlayer("#PQL00000");
+    if (!log.ok || !profile.ok) throw new Error("expected ok");
+    const ladder = log.data.find((b) => b.type === "trail");
+    expect(ladder?.team[0]?.startingTrophies).toBe(14092);
+    expect(ladder?.opponent[0]?.trophyChange).toBe(-30);
+    expect(log.data[0]?.team[0]?.cards[0]?.evolutionLevel).toBe(1);
+    expect(log.data.find((b) => b.type === "boatBattle")?.boatBattleWon).toBe(false);
+    expect(profile.data.currentPathOfLegendSeasonResult).toEqual({
+      leagueNumber: 1,
+      trophies: 0,
+      rank: null,
+    });
+  });
+
+  it("returns ok: false with issues reduced to path and code for an invalid body", async () => {
+    const { client } = harness([text(invalidLogText)]);
+    const result = await client.fetchBattleLog("#PQL00000");
+    expect(result.ok).toBe(false);
+    expect(result.raw).toBe(invalidLogText);
+    if (result.ok) throw new Error("expected a validation failure");
+    expect(result.issues).toEqual([{ path: [2, "battleTime"], code: "invalid_type" }]);
+    for (const issue of result.issues) expect(Object.keys(issue).sort()).toEqual(["code", "path"]);
+  });
+
+  it("treats a body that isn't JSON as a validation failure", async () => {
+    const { client } = harness([text("<html>Test Player 001</html>")]);
+    const result = await client.fetchPlayer("#PQL00000");
+    expect(result).toMatchObject({ ok: false, issues: [{ path: [], code: "invalid_json" }] });
+  });
+
+  it("validates a player profile", async () => {
+    const { client, calls } = harness([text(playerText)]);
+    const result = await client.fetchPlayer("#PQL00000");
+    expect(calls[0]?.url).toBe(`${BASE}/players/%23PQL00000`);
+    expect(result).toMatchObject({ ok: true, raw: playerText });
+  });
+
+  it("throws GameApiError on HTTP errors, never carrying the body", async () => {
+    const { client } = harness([text('{"reason":"Test Player 001"}', 403)]);
+    const err = await client.fetchBattleLog("#PQL00000").catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(GameApiError);
+    expect((err as GameApiError).status).toBe(403);
+    expect(JSON.stringify(err) + String(err)).not.toContain("Test Player");
+    expect(Object.values(err as object).join(" ")).not.toContain("Test Player");
+  });
+
+  it("still backs off on 429 and spaces requests at least 250 ms apart", async () => {
+    // The profile request (at 250 ms) goes out before the battle log's retry (at 1000 ms).
+    const { client, calls } = harness([json({}, 429), text(playerText), text(battlelogText)]);
+    const results = await settle(
+      Promise.all([client.fetchBattleLog("#PQL00000"), client.fetchPlayer("#PQL00000")]),
+    );
+    expect(results).toMatchObject([{ ok: true }, { ok: true }]);
+    expect(calls).toHaveLength(3);
+    expect(gaps(calls).every((g) => g >= 250)).toBe(true);
+  });
+
+  it("gives up after the maximum 429 retries", async () => {
+    const { client } = harness([json({}, 429), json({}, 429)], { maxRetries: 1 });
+    const err = await settle(client.fetchBattleLog("#PQL00000"));
+    expect(err).toBeInstanceOf(GameApiError);
+    expect((err as GameApiError).status).toBe(429);
   });
 });
