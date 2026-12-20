@@ -11,6 +11,7 @@ pnpm i | pnpm test | pnpm e2e | pnpm lint | pnpm typecheck | pnpm db:migrate:loc
 - Write the failing test first. Link the spec scenario in the PR body.
 - If CI fails, fix it in the same PR. Stop after 3 failed attempts and comment why.
 - Update `docs/architecture/` when you change the data model or API.
+- When the owner asks for a change directly in a session and there is no task issue, start the PR description with the line 'Direct owner request: ' followed by one sentence saying what was asked.
 
 ## Game API rules
 - All Clash Royale API calls go through `apps/api/src/ingest/client.ts`. Nowhere else may call the API.

@@ -84,6 +84,9 @@ jobs:
                  nothing outside it? Is there a test for each acceptance criterion, written so it
                  would fail without the change? A PR that links no task issue or spec scenario is a
                  major finding, unless its author is renovate[bot].
+                 If the PR description starts with 'Direct owner request:', a missing task issue
+                 or spec scenario is a minor finding that asks the owner to confirm, never a
+                 major or blocker.
               2. Constitution (.specify/memory/constitution.md): every principle, especially
                  III (one rate-limited API client, jobs only), IV (Zod before storing),
                  V (battles stored once), VI (sample sizes and minimums), VII (labelled AI text),
