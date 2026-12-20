@@ -9,7 +9,9 @@
     "test:coverage": "vitest run --coverage",
     "test:mutation": "stryker run",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.node.json",
-    "db:generate": "drizzle-kit generate"
+    "db:generate": "drizzle-kit generate",
+    "quarantine:list": "node scripts/quarantine-export.ts list",
+    "quarantine:export": "node scripts/quarantine-export.ts export"
   },
   "dependencies": {
     "@sentry/cloudflare": "^11.25.0",

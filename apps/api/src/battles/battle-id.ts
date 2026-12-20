@@ -9,10 +9,10 @@ const API_BATTLE_TIME = /^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})\.(\d{3})Z$
 
 /** The API's `20261204T093732.819Z` as `2026-12-04T09:37:32.819Z`. */
 export function battleTimeToIso(battleTime: string): string {
-  const m = API_BATTLE_TIME.exec(battleTime);
-  if (!m) throw new Error(`Unexpected battle time format: ${JSON.stringify(battleTime)}`);
-  const [, year, month, day, hour, minute, second, ms] = m;
-  return `${year ?? ""}-${month ?? ""}-${day ?? ""}T${hour ?? ""}:${minute ?? ""}:${second ?? ""}.${ms ?? ""}Z`;
+  if (!API_BATTLE_TIME.test(battleTime)) {
+    throw new Error(`Unexpected battle time format: ${JSON.stringify(battleTime)}`);
+  }
+  return battleTime.replace(API_BATTLE_TIME, "$1-$2-$3T$4:$5:$6.$7Z");
 }
 
 /** BATTLE_ID_KEY is not set: no battle may be stored without a battle ID. */
