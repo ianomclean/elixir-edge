@@ -152,5 +152,4 @@ then:    T007 job → T008 schedule and dispatch
 3. US4 (T015–T018): clanmates' battles. US5 (T019–T020): race history and daily retention.
 4. T021: budget guard and quality bars.
 
-Delivery: if the whole feature exceeds about 1,500 changed lines, one PR per user story in this order (setup and
-foundation travel with US1, polish with US5).
+Delivery: one PR for the whole feature, one commit per task (CLAUDE.md since #97).
