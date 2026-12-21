@@ -23,7 +23,7 @@ const TAG_CHARS = /^[0289PYLQGRJCUV]+$/;
  */
 export function normaliseTag(raw: string): string {
   const body = raw.trim().toUpperCase().replace(/^#/, "").replaceAll("O", "0");
-  if (!TAG_CHARS.test(body)) throw new InvalidTagError(raw);
+  if (!TAG_CHARS.test(body)) throw new InvalidTagError();
   return `#${body}`;
 }
 
@@ -32,9 +32,13 @@ export function encodeTag(raw: string): string {
   return encodeURIComponent(normaliseTag(raw));
 }
 
+/**
+ * A tag with characters a tag can't have. Says only that a tag was invalid: the tag itself is
+ * personal data and is never put in the message or any field, so it can't reach logs or Sentry.
+ */
 export class InvalidTagError extends Error {
-  constructor(readonly tag: string) {
-    super(`Invalid tag: ${JSON.stringify(tag)}`);
+  constructor() {
+    super("Invalid tag");
     this.name = "InvalidTagError";
   }
 }

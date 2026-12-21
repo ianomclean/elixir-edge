@@ -97,6 +97,28 @@ describe("normaliseTag", () => {
     expect(() => normaliseTag(raw)).toThrow(InvalidTagError);
   });
 
+  it("never carries the tag in its message or any field, so it can't reach logs or Sentry", () => {
+    const raw = "#PQL-Test Player 001";
+    const err = (() => {
+      try {
+        normaliseTag(raw);
+      } catch (e) {
+        return e;
+      }
+      throw new Error("expected InvalidTagError");
+    })();
+    expect(err).toBeInstanceOf(InvalidTagError);
+    expect((err as Error).message).toBe("Invalid tag");
+    const everything = [
+      String(err),
+      JSON.stringify(err),
+      ...Object.values(err as object).map(String),
+      ...Object.getOwnPropertyNames(err).map((k) => String((err as Record<string, unknown>)[k])),
+    ].join(" ");
+    expect(everything).not.toContain("PQL");
+    expect(everything).not.toContain("Test Player");
+  });
+
   it("URL-encodes the hash", () => {
     expect(encodeTag("poq")).toBe("%23P0Q");
   });
