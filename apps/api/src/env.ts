@@ -72,4 +72,5 @@ export interface MemberBattleSyncMessage {
 }
 
 /** Messages on the elixir-edge-jobs queue. */
-export type JobMessage = BattleSyncMessage | ClanSyncMessage | RiverRaceSyncMessage;
+export type JobMessage =
+  BattleSyncMessage | ClanSyncMessage | RiverRaceSyncMessage | MemberBattleSyncMessage;

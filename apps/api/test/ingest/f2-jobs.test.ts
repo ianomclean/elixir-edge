@@ -9,6 +9,7 @@ import type { Env, JobMessage } from "../../src/env";
 import worker from "../../src/index";
 import clanText from "../fixtures/clan.json?raw";
 import colosseumText from "../fixtures/currentriverrace.json?raw";
+import memberLog from "../fixtures/battlelog-member.json?raw";
 import membersText from "../fixtures/members.json?raw";
 import { CLAN_TAG, clearF2Tables } from "../support/f2";
 import { API_KEY, captureLogs, clearSyncTables, HANG, syncEnv, type Reply } from "../support/sync";
@@ -154,5 +155,22 @@ describe("queue(): clan-sync", () => {
     await deliver({ kind: "clan-sync", scheduledTime });
     expect(seen.pings).toEqual([`${HC.HC_CLAN_SYNC_URL}/fail`]);
     await sentrySettled(seen, 1);
+  });
+});
+
+describe("queue(): member-battle-sync", () => {
+  it("runs each job inside the member-battle check (FR-016)", async () => {
+    const seen = network([[/\/players\/#PQL00028\/battlelog$/, memberLog]]);
+    await deliver({ kind: "member-battle-sync", scheduledTime, tags: ["#PQL00028"] });
+    expect(seen.api).toEqual(["/v1/players/#PQL00028/battlelog"]);
+    expect(seen.pings).toEqual([HC.HC_MEMBER_BATTLE_SYNC_URL]);
+  });
+
+  it("pings /fail when a player's log fails", async () => {
+    const seen = network([[/battlelog$/, { status: 500 }]]);
+    await deliver({ kind: "member-battle-sync", scheduledTime, tags: ["#PQL00028"] });
+    expect(seen.pings).toEqual([`${HC.HC_MEMBER_BATTLE_SYNC_URL}/fail`]);
+    await sentrySettled(seen, 1);
+    expect(seen.sentryEvents.join("\n")).not.toMatch(/PQL/);
   });
 });
