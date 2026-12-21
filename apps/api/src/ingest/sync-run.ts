@@ -2,9 +2,47 @@
 // record the run in sync_run, run the job's steps, record the outcome and counts, log
 // `<job>.run` and throw a SyncError carrying only the first failure's cause. Never logs a body,
 // name, tag or secret.
+import type { Env } from "../env";
 import { SyncError, type SyncErrorDetail } from "./battle-sync";
-import { GameApiError, type FetchResult } from "./client";
+import {
+  gameApiFromEnv,
+  GameApiError,
+  MissingApiKeyError,
+  normaliseTag,
+  type FetchResult,
+  type GameApiClient,
+} from "./client";
 import { quarantine, type Endpoint } from "./raw-store";
+
+export type F2Env = Pick<
+  Env,
+  "DB" | "CR_API_MODE" | "CR_API_BASE_URL" | "CR_API_KEY" | "CR_CLAN_TAG" | "CR_PLAYER_TAG"
+>;
+
+export interface F2Deps {
+  /** Default: gameApiFromEnv(env). */
+  api?: GameApiClient;
+  /** Default: the current time. */
+  now?: () => Date;
+}
+
+/** The clan tag and API client every F2 job needs, or why a run can't start (lifecycle step 1). */
+export function prepareF2(
+  env: F2Env,
+  deps: F2Deps,
+): { clanTag: string; api: GameApiClient } | SyncErrorDetail {
+  let clanTag: string;
+  try {
+    clanTag = normaliseTag(env.CR_CLAN_TAG);
+  } catch {
+    return { kind: "missing_clan_tag" };
+  }
+  try {
+    return { clanTag, api: deps.api ?? gameApiFromEnv(env) };
+  } catch (err) {
+    return err instanceof MissingApiKeyError ? { kind: "missing_api_key" } : { kind: "api_error" };
+  }
+}
 
 export type SyncKind = "clan-sync" | "river-race-sync" | "race-log-sync" | "member-battle-sync";
 
@@ -128,28 +166,20 @@ export async function runSyncJob<S extends RunCounts & Record<string, unknown>>(
   return finish();
 }
 
-/**
- * One fetch of a run: returns the validated response, or null after recording why not. HTTP
- * errors keep their status only; an invalid response is quarantined (FR-015).
- */
-export async function fetchStep<T, S>(
+/** Classifies an error from a fetch: HTTP errors keep their status, never their body. */
+export function apiFailure(err: unknown, endpoint: Endpoint): SyncErrorDetail {
+  return err instanceof GameApiError
+    ? { kind: "api_error", status: err.status, endpoint }
+    : { kind: "api_error", endpoint };
+}
+
+/** Quarantines a response that failed validation and records the failure (FR-015). */
+export async function quarantineFailed<S>(
   run: JobRun<S>,
   endpoint: Endpoint,
   tag: string,
-  call: () => Promise<FetchResult<T>>,
-): Promise<Extract<FetchResult<T>, { ok: true }> | null> {
-  let result: FetchResult<T>;
-  try {
-    result = await call();
-  } catch (err) {
-    run.fail(
-      err instanceof GameApiError
-        ? { kind: "api_error", status: err.status, endpoint }
-        : { kind: "api_error", endpoint },
-    );
-    return null;
-  }
-  if (result.ok) return result;
+  result: Extract<FetchResult<unknown>, { ok: false }>,
+): Promise<void> {
   const q = await quarantine(run.db, {
     endpoint,
     tag,
@@ -165,5 +195,26 @@ export async function fetchStep<T, S>(
     run.log("warn", `${run.job}.quarantined`, fields);
     run.fail({ kind: "validation", endpoint, issueCount: q.issueCount });
   }
+}
+
+/**
+ * One fetch of a run: returns the validated response, or null after recording why not. HTTP
+ * errors keep their status only; an invalid response is quarantined (FR-015).
+ */
+export async function fetchStep<T, S>(
+  run: JobRun<S>,
+  endpoint: Endpoint,
+  tag: string,
+  call: () => Promise<FetchResult<T>>,
+): Promise<Extract<FetchResult<T>, { ok: true }> | null> {
+  let result: FetchResult<T>;
+  try {
+    result = await call();
+  } catch (err) {
+    run.fail(apiFailure(err, endpoint));
+    return null;
+  }
+  if (result.ok) return result;
+  await quarantineFailed(run, endpoint, tag, result);
   return null;
 }
