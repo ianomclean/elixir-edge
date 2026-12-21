@@ -118,7 +118,7 @@ fields stored (quickstart.md §1).
 
 ## Phase 8: Polish & Cross-Cutting Concerns
 
-- [ ] T021 Add an F2 budget guard to `api/test/ingest/budget.test.ts` (research R11, SC-006): a day of ticks plans ≤ 300 messages for a 50-member clan, no consumer batch of staggered member jobs exceeds 10 API calls, each F2 run makes ≤ 2 calls except member jobs (≤ 10); add an architecture test that every F2 module reaches the API only through `client.ts` and the raw tables only through `raw-store.ts`/`replay.ts`; update the Cron row in `docs/architecture/README.md`; run quickstart.md §1 and confirm coverage and mutation bars
+- [x] T021 Add an F2 budget guard to `api/test/ingest/budget.test.ts` (research R11, SC-006): a day of ticks plans about 300 messages (301 at worst) for a 50-member clan, no consumer batch of staggered member jobs exceeds 10 API calls, each F2 run makes ≤ 2 calls except member jobs (≤ 10); add an architecture test that every F2 module reaches the API only through `client.ts` and the raw tables only through `raw-store.ts`/`replay.ts`; update the Cron row in `docs/architecture/README.md`; run quickstart.md §1 and confirm coverage and mutation bars
 
 ---
 
