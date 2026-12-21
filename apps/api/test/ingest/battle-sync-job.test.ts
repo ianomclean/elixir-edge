@@ -128,6 +128,7 @@ describe("scheduled()", () => {
     ["2026-12-10T12:30:00.000Z", true],
     ["2026-12-10T12:45:00.000Z", false],
   ])("at %s sends one battle-sync message with includeProfile %s", async (time, includeProfile) => {
+    // F2 adds its own messages on some ticks (specs/002-clan-river-race-sync research.md R1).
     const send = vi.fn(() => Promise.resolve());
     // Same SENTRY_DSN as the queue tests: Sentry keeps the first client it starts in an isolate.
     const env = { ...jobEnv(), JOBS: { send } as unknown as Queue<JobMessage> };
@@ -136,8 +137,10 @@ describe("scheduled()", () => {
       scheduledTime: new Date(time).getTime(),
     });
     await handler.scheduled?.(controller, env, createExecutionContext());
-    expect(send).toHaveBeenCalledTimes(1);
-    expect(send).toHaveBeenCalledWith({ kind: "battle-sync", scheduledTime: time, includeProfile });
+    const battleSync = send.mock.calls.filter(
+      (args: unknown[]) => (args[0] as JobMessage).kind === "battle-sync",
+    );
+    expect(battleSync).toEqual([[{ kind: "battle-sync", scheduledTime: time, includeProfile }]]);
   });
 });
 

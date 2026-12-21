@@ -65,11 +65,11 @@ describe("one run", () => {
 });
 
 describe("one cron tick", () => {
-  it("sends exactly one queue message", async () => {
-    const send = vi.fn(() => Promise.resolve());
+  it("sends exactly one battle-sync message (F2's messages are budgeted below)", async () => {
+    const send = vi.fn<(message: JobMessage) => Promise<void>>(() => Promise.resolve());
     const env = { ...syncEnv(), JOBS: { send } as unknown as Queue<JobMessage> };
     await scheduleJobs(createScheduledController({ cron: "*/15 * * * *", scheduledTime: 0 }), env);
-    expect(send).toHaveBeenCalledTimes(1);
+    expect(send.mock.calls.filter(([m]) => m.kind === "battle-sync")).toHaveLength(1);
   });
 });
 
