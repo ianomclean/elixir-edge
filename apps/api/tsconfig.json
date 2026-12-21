@@ -6,5 +6,5 @@
   },
   "include": ["src", "test"],
   // Node scripts kept beside their fixtures; tsconfig.node.json checks them.
-  "exclude": ["test/fixtures/build-sync-fixtures.ts"]
+  "exclude": ["test/fixtures/build-sync-fixtures.ts", "test/fixtures/build-f2-fixtures.ts"]
 }
