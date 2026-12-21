@@ -7,7 +7,9 @@ import {
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Env, JobMessage } from "../../src/env";
 import worker from "../../src/index";
+import clanText from "../fixtures/clan.json?raw";
 import colosseumText from "../fixtures/currentriverrace.json?raw";
+import membersText from "../fixtures/members.json?raw";
 import { CLAN_TAG, clearF2Tables } from "../support/f2";
 import { API_KEY, captureLogs, clearSyncTables, HANG, syncEnv, type Reply } from "../support/sync";
 
@@ -133,5 +135,24 @@ describe("queue(): river-race-sync", () => {
     expect(logs.events()).toContainEqual(
       expect.objectContaining({ event: "queue.unknown_message" }),
     );
+  });
+});
+
+describe("queue(): clan-sync", () => {
+  it("runs the job inside the existing clan-sync check (FR-016)", async () => {
+    const seen = network([
+      [/\/members$/, membersText],
+      [/\/clans\/[^/]+$/, clanText],
+    ]);
+    await deliver({ kind: "clan-sync", scheduledTime });
+    expect(seen.api).toEqual([`/v1/clans/${CLAN_TAG}`, `/v1/clans/${CLAN_TAG}/members`]);
+    expect(seen.pings).toEqual([HC.HC_CLAN_SYNC_URL]);
+  });
+
+  it("pings /fail of the clan-sync check when a fetch fails", async () => {
+    const seen = network([[/\/clans\//, { status: 500 }]]);
+    await deliver({ kind: "clan-sync", scheduledTime });
+    expect(seen.pings).toEqual([`${HC.HC_CLAN_SYNC_URL}/fail`]);
+    await sentrySettled(seen, 1);
   });
 });

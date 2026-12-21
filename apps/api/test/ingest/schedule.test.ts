@@ -62,6 +62,17 @@ describe("planJobs: river race (US1 AS 3, 4; FR-005)", () => {
   });
 });
 
+describe("planJobs: clan and members (FR-002)", () => {
+  it.each([
+    ["12:00", true],
+    ["12:15", false],
+    ["12:30", true],
+    ["12:45", false],
+  ])("at %s sends clan-sync: %s", (hm, expected) => {
+    expect(kinds(`2026-12-10T${hm}:00.000Z`).includes("clan-sync")).toBe(expected);
+  });
+});
+
 describe("scheduleJobs", () => {
   beforeEach(clearF2Tables);
 

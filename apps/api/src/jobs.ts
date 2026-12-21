@@ -6,6 +6,7 @@ import { captureException } from "@sentry/cloudflare";
 import { z } from "zod";
 import type { Env, JobMessage } from "./env";
 import { runBattleSync } from "./ingest/battle-sync";
+import { runClanSync } from "./ingest/clan-sync";
 import { runRiverRaceSync } from "./ingest/river-race-sync";
 import { withHealthcheck } from "./monitoring/healthchecks";
 
@@ -18,6 +19,7 @@ export const JobMessageSchema = z.discriminatedUnion("kind", [
     includeProfile: z.boolean(),
   }),
   z.strictObject({ kind: z.literal("river-race-sync"), scheduledTime: ScheduledTime }),
+  z.strictObject({ kind: z.literal("clan-sync"), scheduledTime: ScheduledTime }),
 ]);
 
 /** The profile is fetched on every second run: at minutes 0 and 30 (UTC). */
@@ -66,6 +68,7 @@ export function planJobs(scheduledTime: number, state: ScheduleState): PlannedJo
   const iso = time.toISOString();
   const minute = time.getUTCMinutes();
   const jobs: PlannedJob[] = [{ message: battleSyncMessage(scheduledTime) }];
+  if (minute % 30 === 0) jobs.push({ message: { kind: "clan-sync", scheduledTime: iso } });
   if (minute === 0 || isWarDay(state.latestRace, time)) {
     jobs.push({ message: { kind: "river-race-sync", scheduledTime: iso } });
   }
@@ -111,6 +114,8 @@ function runner(
   switch (message.kind) {
     case "battle-sync":
       return { url: env.HC_BATTLE_SYNC_URL, run: () => runBattleSync(env, message) };
+    case "clan-sync":
+      return { url: env.HC_CLAN_SYNC_URL, run: () => runClanSync(env, message) };
     case "river-race-sync":
       return { url: env.HC_RIVER_RACE_SYNC_URL, run: () => runRiverRaceSync(env, message) };
   }
