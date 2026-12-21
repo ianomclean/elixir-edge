@@ -54,7 +54,8 @@ export const battlePlayer = sqliteTable(
     battleId: text("battle_id")
       .notNull()
       .references(() => battle.battleId),
-    role: text("role", { enum: ["owner", "teammate", "opponent"] }).notNull(),
+    /** `member`: the clan member whose log a battle without the owner was first stored from (F2). */
+    role: text("role", { enum: ["owner", "member", "teammate", "opponent"] }).notNull(),
     position: integer("position").notNull(),
     tag: text("tag"),
     startingTrophies: integer("starting_trophies"),
@@ -67,7 +68,13 @@ export const battlePlayer = sqliteTable(
     index("battle_player_role_tag_idx")
       .on(t.role, t.tag)
       .where(sql`${t.tag} IS NOT NULL`),
-    check("battle_player_role_check", sql`${t.role} IN ('owner', 'teammate', 'opponent')`),
+    index("battle_player_tag_idx")
+      .on(t.tag)
+      .where(sql`${t.tag} IS NOT NULL`),
+    check(
+      "battle_player_role_check",
+      sql`${t.role} IN ('owner', 'member', 'teammate', 'opponent')`,
+    ),
   ],
 );
 
@@ -91,12 +98,23 @@ export const profileSnapshot = sqliteTable(
   (t) => [uniqueIndex("profile_snapshot_tag_taken_at_unique").on(t.playerTag, t.takenAt)],
 );
 
+/** Endpoints whose responses are kept raw or quarantined (F1, and F2's four). */
+export const ENDPOINTS = [
+  "battlelog",
+  "player",
+  "clan",
+  "members",
+  "currentriverrace",
+  "riverracelog",
+] as const;
+const endpointCheck = sql.raw(ENDPOINTS.map((e) => `'${e}'`).join(", "));
+
 /** Raw responses that were stored from, gzip; kept 30 days and read only by replay (FR-009). */
 export const rawResponse = sqliteTable(
   "raw_response",
   {
     id: integer("id").primaryKey({ autoIncrement: true }),
-    endpoint: text("endpoint", { enum: ["battlelog", "player"] }).notNull(),
+    endpoint: text("endpoint", { enum: ENDPOINTS }).notNull(),
     tag: text("tag").notNull(),
     fetchedAt: text("fetched_at").notNull(),
     sha256: text("sha256").notNull(),
@@ -105,7 +123,7 @@ export const rawResponse = sqliteTable(
   },
   (t) => [
     index("raw_response_endpoint_tag_fetched_idx").on(t.endpoint, t.tag, t.fetchedAt),
-    check("raw_response_endpoint_check", sql`${t.endpoint} IN ('battlelog', 'player')`),
+    check("raw_response_endpoint_check", sql`${t.endpoint} IN (${endpointCheck})`),
   ],
 );
 
@@ -117,7 +135,7 @@ export const quarantinedResponse = sqliteTable(
   "quarantined_response",
   {
     id: integer("id").primaryKey({ autoIncrement: true }),
-    endpoint: text("endpoint", { enum: ["battlelog", "player"] }).notNull(),
+    endpoint: text("endpoint", { enum: ENDPOINTS }).notNull(),
     tag: text("tag").notNull(),
     fetchedAt: text("fetched_at").notNull(),
     sizeBytes: integer("size_bytes").notNull(),
@@ -131,7 +149,7 @@ export const quarantinedResponse = sqliteTable(
   (t) => [
     uniqueIndex("quarantined_response_endpoint_sha_unique").on(t.endpoint, t.sha256),
     index("quarantined_response_fetched_idx").on(t.fetchedAt),
-    check("quarantined_response_endpoint_check", sql`${t.endpoint} IN ('battlelog', 'player')`),
+    check("quarantined_response_endpoint_check", sql`${t.endpoint} IN (${endpointCheck})`),
     check("quarantined_response_size_check", sql`${t.sizeBytes} <= 1048576`),
     check("quarantined_response_status_check", sql`${t.status} IN ('pending', 'replayed')`),
   ],
@@ -151,6 +169,10 @@ export const syncRun = sqliteTable(
     battlesFetched: integer("battles_fetched"),
     battlesNew: integer("battles_new"),
     profileStored: integer("profile_stored"),
+    /** F2 clan sync: members in the accepted list, joined and left this run. */
+    membersListed: integer("members_listed"),
+    membersJoined: integer("members_joined"),
+    membersLeft: integer("members_left"),
     /** JSON: { kind, status?, endpoint?, issueCount? }; never a body, URL, key or tag. */
     errorCause: text("error_cause"),
   },
@@ -158,4 +180,130 @@ export const syncRun = sqliteTable(
     index("sync_run_started_at_idx").on(t.startedAt),
     check("sync_run_outcome_check", sql`${t.outcome} IN ('running', 'success', 'failed')`),
   ],
+);
+
+// F2: clan and river race sync (specs/002-clan-river-race-sync/data-model.md). A player's name is
+// stored only in clan_member.
+
+/** The synced clan at a point in time; append-only (FR-003). */
+export const clanSnapshot = sqliteTable(
+  "clan_snapshot",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    clanTag: text("clan_tag").notNull(),
+    takenAt: text("taken_at").notNull(),
+    name: text("name").notNull(),
+    clanScore: integer("clan_score").notNull(),
+    clanWarTrophies: integer("clan_war_trophies").notNull(),
+    memberCount: integer("member_count").notNull(),
+  },
+  (t) => [uniqueIndex("clan_snapshot_tag_taken_at_unique").on(t.clanTag, t.takenAt)],
+);
+
+/** One row per player who is or was a member; deleted 90 days after left_at (FR-004, FR-014). */
+export const clanMember = sqliteTable(
+  "clan_member",
+  {
+    tag: text("tag").primaryKey(),
+    name: text("name").notNull(),
+    firstSeenAt: text("first_seen_at").notNull(),
+    /** NULL while a member. */
+    leftAt: text("left_at"),
+  },
+  (t) => [index("clan_member_left_at_idx").on(t.leftAt)],
+);
+
+/** A member at a point in time; append-only, deleted with the member (FR-004). */
+export const memberSnapshot = sqliteTable(
+  "member_snapshot",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    tag: text("tag").notNull(),
+    takenAt: text("taken_at").notNull(),
+    role: text("role").notNull(),
+    trophies: integer("trophies").notNull(),
+    donations: integer("donations").notNull(),
+    lastSeen: text("last_seen").notNull(),
+  },
+  (t) => [uniqueIndex("member_snapshot_tag_taken_at_unique").on(t.tag, t.takenAt)],
+);
+
+/** The current river race at a point in time; append-only (FR-007). */
+export const raceSnapshot = sqliteTable(
+  "race_snapshot",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    clanTag: text("clan_tag").notNull(),
+    takenAt: text("taken_at").notNull(),
+    /** API periodType as given, or "none" when the clan is in no race. */
+    periodType: text("period_type").notNull(),
+    periodIndex: integer("period_index"),
+  },
+  (t) => [
+    uniqueIndex("race_snapshot_tag_taken_at_unique").on(t.clanTag, t.takenAt),
+    index("race_snapshot_taken_at_idx").on(t.takenAt),
+  ],
+);
+
+/** Each clan in a race snapshot: clan-level figures only (FR-008). */
+export const raceClan = sqliteTable(
+  "race_clan",
+  {
+    snapshotId: integer("snapshot_id")
+      .notNull()
+      .references(() => raceSnapshot.id),
+    clanTag: text("clan_tag").notNull(),
+    name: text("name").notNull(),
+    fame: integer("fame").notNull(),
+    decksUsedToday: integer("decks_used_today").notNull(),
+    finishTime: text("finish_time"),
+  },
+  (t) => [primaryKey({ columns: [t.snapshotId, t.clanTag] })],
+);
+
+/** The synced clan's participants in a race snapshot; no names (FR-007). */
+export const raceParticipant = sqliteTable(
+  "race_participant",
+  {
+    snapshotId: integer("snapshot_id")
+      .notNull()
+      .references(() => raceSnapshot.id),
+    tag: text("tag").notNull(),
+    fame: integer("fame").notNull(),
+    decksUsedToday: integer("decks_used_today").notNull(),
+    decksUsed: integer("decks_used").notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.snapshotId, t.tag] }),
+    index("race_participant_tag_idx").on(t.tag),
+  ],
+);
+
+/** One finished race from the race log, stored once (FR-009). */
+export const finishedRace = sqliteTable(
+  "finished_race",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    seasonId: integer("season_id").notNull(),
+    sectionIndex: integer("section_index").notNull(),
+    finishedAt: text("finished_at").notNull(),
+    /** The synced clan's trophy change. */
+    trophyChange: integer("trophy_change"),
+  },
+  (t) => [uniqueIndex("finished_race_season_section_unique").on(t.seasonId, t.sectionIndex)],
+);
+
+/** Each clan's finishing figures in a finished race (FR-009). */
+export const finishedRaceClan = sqliteTable(
+  "finished_race_clan",
+  {
+    raceId: integer("race_id")
+      .notNull()
+      .references(() => finishedRace.id),
+    rank: integer("rank").notNull(),
+    clanTag: text("clan_tag").notNull(),
+    name: text("name").notNull(),
+    fame: integer("fame").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.raceId, t.clanTag] })],
 );

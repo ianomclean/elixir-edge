@@ -96,7 +96,11 @@ describe("battle-sync schema", () => {
 
   it("creates the indexes data-model.md lists", async () => {
     expect(await indexes("battle")).toEqual(["battle_stored_at_idx", "battle_time_idx"]);
-    expect(await indexes("battle_player")).toEqual(["battle_player_role_tag_idx"]);
+    // F2 adds battle_player_tag_idx (specs/002-clan-river-race-sync/data-model.md).
+    expect(await indexes("battle_player")).toEqual([
+      "battle_player_role_tag_idx",
+      "battle_player_tag_idx",
+    ]);
     expect(await indexes("profile_snapshot")).toEqual(["profile_snapshot_tag_taken_at_unique"]);
     expect(await indexes("raw_response")).toEqual(["raw_response_endpoint_tag_fetched_idx"]);
     expect(await indexes("quarantined_response")).toEqual([

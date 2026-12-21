@@ -65,13 +65,22 @@ The seed is data only (INSERT, INSERT OR REPLACE/IGNORE, DELETE FROM), and every
 | --- | --- | --- |
 | `health` | `id` integer PK, `checked_at` text (UTC ISO-8601) | Proves the database is reachable and migrated |
 | `battle` | `battle_id` text PK (keyed HMAC, [contract](../../specs/001-battle-sync/contracts/battle-id.md)), `battle_time`, `stored_at`, `type`, `game_mode_id`, `game_mode_name`, `mode_class` (`ladder_pol`\|`war`\|`other`), `owner_crowns`, `opponent_crowns`, `result` (`win`\|`loss`\|`draw`) | One row per battle, stored once and kept indefinitely. Only FR-007's fields: no names, no clans |
-| `battle_player` | PK (`battle_id`, `role`, `position`); `role` (`owner`\|`teammate`\|`opponent`), `tag` (nullable), `starting_trophies`, `trophy_change`, `cards` (JSON) | One row per player per battle. Other players' tags are set to NULL 90 days after the battle is stored. No name or clan columns |
+| `battle_player` | PK (`battle_id`, `role`, `position`); `role` (`owner`\|`member`\|`teammate`\|`opponent`), `tag` (nullable), `starting_trophies`, `trophy_change`, `cards` (JSON) | One row per player per battle. `member` is the clanmate whose log a battle without the owner came from (F2); then `battle`'s crowns and result are that member's. Tags of players who were never members are set to NULL 90 days after the battle is stored; clan members' tags are kept until 90 days after they leave. No name or clan columns |
 | `profile_snapshot` | `id` PK, `player_tag`, `taken_at` (unique together), `trophies`, `best_trophies`, `pol_league_number`, `pol_trophies`, `pol_rank`, `current_deck` (JSON), `cards` (JSON) | Append-only profile history |
-| `raw_response` | `id` PK, `endpoint`, `tag`, `fetched_at`, `sha256`, `body` (gzip, ≤ 1 MB uncompressed), `parser_version` | Raw responses that data was stored from. Deleted after 30 days; read only by the replay job. `keepRaw` refuses a body over 1 MB, and the client never reads one (U3) |
-| `quarantined_response` | `id` PK, `endpoint`, `tag`, `fetched_at`, `size_bytes` (≤ 1 MB), `sha256` (unique with `endpoint`), `issues` (JSON `{path, code}`), `body` (gzip), `status` (`pending`\|`replayed`), `replayed_at` | Responses that failed validation. Deleted after 30 days; read only by replay and the owner's export script (constitution IV) |
-| `sync_run` | `id` PK, `kind`, `scheduled_time`, `started_at`, `finished_at`, `outcome` (`running`\|`success`\|`failed`), `include_profile`, `battles_fetched`, `battles_new`, `profile_stored`, `error_cause` (JSON) | One row per job run; deleted after 90 days |
+| `raw_response` | `id` PK, `endpoint` (`battlelog`\|`player`\|`clan`\|`members`\|`currentriverrace`\|`riverracelog`), `tag`, `fetched_at`, `sha256`, `body` (gzip, ≤ 1 MB uncompressed), `parser_version` | Raw responses that data was stored from. Deleted after 30 days; read only by the replay job. `keepRaw` refuses a body over 1 MB, and the client never reads one (U3) |
+| `quarantined_response` | `id` PK, `endpoint` (as `raw_response`), `tag`, `fetched_at`, `size_bytes` (≤ 1 MB), `sha256` (unique with `endpoint`), `issues` (JSON `{path, code}`), `body` (gzip), `status` (`pending`\|`replayed`), `replayed_at` | Responses that failed validation. Deleted after 30 days; read only by replay and the owner's export script (constitution IV) |
+| `sync_run` | `id` PK, `kind`, `scheduled_time`, `started_at`, `finished_at`, `outcome` (`running`\|`success`\|`failed`), `include_profile`, `battles_fetched`, `battles_new`, `profile_stored`, `members_listed`, `members_joined`, `members_left`, `error_cause` (JSON) | One row per job run (`kind` `battle-sync`, `clan-sync`, `river-race-sync`, `race-log-sync`, `member-battle-sync`); deleted after 90 days |
 
-Full rules: [specs/001-battle-sync/data-model.md](../../specs/001-battle-sync/data-model.md).
+| `clan_snapshot` | `id` PK, `clan_tag`, `taken_at` (unique together), `name`, `clan_score`, `clan_war_trophies`, `member_count` | Append-only clan history (F2) |
+| `clan_member` | `tag` PK, `name`, `first_seen_at`, `left_at` (NULL while a member) | Who is or was in the clan. **The only table holding a player's name.** Deleted, with the rest of the player's data, 90 days after `left_at` |
+| `member_snapshot` | `id` PK, `tag`, `taken_at` (unique together), `role`, `trophies`, `donations`, `last_seen` | Append-only member history; deleted with the member |
+| `race_snapshot` | `id` PK, `clan_tag`, `taken_at` (unique together), `period_type` (`training`, `warDay`, `colosseum` or `none`), `period_index` | Append-only river race history; the latest one sets the race's polling rate |
+| `race_clan` | PK (`snapshot_id`, `clan_tag`); `name`, `fame`, `decks_used_today`, `finish_time` | Clan-level figures of every clan in a race snapshot |
+| `race_participant` | PK (`snapshot_id`, `tag`); `fame`, `decks_used_today`, `decks_used` | The synced clan's participants only; no names. Deleted with the member, or 90 days after the snapshot for a player never recorded as a member |
+| `finished_race` | `id` PK, `season_id`, `section_index` (unique together), `finished_at`, `trophy_change` | Each finished race from the race log, stored once |
+| `finished_race_clan` | PK (`race_id`, `clan_tag`); `rank`, `name`, `fame` | Each clan's finish in a finished race |
+
+Full rules: [specs/001-battle-sync/data-model.md](../../specs/001-battle-sync/data-model.md) and [specs/002-clan-river-race-sync/data-model.md](../../specs/002-clan-river-race-sync/data-model.md).
 
 ## API
 

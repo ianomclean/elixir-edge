@@ -15,6 +15,13 @@
       "when": 1797443657839,
       "tag": "0001_battle_sync",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1797852244490,
+      "tag": "0002_clan_river_race_sync",
+      "breakpoints": true
     }
   ]
 }
