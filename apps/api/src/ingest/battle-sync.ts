@@ -15,7 +15,6 @@ import {
 import { normaliseProfile, storeSnapshot } from "./profile";
 import { isUnchanged, keepRaw, quarantine, type Endpoint } from "./raw-store";
 import { replayQuarantine, replayRaw, type ReplaySchemas } from "./replay";
-import { runRetention } from "./retention";
 
 export type SyncErrorKind =
   | "api_error"
@@ -63,8 +62,6 @@ export interface BattleSyncDeps {
   api?: GameApiClient;
   /** Default: the current time. */
   now?: () => Date;
-  /** Default: runRetention. */
-  retention?: (db: D1Database, now: Date) => Promise<unknown>;
   /** Schemas replay validates with. Default: the current ones. Tests swap in a fixed schema. */
   schemas?: ReplaySchemas;
 }
@@ -273,13 +270,7 @@ export async function runBattleSync(
   await syncBattleLog(run);
   if (message.includeProfile) await syncProfile(run);
 
-  // Lifecycle step 4, after the fetches are stored, so a failure here is alerted too.
-  try {
-    const retention = deps.retention ?? ((d, t) => runRetention(d, t, { ownerTag: run.ownerTag }));
-    await retention(db, now());
-  } catch {
-    fail(run, { kind: "retention" });
-  }
+  // Retention runs once a day from the race-log job (F2 research.md R6), not here.
 
   // Replay (research.md R6): retry the oldest quarantined response with the current schema,
   // then re-parse raw responses kept by an older parser version.

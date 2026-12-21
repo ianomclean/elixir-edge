@@ -9,6 +9,7 @@ import { runBattleSync } from "./ingest/battle-sync";
 import { runClanSync } from "./ingest/clan-sync";
 import { normaliseTag } from "./ingest/client";
 import { runMemberBattleSync } from "./ingest/member-battle-sync";
+import { runRaceLogSync } from "./ingest/race-log-sync";
 import { runRiverRaceSync } from "./ingest/river-race-sync";
 import { withHealthcheck } from "./monitoring/healthchecks";
 
@@ -28,6 +29,7 @@ export const JobMessageSchema = z.discriminatedUnion("kind", [
   }),
   z.strictObject({ kind: z.literal("river-race-sync"), scheduledTime: ScheduledTime }),
   z.strictObject({ kind: z.literal("clan-sync"), scheduledTime: ScheduledTime }),
+  z.strictObject({ kind: z.literal("race-log-sync"), scheduledTime: ScheduledTime }),
   z.strictObject({
     kind: z.literal("member-battle-sync"),
     scheduledTime: ScheduledTime,
@@ -87,6 +89,10 @@ export function planJobs(scheduledTime: number, state: ScheduleState): PlannedJo
   if (minute % 30 === 0) jobs.push({ message: { kind: "clan-sync", scheduledTime: iso } });
   if (minute === 0 || isWarDay(state.latestRace, time)) {
     jobs.push({ message: { kind: "river-race-sync", scheduledTime: iso } });
+  }
+  // Once a day, after the weekly race ends (about 09:30-10:00 UTC on Mondays); runs retention.
+  if (time.getUTCHours() === 11 && minute === 45) {
+    jobs.push({ message: { kind: "race-log-sync", scheduledTime: iso } });
   }
   if (needsMembers(time)) {
     for (let i = 0; i * MEMBER_BATTLE_JOB_SIZE < state.members.length; i++) {
@@ -153,6 +159,8 @@ function runner(
       return { url: env.HC_CLAN_SYNC_URL, run: () => runClanSync(env, message) };
     case "member-battle-sync":
       return { url: env.HC_MEMBER_BATTLE_SYNC_URL, run: () => runMemberBattleSync(env, message) };
+    case "race-log-sync":
+      return { url: env.HC_RACE_LOG_SYNC_URL, run: () => runRaceLogSync(env, message) };
     case "river-race-sync":
       return { url: env.HC_RIVER_RACE_SYNC_URL, run: () => runRiverRaceSync(env, message) };
   }

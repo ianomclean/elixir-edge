@@ -125,6 +125,16 @@ describe("planJobs: member battles (US4 AS 1; FR-010, research.md R3)", () => {
   });
 });
 
+describe("planJobs: race log (FR-009)", () => {
+  it("sends race-log-sync once a day, at 11:45 UTC", () => {
+    const day = Array.from({ length: 96 }, (_, i) =>
+      new Date(at("2026-12-10T00:00:00.000Z") + i * 15 * 60_000).toISOString(),
+    );
+    const ticks = day.filter((time) => kinds(time).includes("race-log-sync"));
+    expect(ticks).toEqual(["2026-12-10T11:45:00.000Z"]);
+  });
+});
+
 describe("scheduleJobs", () => {
   beforeEach(clearF2Tables);
 

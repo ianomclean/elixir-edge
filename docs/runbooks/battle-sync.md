@@ -9,8 +9,9 @@ Battle sync keeps every battle the owner plays and a profile snapshot every 30 m
 1. The cron (`*/15 * * * *`) sends one `battle-sync` message to the `elixir-edge-jobs` queue. At minutes 0 and 30 (UTC)
    the message asks for the profile too.
 2. The queue consumer runs the job: it fetches the battle log (and the profile), stores new battles once each, keeps the
-   raw response for 30 days, quarantines a response that fails validation, runs retention and replay, and records the
-   run in the `sync_run` table.
+   raw response for 30 days, quarantines a response that fails validation, runs replay, and records the run in the
+   `sync_run` table. Retention (the 30-day and 90-day deletions) runs once a day from the race-log job since F2
+   ([clan-sync runbook](clan-sync.md)).
 3. It pings Healthchecks: the check URL on success, `<url>/fail` on failure. A failure is also reported to Sentry, with
    its cause only (kind, HTTP status, endpoint, issue count): never a response body, tag, URL or key.
 4. The message is always acknowledged. The next tick, at most 15 minutes later, is the retry.
@@ -45,7 +46,7 @@ Previews and local runs have no `HC_BATTLE_SYNC_URL`, so they send nothing.
    | `validation`            | A response no longer matches the schema (game update)      | See "A quarantined response" below                                                                                |
    | `quarantine_too_large`  | An invalid response over 1 MB: not kept. Not expected since U3: the client refuses such a body as `api_error` first | As for `validation`, but there is no body to export; record a new fixture from a fresh response instead           |
    | `storage`               | A D1 write failed                                          | Check D1 status and free-tier limits in the Cloudflare dashboard                                                  |
-   | `retention`             | Clean-up failed (battles were already stored)              | As for `storage`                                                                                                  |
+   | `retention`             | Clean-up failed (race-log-sync since F2; data was already stored) | As for `storage`                                                                                                  |
    | `missing_battle_id_key` | `BATTLE_ID_KEY` is not set; nothing was written            | Set it (below)                                                                                                    |
    | `missing_api_key`       | `CR_API_KEY` is not set                                    | `pnpm exec wrangler secret put CR_API_KEY`                                                                        |
 

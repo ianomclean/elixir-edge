@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { importBattleIdKey } from "../../src/battles/battle-id";
 import { normaliseBattle } from "../../src/battles/normalise";
 import { identifyBattle, storeBattles } from "../../src/battles/store";
-import { runBattleSync, SyncError } from "../../src/ingest/battle-sync";
+import { runBattleSync } from "../../src/ingest/battle-sync";
 import { keepRaw, quarantine } from "../../src/ingest/raw-store";
 import { runRetention } from "../../src/ingest/retention";
 import { BattleLogSchema } from "../../src/ingest/schemas";
@@ -138,26 +138,14 @@ describe("runRetention", () => {
   });
 });
 
-describe("runBattleSync runs retention", () => {
-  it("after storing, using the run's clock", async () => {
+// F2 research.md R6: retention runs once a day from the race-log job, not on every battle sync.
+describe("runBattleSync no longer runs retention", () => {
+  it("leaves expired raw responses for the daily race-log run", async () => {
     captureLogs();
     await keepRaw(env.DB, { ...ref, fetchedAt: daysAgo(31), raw: "[1]" });
     const { api } = fixtureApi({ battlelog: [overlapA] });
     await runBattleSync(syncEnv(), message(), { api, now: () => NOW });
-    expect(await count("raw_response", `fetched_at = '${daysAgo(31)}'`)).toBe(0);
-    expect(await count("raw_response")).toBe(1);
+    expect(await count("raw_response", `fetched_at = '${daysAgo(31)}'`)).toBe(1);
     expect(await count("battle")).toBe(25);
-  });
-
-  it("fails the run with cause retention when clean-up fails, after storing battles", async () => {
-    captureLogs();
-    const { api } = fixtureApi({ battlelog: [overlapA] });
-    const err = await runBattleSync(syncEnv(), message(), {
-      api,
-      retention: () => Promise.reject(new Error("D1 error mentioning #PQL00000")),
-    }).catch((e: unknown) => e);
-    expect((err as SyncError).detail).toEqual({ kind: "retention" });
-    expect(await count("battle")).toBe(25);
-    expect((await syncRuns())[0]).toMatchObject({ outcome: "failed", battles_new: 25 });
   });
 });

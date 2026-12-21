@@ -11,6 +11,7 @@ import clanText from "../fixtures/clan.json?raw";
 import colosseumText from "../fixtures/currentriverrace.json?raw";
 import memberLog from "../fixtures/battlelog-member.json?raw";
 import membersText from "../fixtures/members.json?raw";
+import raceLogText from "../fixtures/riverracelog.json?raw";
 import { CLAN_TAG, clearF2Tables } from "../support/f2";
 import { API_KEY, captureLogs, clearSyncTables, HANG, syncEnv, type Reply } from "../support/sync";
 
@@ -172,5 +173,14 @@ describe("queue(): member-battle-sync", () => {
     expect(seen.pings).toEqual([`${HC.HC_MEMBER_BATTLE_SYNC_URL}/fail`]);
     await sentrySettled(seen, 1);
     expect(seen.sentryEvents.join("\n")).not.toMatch(/PQL/);
+  });
+});
+
+describe("queue(): race-log-sync", () => {
+  it("runs the job inside the race-log check (FR-016)", async () => {
+    const seen = network([[/riverracelog$/, raceLogText]]);
+    await deliver({ kind: "race-log-sync", scheduledTime });
+    expect(seen.api).toEqual([`/v1/clans/${CLAN_TAG}/riverracelog`]);
+    expect(seen.pings).toEqual([HC.HC_RACE_LOG_SYNC_URL]);
   });
 });

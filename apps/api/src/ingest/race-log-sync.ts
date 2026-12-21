@@ -1,10 +1,11 @@
 // The race log sync job (F2 US5, FR-009; research.md R9): once a day, stores each finished race
 // not yet stored, with each clan's finish rank, tag, name and fame. Participants are validated and
-// never stored. Also runs retention (research.md R6, from T020).
+// never stored. Then runs retention for the whole app, once a day (research.md R6).
 import { battleTimeToIso } from "../battles/battle-id";
 import type { RaceLogSyncMessage } from "../env";
 import { normaliseTag } from "./client";
 import { isUnchanged, keepRaw } from "./raw-store";
+import { runRetention } from "./retention";
 import type { RiverRaceLog } from "./schemas";
 import { fetchStep, prepareF2, runSyncJob, type F2Deps, type F2Env } from "./sync-run";
 import { z } from "zod";
@@ -87,7 +88,7 @@ export interface RaceLogSummary extends Record<string, unknown> {
 }
 
 export interface RaceLogDeps extends F2Deps {
-  /** Default: runRetention with the owner's tag (T020). */
+  /** Default: runRetention with the owner's tag. */
   retention?: (db: D1Database, now: Date) => Promise<unknown>;
 }
 
@@ -112,16 +113,33 @@ export async function runRaceLogSync(
     async (run) => {
       if ("kind" in ready) return;
       const { api, clanTag } = ready;
-      const result = await fetchStep(run, endpoint, clanTag, () => api.fetchRiverRaceLog(clanTag));
-      if (!result) return;
-      summary.racesFetched = result.data.items.length;
-      const ref = { endpoint, tag: clanTag } as const;
-      if (await isUnchanged(run.db, ref, result.raw)) {
-        summary.racesNew = 0;
-        return;
+      try {
+        await syncRaceLog();
+      } catch {
+        run.fail({ kind: "storage", endpoint });
       }
-      summary.racesNew = await storeFinishedRaces(run.db, normaliseRaceLog(result.data, clanTag));
-      await keepRaw(run.db, { ...ref, fetchedAt: result.fetchedAt, raw: result.raw });
+      // After the fetch, whatever its outcome, so a failure here is alerted too.
+      try {
+        const ownerTag = normaliseTag(env.CR_PLAYER_TAG);
+        await (deps.retention ?? ((db, t) => runRetention(db, t, { ownerTag })))(run.db, now());
+      } catch {
+        run.fail({ kind: "retention" });
+      }
+
+      async function syncRaceLog() {
+        const result = await fetchStep(run, endpoint, clanTag, () =>
+          api.fetchRiverRaceLog(clanTag),
+        );
+        if (!result) return;
+        summary.racesFetched = result.data.items.length;
+        const ref = { endpoint, tag: clanTag } as const;
+        if (await isUnchanged(run.db, ref, result.raw)) {
+          summary.racesNew = 0;
+          return;
+        }
+        summary.racesNew = await storeFinishedRaces(run.db, normaliseRaceLog(result.data, clanTag));
+        await keepRaw(run.db, { ...ref, fetchedAt: result.fetchedAt, raw: result.raw });
+      }
     },
   );
 }

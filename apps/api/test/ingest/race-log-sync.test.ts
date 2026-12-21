@@ -4,6 +4,7 @@ import { importBattleIdKey } from "../../src/battles/battle-id";
 import { SyncError } from "../../src/ingest/battle-sync";
 import { keepRaw } from "../../src/ingest/raw-store";
 import { normaliseRaceLog, runRaceLogSync } from "../../src/ingest/race-log-sync";
+import { RAW_RETENTION_DAYS } from "../../src/ingest/retention";
 import { replayRaw } from "../../src/ingest/replay";
 import { RiverRaceLogSchema } from "../../src/ingest/schemas";
 import raceLogText from "../fixtures/riverracelog.json?raw";
@@ -118,6 +119,49 @@ describe("runRaceLogSync", () => {
     const deps = { key, ownerTag: OWNER_TAG, now: () => NOW, schemas: {} };
     await replayRaw(env.DB, { ...deps, parserVersion: 2 });
     await sync(raceLogText);
+    expect(await count("finished_race")).toBe(2);
+  });
+});
+
+describe("runRaceLogSync runs retention (research.md R6)", () => {
+  const raw = { endpoint: "battlelog", tag: OWNER_TAG, raw: "[1]" } as const;
+  const old = new Date(NOW.getTime() - (RAW_RETENTION_DAYS + 1) * 86_400_000).toISOString();
+
+  it("after storing, with the run's clock and the owner's tag", async () => {
+    captureLogs();
+    await keepRaw(env.DB, { ...raw, fetchedAt: old });
+    await env.DB.prepare(
+      "INSERT INTO clan_member (tag, name, first_seen_at, left_at) VALUES (?, 'Test Player 001', ?, ?)",
+    )
+      .bind(OWNER_TAG, old, old.replace("2026", "2025"))
+      .run();
+    const { api } = routeApi([[/riverracelog$/, [raceLogText]]], () => NOW);
+    await runRaceLogSync(env2, message, { api, now: () => NOW });
+    expect(await count("raw_response", `fetched_at = '${old}'`)).toBe(0);
+    expect(await count("finished_race")).toBe(2);
+    // The owner's record is never deleted, even with a leave time.
+    expect(await count("clan_member")).toBe(1);
+  });
+
+  it("runs retention even when the fetch fails", async () => {
+    captureLogs();
+    await keepRaw(env.DB, { ...raw, fetchedAt: old });
+    const { api } = routeApi([[/riverracelog$/, [{ status: 503 }]]], () => NOW);
+    await failure(runRaceLogSync(env2, message, { api, now: () => NOW }));
+    expect(await count("raw_response", `fetched_at = '${old}'`)).toBe(0);
+  });
+
+  it("fails with cause retention when clean-up fails, after storing races", async () => {
+    captureLogs();
+    const { api } = routeApi([[/riverracelog$/, [raceLogText]]], () => NOW);
+    const err = await failure(
+      runRaceLogSync(env2, message, {
+        api,
+        now: () => NOW,
+        retention: () => Promise.reject(new Error("D1 error mentioning #PQL00000")),
+      }),
+    );
+    expect(err?.detail).toEqual({ kind: "retention" });
     expect(await count("finished_race")).toBe(2);
   });
 });
