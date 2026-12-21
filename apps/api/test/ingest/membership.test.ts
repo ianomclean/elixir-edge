@@ -83,3 +83,87 @@ describe("planMembership: joins, names and snapshots (US2)", () => {
     expect(plan.snapshots).toHaveLength(1);
   });
 });
+
+describe("planMembership: leaves, inactivity, rejoins and plausibility (US3, FR-013)", () => {
+  const plan = (text: string, current: CurrentMember[]) =>
+    planMembership({ list: list(text), current, ownerTag: OWNER_TAG, fetchedAt: T });
+  const accepted = (p: ReturnType<typeof planMembership>) => {
+    if (!p.accepted) throw new Error("expected accepted");
+    return p;
+  };
+  const daysBefore = (days: number) =>
+    apiTime(new Date(Date.parse(T) - days * 86_400_000).toISOString());
+
+  it("records a member missing from the list as having left at the fetch time (US3 AS 1)", () => {
+    const p = accepted(plan(memberList(2, { skip: [1] }), [ownerRow, known(0), known(1)]));
+    expect(p.leaves).toEqual([{ tag: memberTag(1), leftAt: T }]);
+  });
+
+  it("does not leave a member twice, nor re-leave a former member", () => {
+    const p = accepted(
+      plan(memberList(1), [ownerRow, known(0), known(1, { leftAt: "2026-12-01T00:00:00.000Z" })]),
+    );
+    expect(p.leaves).toEqual([]);
+  });
+
+  it("never records the owner as having left (US3 AS 6)", () => {
+    const p = accepted(plan(memberList(2, { owner: false }), [ownerRow, known(0), known(1)]));
+    expect(p.leaves).toEqual([]);
+  });
+
+  it("clears the leave time of a former member listed again (US3 AS 4)", () => {
+    const p = accepted(
+      plan(memberList(2), [ownerRow, known(0), known(1, { leftAt: "2026-11-01T00:00:00.000Z" })]),
+    );
+    expect(p.rejoins).toEqual([memberTag(1)]);
+    expect(p.snapshots.map((s) => s.tag)).toContain(memberTag(1));
+  });
+
+  it("treats a listed member unseen for more than 90 days as having left, with no snapshot (US3 AS 8)", () => {
+    const inactive = member(1, { lastSeen: daysBefore(91) });
+    const p = accepted(plan(memberList(1, { extra: [inactive] }), [ownerRow, known(0), known(1)]));
+    expect(p.leaves).toEqual([{ tag: memberTag(1), leftAt: T }]);
+    expect(p.snapshots.map((s) => s.tag)).not.toContain(memberTag(1));
+    expect(p.rejoins).toEqual([]);
+  });
+
+  it("keeps an inactive member's first leave time while they stay listed", () => {
+    const inactive = member(1, { lastSeen: daysBefore(120) });
+    const left = known(1, { leftAt: "2026-11-20T00:00:00.000Z" });
+    const p = accepted(plan(memberList(1, { extra: [inactive] }), [ownerRow, known(0), left]));
+    expect(p.leaves).toEqual([]);
+    expect(p.rejoins).toEqual([]);
+  });
+
+  it("creates no record for an inactive player listed for the first time", () => {
+    const p = accepted(
+      plan(memberList(0, { extra: [member(5, { lastSeen: daysBefore(100) })] }), [ownerRow]),
+    );
+    expect(p.joins).toEqual([]);
+    expect(p.snapshots.map((s) => s.tag)).toEqual([OWNER_TAG]);
+  });
+
+  it("counts a member seen exactly 90 days ago as active", () => {
+    const edge = member(1, { lastSeen: daysBefore(90) });
+    const p = accepted(plan(memberList(1, { extra: [edge] }), [ownerRow, known(0), known(1)]));
+    expect(p.leaves).toEqual([]);
+  });
+
+  it.each([
+    ["empty", 0],
+    ["under half the previous 40", 15],
+  ])("refuses a list that is %s: nobody leaves (US3 AS 7)", (_name, size) => {
+    const current = [ownerRow, ...Array.from({ length: 39 }, (_, n) => known(n))];
+    const text = size === 0 ? JSON.stringify({ items: [] }) : memberList(size - 1);
+    expect(plan(text, current)).toEqual({ accepted: false, listed: size, previous: 40 });
+  });
+
+  it("accepts a list of exactly half the previous members", () => {
+    const current = [ownerRow, ...Array.from({ length: 39 }, (_, n) => known(n))];
+    expect(plan(memberList(19), current).accepted).toBe(true);
+  });
+
+  it("accepts any non-empty first list", () => {
+    expect(plan(memberList(0), []).accepted).toBe(true);
+  });
+});

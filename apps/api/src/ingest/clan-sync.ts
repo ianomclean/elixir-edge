@@ -36,6 +36,14 @@ async function applyPlan(db: D1Database, plan: AcceptedPlan): Promise<void> {
         )
         .bind(j.tag, j.name, j.firstSeenAt),
     ),
+    ...plan.leaves.map((l) =>
+      db
+        .prepare("UPDATE clan_member SET left_at = ? WHERE tag = ? AND left_at IS NULL")
+        .bind(l.leftAt, l.tag),
+    ),
+    ...plan.rejoins.map((tag) =>
+      db.prepare("UPDATE clan_member SET left_at = NULL WHERE tag = ?").bind(tag),
+    ),
     ...plan.renames.map((r) =>
       db.prepare("UPDATE clan_member SET name = ? WHERE tag = ?").bind(r.name, r.tag),
     ),
@@ -94,6 +102,7 @@ async function syncMembers(
   });
   run.summary.membersListed = list.length;
   run.summary.membersJoined = plan.joins.length;
+  run.summary.membersLeft = plan.leaves.length;
 }
 
 export async function runClanSync(env: F2Env, message: ClanSyncMessage, deps: F2Deps = {}) {

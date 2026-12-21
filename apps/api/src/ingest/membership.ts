@@ -35,6 +35,10 @@ export interface AcceptedPlan {
   accepted: true;
   joins: { tag: string; name: string; firstSeenAt: string }[];
   renames: { tag: string; name: string }[];
+  /** Current members missing from the list, or inactive for more than 90 days (not the owner). */
+  leaves: { tag: string; leftAt: string }[];
+  /** Former members listed again and active: their leave time is cleared. */
+  rejoins: string[];
   snapshots: MemberSnapshotRow[];
 }
 
@@ -47,27 +51,63 @@ export interface RefusedPlan {
 
 export type MembershipPlan = AcceptedPlan | RefusedPlan;
 
+/** A member unseen for longer than this is treated as having left (FR-013). */
+export const INACTIVE_DAYS = 90;
+const DAY_MS = 86_400_000;
+
+/**
+ * The membership plan for a validated member list (research.md R4). A list that is empty, or
+ * under half the current members, is refused: nothing about membership may be stored from it.
+ */
 export function planMembership(input: MembershipInput): MembershipPlan {
+  const owner = normaliseTag(input.ownerTag);
+  const previous = input.current.filter((m) => m.leftAt === null).length;
+  const listed = input.list.length;
+  if (listed === 0 || (previous > 0 && listed < previous / 2)) {
+    return { accepted: false, listed, previous };
+  }
+
   const rows = new Map(input.current.map((m) => [m.tag, m]));
-  const plan: AcceptedPlan = { accepted: true, joins: [], renames: [], snapshots: [] };
-  for (const listed of input.list) {
-    const tag = normaliseTag(listed.tag);
+  const inactiveBefore = Date.parse(input.fetchedAt) - INACTIVE_DAYS * DAY_MS;
+  const plan: AcceptedPlan = {
+    accepted: true,
+    joins: [],
+    renames: [],
+    leaves: [],
+    rejoins: [],
+    snapshots: [],
+  };
+  const seen = new Set<string>();
+  for (const entry of input.list) {
+    const tag = normaliseTag(entry.tag);
+    seen.add(tag);
+    const lastSeen = battleTimeToIso(entry.lastSeen);
     const row = rows.get(tag);
-    if (!row) {
-      plan.joins.push({ tag, name: listed.name, firstSeenAt: input.fetchedAt });
-    } else if (row.name !== listed.name) {
-      plan.renames.push({ tag, name: listed.name });
+    if (tag !== owner && Date.parse(lastSeen) < inactiveBefore) {
+      // Inactive: treated as having left from the first fetch that shows it; no new data.
+      if (row?.leftAt === null) plan.leaves.push({ tag, leftAt: input.fetchedAt });
+      continue;
+    }
+    if (!row) plan.joins.push({ tag, name: entry.name, firstSeenAt: input.fetchedAt });
+    else {
+      if (row.leftAt !== null) plan.rejoins.push(tag);
+      if (row.name !== entry.name) plan.renames.push({ tag, name: entry.name });
     }
     plan.snapshots.push(
       MemberSnapshotRowSchema.parse({
         tag,
         takenAt: input.fetchedAt,
-        role: listed.role,
-        trophies: listed.trophies,
-        donations: listed.donations,
-        lastSeen: battleTimeToIso(listed.lastSeen),
+        role: entry.role,
+        trophies: entry.trophies,
+        donations: entry.donations,
+        lastSeen,
       }),
     );
+  }
+  for (const row of input.current) {
+    if (row.leftAt === null && row.tag !== owner && !seen.has(row.tag)) {
+      plan.leaves.push({ tag: row.tag, leftAt: input.fetchedAt });
+    }
   }
   return plan;
 }

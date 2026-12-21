@@ -149,3 +149,62 @@ describe("runClanSync (US2)", () => {
     expect(await count("raw_response", "endpoint = 'members'")).toBe(1);
   });
 });
+
+describe("runClanSync: leaves (US3)", () => {
+  const T3 = new Date("2026-12-10T13:00:00.000Z");
+  const leftAt = async (n: number) =>
+    (
+      await env.DB.prepare("SELECT left_at FROM clan_member WHERE tag = ?")
+        .bind(memberTag(n))
+        .first<{ left_at: string | null }>()
+    )?.left_at;
+
+  it("records a missing member as left at that fetch's time and keeps their data (US3 AS 1)", async () => {
+    await clanSync(T1, memberList(3)).promise;
+    await expect(clanSync(T2, memberList(3, { skip: [2] })).promise).resolves.toMatchObject({
+      membersLeft: 1,
+    });
+    expect(await leftAt(2)).toBe(T2.toISOString());
+    expect(await count("member_snapshot", `tag = '${memberTag(2)}'`)).toBe(1);
+    const run = await env.DB.prepare(
+      "SELECT members_left FROM sync_run ORDER BY id DESC LIMIT 1",
+    ).first();
+    expect(run).toEqual({ members_left: 1 });
+  });
+
+  it("cancels the pending deletion of a member who rejoins (US3 AS 4)", async () => {
+    await clanSync(T1, memberList(3)).promise;
+    await clanSync(T2, memberList(3, { skip: [2] })).promise;
+    await clanSync(T3, memberList(3)).promise;
+    expect(await leftAt(2)).toBeNull();
+  });
+
+  it("never marks the owner as having left (US3 AS 6)", async () => {
+    await clanSync(T1, memberList(3)).promise;
+    await clanSync(T2, memberList(3, { owner: false })).promise;
+    expect(await count("clan_member", `tag = '${OWNER_TAG}' AND left_at IS NULL`)).toBe(1);
+  });
+
+  it.each([
+    ["empty", JSON.stringify({ items: [] })],
+    ["under half of 40", memberList(14)],
+  ])("refuses a member list that is %s: nobody left, run failed (US3 AS 7)", async (_n, list) => {
+    await clanSync(T1, memberList(39)).promise;
+    const logs = captureLogs();
+    const err = await failure(clanSync(T2, list).promise);
+    expect(err?.detail).toMatchObject({ kind: "implausible_member_list" });
+    expect(await count("clan_member", "left_at IS NOT NULL")).toBe(0);
+    expect(await count("member_snapshot", `taken_at = '${T2.toISOString()}'`)).toBe(0);
+    expect(logs.events()).toContainEqual(
+      expect.objectContaining({ event: "clan_sync.implausible_member_list", previous: 40 }),
+    );
+  });
+
+  it("treats a listed member unseen for over 90 days as left (US3 AS 8)", async () => {
+    await clanSync(T1, memberList(2)).promise;
+    const stale = member(1, { lastSeen: "20260901T000000.000Z" });
+    await clanSync(T2, memberList(1, { extra: [stale] })).promise;
+    expect(await leftAt(1)).toBe(T2.toISOString());
+    expect(await count("member_snapshot", `tag = '${memberTag(1)}'`)).toBe(1);
+  });
+});
