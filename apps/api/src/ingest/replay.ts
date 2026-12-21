@@ -9,6 +9,7 @@ import { normaliseTag, validateRaw } from "./client";
 import { replaySnapshots } from "./membership";
 import { normaliseProfile, storeSnapshot } from "./profile";
 import { gunzip, keepRaw, PARSER_VERSION, type BlobValue, type Endpoint } from "./raw-store";
+import { normaliseRaceLog, storeFinishedRaces } from "./race-log-sync";
 import { noRaceRows, normaliseRace, storeRaceSnapshot } from "./river-race";
 import {
   BattleLogSchema,
@@ -16,6 +17,7 @@ import {
   ClanSchema,
   CurrentRiverRaceSchema,
   PlayerSchema,
+  RiverRaceLogSchema,
   type BattleLog,
   type Player,
 } from "./schemas";
@@ -128,9 +130,12 @@ async function storeResponse(
       );
       return none;
     }
-    case "riverracelog":
-      // Replayed from T019 on; until then it stays pending, or is stamped.
-      return null;
+    case "riverracelog": {
+      const result = validateRaw(RiverRaceLogSchema, raw);
+      if (!result.ok) return null;
+      await storeFinishedRaces(db, normaliseRaceLog(result.data, row.tag));
+      return none;
+    }
   }
 }
 
