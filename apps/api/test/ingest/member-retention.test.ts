@@ -1,6 +1,7 @@
 import { env } from "cloudflare:workers";
 import { beforeEach, describe, expect, it } from "vitest";
 import { runClanSync } from "../../src/ingest/clan-sync";
+import { InvalidTagError } from "../../src/ingest/client";
 import { keepRaw, quarantine } from "../../src/ingest/raw-store";
 import { runRetention } from "../../src/ingest/retention";
 import {
@@ -139,10 +140,16 @@ describe("runRetention: a member who left (US3 AS 2)", () => {
     expect(await count("member_snapshot", `tag = '${OWNER_TAG}'`)).toBe(1);
   });
 
-  it("applies no member deletion without the owner's tag", async () => {
+  it("requires the owner's tag: without a valid one it refuses to run and deletes nothing", async () => {
     await addMember(DEPARTED, daysAgo(91));
-    await runRetention(env.DB, NOW);
+    await keepRaw(env.DB, { endpoint: "clan", tag: CLAN_TAG, fetchedAt: daysAgo(31), raw: "{}" });
+    // @ts-expect-error ownerTag is required, so the 90-day deletion can't be skipped silently.
+    await expect(runRetention(env.DB, NOW)).rejects.toThrow();
+    // @ts-expect-error the same with an options object that leaves it out.
+    await expect(runRetention(env.DB, NOW, {})).rejects.toThrow();
+    await expect(runRetention(env.DB, NOW, { ownerTag: "" })).rejects.toThrow(InvalidTagError);
     expect(await count("clan_member", `tag = '${DEPARTED}'`)).toBe(1);
+    expect(await count("raw_response")).toBe(1);
   });
 });
 

@@ -7,6 +7,7 @@
 // - race participation of players never recorded as members: deleted 90 days after the snapshot;
 // - sync_run rows: deleted after 90 days.
 // Times are UTC ISO-8601 text, so string comparison orders them. Logs counts only, never a tag.
+import { normaliseTag } from "./client";
 import { deleteExpiredResponses } from "./raw-store";
 
 const DAY_MS = 86_400_000;
@@ -21,8 +22,11 @@ const IDS_PER_STATEMENT = 90;
 const cutoff = (now: Date, days: number) => new Date(now.getTime() - days * DAY_MS).toISOString();
 
 export interface RetentionOptions {
-  /** The owner's normalised tag. Without it, no member's data is deleted. */
-  ownerTag?: string;
+  /**
+   * The owner's tag. Required, so the 90-day deletion of departed members can't be skipped
+   * silently: without a valid one retention refuses to run and deletes nothing.
+   */
+  ownerTag: string;
 }
 
 export interface RetentionResult {
@@ -103,14 +107,15 @@ async function deleteDepartures(
 export async function runRetention(
   db: D1Database,
   now: Date,
-  options: RetentionOptions = {},
+  options: RetentionOptions,
 ): Promise<RetentionResult> {
+  // Checked before anything is deleted: a missing or invalid tag throws (InvalidTagError).
+  // The runtime check also covers callers the type checker can't see (plain JS, a cast).
+  const given: unknown = (options as Partial<RetentionOptions> | undefined)?.ownerTag;
+  const owner = normaliseTag(typeof given === "string" ? given : "");
   const { raw, quarantined } = await deleteExpiredResponses(db, cutoff(now, RAW_RETENTION_DAYS));
-  const owner = options.ownerTag;
   // Departures first: the tag rule below spares every tag that still has a clan_member row.
-  const departures = owner
-    ? await deleteDepartures(db, cutoff(now, MEMBER_RETENTION_DAYS), owner)
-    : { membersDeleted: 0, battlesDeleted: 0, tagsRemoved: 0 };
+  const departures = await deleteDepartures(db, cutoff(now, MEMBER_RETENTION_DAYS), owner);
   const [tags, participants, runs] = await db.batch([
     db
       .prepare(
@@ -119,14 +124,14 @@ export async function runRetention(
            AND tag NOT IN (SELECT tag FROM clan_member)
            AND battle_id IN (SELECT battle_id FROM battle WHERE stored_at < ?)`,
       )
-      .bind(owner ?? "", cutoff(now, TAG_RETENTION_DAYS)),
+      .bind(owner, cutoff(now, TAG_RETENTION_DAYS)),
     db
       .prepare(
         `DELETE FROM race_participant
          WHERE tag != ? AND tag NOT IN (SELECT tag FROM clan_member)
            AND snapshot_id IN (SELECT id FROM race_snapshot WHERE taken_at < ?)`,
       )
-      .bind(owner ?? "", cutoff(now, MEMBER_RETENTION_DAYS)),
+      .bind(owner, cutoff(now, MEMBER_RETENTION_DAYS)),
     db
       .prepare("DELETE FROM sync_run WHERE COALESCE(started_at, scheduled_time) < ?")
       .bind(cutoff(now, RUN_RETENTION_DAYS)),
