@@ -6,8 +6,10 @@ import { fixtureFetch } from "./fixtures";
 import {
   BattleLogSchema,
   CardsSchema,
+  ClanMembersSchema,
   ClanSchema,
   CurrentRiverRaceSchema,
+  RiverRaceLogSchema,
   PathOfLegendPlayersSchema,
   PlayerSchema,
 } from "./schemas";
@@ -320,6 +322,17 @@ export function createGameApiClient(options: GameApiClientOptions) {
       fetchWithRaw(() => `/players/${encodeTag(tag)}/battlelog`, BattleLogSchema),
     /** For battle sync: the player profile with its raw body. */
     fetchPlayer: (tag: string) => fetchWithRaw(() => `/players/${encodeTag(tag)}`, PlayerSchema),
+    /** F2 clan sync: the clan profile with its raw body. */
+    fetchClan: (clanTag: string) => fetchWithRaw(() => `/clans/${encodeTag(clanTag)}`, ClanSchema),
+    /** F2 clan sync: the member list with its raw body. */
+    fetchClanMembers: (clanTag: string) =>
+      fetchWithRaw(() => `/clans/${encodeTag(clanTag)}/members`, ClanMembersSchema),
+    /** F2 river race sync: the current race with its raw body. A 404 means no current race. */
+    fetchCurrentRiverRace: (clanTag: string) =>
+      fetchWithRaw(() => `/clans/${encodeTag(clanTag)}/currentriverrace`, CurrentRiverRaceSchema),
+    /** F2 race log sync: finished races with the raw body. */
+    fetchRiverRaceLog: (clanTag: string) =>
+      fetchWithRaw(() => `/clans/${encodeTag(clanTag)}/riverracelog`, RiverRaceLogSchema),
     getPlayer: (tag: string) => get(() => `/players/${encodeTag(tag)}`, PlayerSchema),
     getBattleLog: (tag: string) =>
       get(() => `/players/${encodeTag(tag)}/battlelog`, BattleLogSchema),

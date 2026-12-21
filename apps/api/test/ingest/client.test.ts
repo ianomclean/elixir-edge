@@ -17,7 +17,12 @@ import battlelog from "../fixtures/battlelog.json";
 import battlelogText from "../fixtures/battlelog.json?raw";
 import cards from "../fixtures/cards.json";
 import clan from "../fixtures/clan.json";
+import clanText from "../fixtures/clan.json?raw";
 import currentRiverRace from "../fixtures/currentriverrace.json";
+import currentRiverRaceText from "../fixtures/currentriverrace.json?raw";
+import trainingRaceText from "../fixtures/currentriverrace-training.json?raw";
+import membersText from "../fixtures/members.json?raw";
+import raceLogText from "../fixtures/riverracelog.json?raw";
 import pathOfLegendPlayers from "../fixtures/pathoflegend-players.json";
 import player from "../fixtures/player.json";
 import playerText from "../fixtures/player.json?raw";
@@ -354,6 +359,57 @@ describe("fetchBattleLog / fetchPlayer: validated data plus the exact raw body",
     const err = await settle(client.fetchBattleLog("#PQL00000"));
     expect(err).toBeInstanceOf(GameApiError);
     expect((err as GameApiError).status).toBe(429);
+  });
+});
+
+describe("F2 fetches: clan, members, river race and race log with their raw bodies", () => {
+  const fixedNow = { now: () => new Date("2026-12-10T12:00:00.000Z"), minIntervalMs: 0 };
+
+  it.each([
+    ["fetchClan", clanText, "/clans/%23PQL00002"],
+    ["fetchClanMembers", membersText, "/clans/%23PQL00002/members"],
+    ["fetchCurrentRiverRace", currentRiverRaceText, "/clans/%23PQL00002/currentriverrace"],
+    ["fetchRiverRaceLog", raceLogText, "/clans/%23PQL00002/riverracelog"],
+  ] as const)(
+    "%s returns ok with the exact raw text and the encoded clan tag",
+    async (method, body, path) => {
+      const { client, calls } = harness([text(body)], fixedNow);
+      const result = await client[method]("#pql00002");
+      expect(calls[0]?.url).toBe(`${BASE}${path}`);
+      expect(result).toMatchObject({ ok: true, raw: body, fetchedAt: "2026-12-10T12:00:00.000Z" });
+    },
+  );
+
+  it("keeps the fields F2 needs (research.md R8, R9)", async () => {
+    const { client } = harness([text(trainingRaceText), text(raceLogText), text(membersText)], {
+      minIntervalMs: 0,
+    });
+    const race = await client.fetchCurrentRiverRace("#PQL00002");
+    const log = await client.fetchRiverRaceLog("#PQL00002");
+    const members = await client.fetchClanMembers("#PQL00002");
+    if (!race.ok || !log.ok || !members.ok) throw new Error("expected ok");
+    expect(race.data.periodType).toBe("training");
+    expect(race.data.periodIndex).toBe(7);
+    expect(race.data.clan.participants[0]?.decksUsedToday).toBe(1);
+    expect(race.data.clans[0]?.finishTime).toBe("20261209T103000.000Z");
+    expect(log.data.items[0]).toMatchObject({ seasonId: 130, sectionIndex: 1 });
+    expect(log.data.items[0]?.standings[0]).toMatchObject({ rank: 1, trophyChange: 10 });
+    expect(members.data.items.map((m) => m.tag)).toContain("#PQL00000");
+  });
+
+  it("returns ok: false with path and code only for a member without lastSeen", async () => {
+    const body = JSON.stringify({ items: [{ ...clan.memberList[0], lastSeen: undefined }] });
+    const { client } = harness([text(body)]);
+    const result = await client.fetchClanMembers("#PQL00002");
+    if (result.ok) throw new Error("expected a validation failure");
+    expect(result.issues).toEqual([{ path: ["items", 0, "lastSeen"], code: "invalid_type" }]);
+  });
+
+  it("throws GameApiError on a 404 for the current race, never carrying the body", async () => {
+    const { client } = harness([text('{"reason":"notFound"}', 404)]);
+    const err = await client.fetchCurrentRiverRace("#PQL00002").catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(GameApiError);
+    expect((err as GameApiError).status).toBe(404);
   });
 });
 

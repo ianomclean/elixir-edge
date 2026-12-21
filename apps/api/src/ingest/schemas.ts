@@ -83,11 +83,16 @@ export const ClanSchema = z.looseObject({
   memberList: z.array(ClanMemberSchema),
 });
 
+/** /clans/{tag}/members (F2 FR-004). */
+export const ClanMembersSchema = z.looseObject({ items: z.array(ClanMemberSchema) });
+
 const RaceParticipantSchema = z.looseObject({
   tag: Tag,
   name: z.string(),
   fame: z.number().int(),
   decksUsed: z.number().int(),
+  /** Absent outside war days on some responses; read as 0 (F2 research.md R8). */
+  decksUsedToday: z.number().int().optional(),
 });
 
 const RaceClanSchema = z.looseObject({
@@ -95,13 +100,34 @@ const RaceClanSchema = z.looseObject({
   name: z.string(),
   fame: z.number().int(),
   participants: z.array(RaceParticipantSchema),
+  /** API time; a 1969/1970 placeholder until the clan finishes. */
+  finishTime: z.string().optional(),
 });
 
 export const CurrentRiverRaceSchema = z.looseObject({
   state: z.string(),
   periodType: z.string(),
+  periodIndex: z.number().int().optional(),
   clan: RaceClanSchema,
   clans: z.array(RaceClanSchema),
+});
+
+/** /clans/{tag}/riverracelog (F2 FR-009). Participants are validated, never stored. */
+export const RiverRaceLogSchema = z.looseObject({
+  items: z.array(
+    z.looseObject({
+      seasonId: z.number().int(),
+      sectionIndex: z.number().int(),
+      createdDate: z.string().regex(/^\d{8}T\d{6}\.\d{3}Z$/),
+      standings: z.array(
+        z.looseObject({
+          rank: z.number().int(),
+          trophyChange: z.number().int().optional(),
+          clan: RaceClanSchema,
+        }),
+      ),
+    }),
+  ),
 });
 
 export const CardsSchema = z.looseObject({
@@ -125,5 +151,7 @@ export type Battle = z.infer<typeof BattleSchema>;
 export type BattleLog = z.infer<typeof BattleLogSchema>;
 export type Clan = z.infer<typeof ClanSchema>;
 export type CurrentRiverRace = z.infer<typeof CurrentRiverRaceSchema>;
+export type ClanMembers = z.infer<typeof ClanMembersSchema>;
+export type RiverRaceLog = z.infer<typeof RiverRaceLogSchema>;
 export type Cards = z.infer<typeof CardsSchema>;
 export type PathOfLegendPlayers = z.infer<typeof PathOfLegendPlayersSchema>;

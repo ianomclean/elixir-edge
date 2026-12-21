@@ -28,6 +28,9 @@ describe("gameApiFromEnv: fixtures mode (preview Worker)", () => {
     expect((await api.getCards()).items).toHaveLength(cards.items.length);
     await expect(api.getCurrentRiverRace("#PQL00002")).resolves.toHaveProperty("clan");
     await expect(api.getPathOfLegendPlayers(57000000)).resolves.toHaveProperty("items");
+    // F2's member list and race log, so previews can run every F2 job.
+    await expect(api.fetchClanMembers("#PQL00002")).resolves.toMatchObject({ ok: true });
+    await expect(api.fetchRiverRaceLog("#PQL00002")).resolves.toMatchObject({ ok: true });
 
     expect(network).not.toHaveBeenCalled();
   });
