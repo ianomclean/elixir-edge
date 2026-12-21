@@ -127,17 +127,17 @@ describe("runBattleSync: battle log", () => {
     });
   });
 
-  it("reports a body too large to quarantine by size and issue count only", async () => {
+  it("refuses a body over 1 MB as an API error, keeping and quarantining nothing (U3)", async () => {
     const huge = JSON.stringify([{ filler: "x".repeat(1_048_576) }]);
-    const { api } = fixtureApi({ battlelog: [huge] });
-    const err = await runBattleSync(syncEnv(), message(), { api }).catch((e: unknown) => e);
-    expect((err as SyncError).detail).toMatchObject({
-      kind: "quarantine_too_large",
-      endpoint: "battlelog",
-    });
+    const { api } = fixtureApi({ battlelog: [huge], player: [huge] });
+    const err = await runBattleSync(syncEnv(), message(true), { api }).catch((e: unknown) => e);
+    expect((err as SyncError).detail).toEqual({ kind: "api_error", endpoint: "battlelog" });
+    expect((err as Error).message).not.toContain("xxxx");
+    expect(await count("battle")).toBe(0);
+    expect(await count("raw_response")).toBe(0);
     expect(await count("quarantined_response")).toBe(0);
-    const warning = logs.events().find((e) => e.event === "battle_sync.quarantine_too_large");
-    expect(warning).toMatchObject({ endpoint: "battlelog", sizeBytes: huge.length });
+    expect(await count("profile_snapshot")).toBe(0);
+    expect((await syncRuns())[0]).toMatchObject({ outcome: "failed" });
   });
 
   it("fails with the HTTP status on an API error", async () => {

@@ -6,15 +6,19 @@ import { healthRoutes } from "./health";
 import { consumeJobs, scheduleJobs } from "./jobs";
 import { sentryOptions } from "./monitoring/sentry";
 import { monitoringRoutes } from "./monitoring/tunnel";
+import { rejectCrossSite } from "./same-origin";
 import { noStore, securityHeaders } from "./security-headers";
 
 const app = new Hono<{ Bindings: Env; Variables: AccessVariables }>();
 
 // Order matters: headers wrap everything (rejections included), then the Access check runs
 // before any route, so a request without a valid token never reaches a handler or an asset.
+// Then every state-changing API request from another site is refused (U4), so routes added
+// under /api/* get the check without opting in.
 app.use(securityHeaders);
 app.use("/api/*", noStore);
 app.use(accessAuth());
+app.use("/api/*", rejectCrossSite);
 
 app.route("/api/health", healthRoutes);
 app.route("/api/monitoring", monitoringRoutes());

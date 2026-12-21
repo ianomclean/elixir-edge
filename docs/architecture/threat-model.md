@@ -15,20 +15,27 @@ Update this file whenever a change adds an asset, an entry point, an external se
 
 ## Threats with no mitigation
 
-Nothing in the repo prevents these. Ian decided each one on 2026-12-20: U2, U3 and U4 are to be fixed in a separate
-PR; U1, U5 and U6 are accepted, for the reason given.
+Nothing in the repo prevents these. Ian decided each one on 2026-12-20: U1, U5 and U6 are accepted, for the reason
+given. U2, U3 and U4 were fixed in a separate PR and are now under [Fixed since adoption](#fixed-since-adoption).
 
 | # | STRIDE | Threat | Why nothing stops it | Impact | Decision (2026-12-20) |
 | --- | --- | --- | --- | --- | --- |
 | U1 | Tampering | **The proxy, or anyone in front of the game API, alters responses**: invented battles, wrong trophies or results, stored as fact | `ingest/schemas.ts` checks shape, not truth. The response is not signed and nothing compares it with another source | Wrong statistics (constitution VI); raw bodies kept 30 days show what was received but not whether it was true | **Accepted.** ADR-0002 chose to trust the RoyaleAPI proxy as the only route to the official API |
-| U2 | Denial of service | **A large `Retry-After` stalls the sync job.** `client.ts` sleeps for whatever the 429 says; the 10 s timeout covers the request, not the backoff | The cap the audit asked for (M4) was not added | The invocation runs until Cloudflare stops it; the message is retried up to 3 times, then dead-lettered. The missed ping makes Healthchecks alert, so it is noticed, not prevented | **Fix** in a separate PR |
-| U3 | Denial of service | **An oversized response.** `client.ts` reads the whole body with `res.text()`; only quarantine has a 1 MB cap, `raw_response` has none | No size limit on what is read or kept. The 10 s timeout bounds it only indirectly | Worker memory limit or D1 row-size errors; the run fails as `storage` and is retried next tick | **Fix** in a separate PR |
-| U4 | Tampering (CSRF) | **A cross-site page makes a signed-in user's browser POST to `/api/monitoring/tunnel`**, injecting fake error events into Sentry | `tunnel.ts` checks no `Origin` or `Sec-Fetch-Site` header, and has no token | Noise in Sentry and its quota. Low today, but **every future state-changing route inherits this** unless a shared check is added | **Fix** in a separate PR: check `Origin`, whatever the Access cookie's SameSite setting |
 | U5 | Information disclosure | **Deleted data stays restorable.** D1 Time Travel can restore the database to any minute in the last **7 days** on Workers Free (this app's plan, ADR-0001; 30 days on Workers Paid). So other players' tags nulled at 90 days, and raw and quarantined bodies deleted at 30 days, stay restorable for up to 7 more days | Time Travel is always on, and Cloudflare documents no way to turn it off or shorten it ([Time Travel](https://developers.cloudflare.com/d1/reference/time-travel/), [D1 limits](https://developers.cloudflare.com/d1/platform/limits/), read 2026-12-20). The retention job (`ingest/retention.ts`) can't change it | In practice, tags are kept up to 97 days and raw bodies up to 37 days | **Accepted.** Only the owner's Cloudflare account can restore, and the extra 7 days can't be avoided on D1. Revisit if the plan changes to Workers Paid (30 days) |
 | U6 | Repudiation | **No record of owner reads of personal data**: `quarantine-export.ts`, or `wrangler d1 execute` against production | The app logs nothing about them. Cloudflare's account audit log may record API-token use (not checked) | Hard to show later who exported a quarantined body | **Accepted.** Ian is the single admin, so every such read is his |
 
 Partly mitigated threats with a known gap are in the main table below, with the gap named (M4 global rate limit, the
 unthrottled tunnel).
+
+### Fixed since adoption
+
+These were in the table above when the model was adopted. Each now has a mitigation, named here and in its STRIDE row.
+
+| # | STRIDE | Threat | Mitigation | Implemented in |
+| --- | --- | --- | --- | --- |
+| U2 | Denial of service | **A large `Retry-After` stalls the sync job** | A `Retry-After` (seconds or an HTTP date) of up to 60 s is waited; a longer one is never waited: the request fails with `GameApiRetryAfterTooLongError` (a 429 `GameApiError`), so the run fails as `api_error` with status 429 and the next tick retries | `apps/api/src/ingest/client.ts` (`MAX_RETRY_AFTER_MS`, `parseRetryAfter`, `GameApiRetryAfterTooLongError`); tests in `apps/api/test/ingest/client.test.ts` |
+| U3 | Denial of service | **An oversized response** | The client reads the body in chunks and cancels it once it passes 1 MB (a `Content-Length` over 1 MB is refused before reading), failing with `GameApiResponseTooLargeError`, so the run fails as `api_error` before anything is stored. `keepRaw` refuses a `raw_response` body over 1 MB, the same cap as quarantine | `apps/api/src/ingest/client.ts` (`MAX_RESPONSE_BYTES`, `readCapped`), `apps/api/src/ingest/raw-store.ts` (`MAX_RAW_BYTES`, `RawResponseTooLargeError`); tests in `apps/api/test/ingest/client.test.ts`, `apps/api/test/ingest/raw-store.test.ts`, `apps/api/test/ingest/battle-sync.test.ts` |
+| U4 | Tampering (CSRF) | **A cross-site page makes a signed-in user's browser POST to `/api/monitoring/tunnel`** | A shared middleware on all of `/api/*` refuses any request but `GET`, `HEAD` and `OPTIONS` whose `Sec-Fetch-Site` is not `same-origin` or `none` (so `same-site`, which covers other `*.workers.dev` Workers, is refused), or whose `Origin` is not the request's own. It runs after Access and before every route, whatever the Access cookie's SameSite setting, so future state-changing routes inherit it. Requests with neither header (service tokens, curl) pass: a browser always sends `Origin` on a cross-origin POST | `apps/api/src/same-origin.ts` (`rejectCrossSite`), `apps/api/src/index.ts` (middleware order); tests in `apps/api/test/same-origin.test.ts` |
 
 ## Assets
 
@@ -63,7 +70,7 @@ Cloudflare cron (E2) ──▶ scheduled() ──send──▶ Queue elixir-edge
 | E2 Cron `*/15 * * * *` | Cloudflare only; `scheduled()` has no HTTP route in production | The scheduled time | `apps/api/src/jobs.ts` (`scheduleJobs`) |
 | E3 Queue `elixir-edge-jobs` | The Worker's `JOBS` producer binding; anyone with Cloudflare account access (dashboard or API) | A job message | `apps/api/src/jobs.ts` (`consumeJobs`) |
 | E4 The game API via the RoyaleAPI proxy | Outbound from jobs only; the response is untrusted input from a third party | `CR_API_KEY` out; battle log and profile JSON in | `apps/api/src/ingest/client.ts` |
-| E5 The Sentry tunnel `POST /api/monitoring/tunnel` | Any request that passed E1 | A browser-built Sentry envelope, up to 1 MB | `apps/api/src/monitoring/tunnel.ts` |
+| E5 The Sentry tunnel `POST /api/monitoring/tunnel` | Any request that passed E1 and the cross-site check (`src/same-origin.ts`) | A browser-built Sentry envelope, up to 1 MB | `apps/api/src/monitoring/tunnel.ts` |
 
 ## Threats (STRIDE) and mitigations
 
@@ -106,7 +113,7 @@ Paths are under `apps/api/` unless they start with `.github/`, `apps/web/` or `w
 | T21 | Information disclosure | `CR_API_KEY` leaks through logs, errors or Sentry | The key is used only in the request header; errors carry status and path only; Sentry collects no headers and no breadcrumbs; tests assert the key is absent from logs and events | `src/ingest/client.ts`, `src/monitoring/sentry.ts`, `test/ingest/battle-sync-job.test.ts` | — |
 | T22 | Information disclosure | The proxy sees `CR_API_KEY` | Accepted in ADR-0002: read-only key for public data; rotate if exposed | `docs/adr/0002-game-data-source.md` | Accepted |
 | T23 | Information disclosure | Previews call the real API or need the key | Fixtures mode serves recorded, synthetic fixtures; live mode refuses to start without a key | `src/ingest/fixtures.ts`, `src/ingest/client.ts` (`gameApiFromEnv`), `wrangler.jsonc` (`env.preview`) | — |
-| T24 | Denial of service | Exceeding 5 requests/second, or ignoring 429s | 250 ms throttle per client; exponential backoff on 429, up to 3 retries; 10 s timeout per request | `src/ingest/client.ts` | Per client, not global (M4); uncapped `Retry-After` (**U2**); no body size cap (**U3**) |
+| T24 | Denial of service | Exceeding 5 requests/second, ignoring 429s, or a response that stalls or swamps the job | 250 ms throttle per client; exponential backoff on 429, up to 3 retries; a `Retry-After` over 60 s fails the run instead of waiting (U2); 10 s timeout per request; bodies over 1 MB are not read and fail the run, and `raw_response` keeps nothing over 1 MB (U3) | `src/ingest/client.ts`, `src/ingest/raw-store.ts` | Per client, not global (M4) |
 
 ### E5 The Sentry tunnel
 
@@ -114,7 +121,7 @@ Paths are under `apps/api/` unless they start with `.github/`, `apps/web/` or `w
 | --- | --- | --- | --- | --- | --- |
 | T25 | Tampering | SSRF: the client picks where the tunnel sends | The target comes from the Worker's `SENTRY_DSN` only; the envelope's own DSN is overwritten | `src/monitoring/tunnel.ts` (`envelopeUrl`, `rewriteEnvelope`) | — |
 | T26 | Information disclosure | Personal data reaches Sentry from the browser or the Worker | Only `event` items are forwarded; user, request, breadcrumbs, extra and server name are dropped; tags and embedded names are redacted; the SDK collects no headers, cookies, bodies, query params or stack variables; events go through the Worker, so Sentry never sees the user's IP | `src/monitoring/sentry.ts`, `src/monitoring/tunnel.ts`, `apps/web/src/lib/monitoring.ts` | The envelope header (minus the DSN) is passed through unscrubbed; today the browser SDK puts no personal data there |
-| T27 | Spoofing, tampering | Fake events sent through the tunnel | Only callers who passed Access can reach it | `src/auth/access.ts` | Cross-site POSTs: **U4** (fix planned) |
+| T27 | Spoofing, tampering | Fake events sent through the tunnel | Only callers who passed Access can reach it; a POST whose `Origin` or `Sec-Fetch-Site` shows another site is refused (U4) | `src/auth/access.ts`, `src/same-origin.ts`, `src/index.ts` | — |
 | T28 | Denial of service | Floods use up the Sentry quota or Worker memory | 1 MB body cap; 404 when Sentry is off | `src/monitoring/tunnel.ts` | No rate limit; the body is read in full before the size check |
 | T29 | Information disclosure | The DSN reaches the browser | The browser gets a placeholder DSN and a boolean from `/api/monitoring/config` | `apps/web/src/lib/monitoring.ts`, `src/monitoring/tunnel.ts` | — |
 

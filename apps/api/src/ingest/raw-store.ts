@@ -1,13 +1,24 @@
 // Raw and quarantined responses (FR-009, FR-018, constitution IV). Only this module writes them
 // and only replay.ts reads them (test/architecture/raw-access.test.ts). Bodies are stored gzip and
 // are never logged, returned by a route or attached to an Error.
-import type { ValidationIssue } from "./client";
+import { MAX_RESPONSE_BYTES, type ValidationIssue } from "./client";
 
 /** Bump in a fix PR to make replay re-parse kept raw responses (research.md R6). */
 export const PARSER_VERSION = 1;
 
-/** Largest response kept in quarantine, uncompressed (FR-018). */
-export const MAX_QUARANTINE_BYTES = 1_048_576;
+/** Largest response kept in quarantine, uncompressed (FR-018). The client's read cap (U3). */
+export const MAX_QUARANTINE_BYTES = MAX_RESPONSE_BYTES;
+
+/** Largest response kept as raw, uncompressed (U3). The client's read cap. */
+export const MAX_RAW_BYTES = MAX_RESPONSE_BYTES;
+
+/** A raw body over `MAX_RAW_BYTES` (U3). Carries the size only, never any of the body. */
+export class RawResponseTooLargeError extends Error {
+  constructor(readonly sizeBytes: number) {
+    super(`Raw response of ${String(sizeBytes)} bytes is over ${String(MAX_RAW_BYTES)}`);
+    this.name = "RawResponseTooLargeError";
+  }
+}
 
 export type Endpoint = "battlelog" | "player";
 
@@ -66,12 +77,15 @@ async function latestSha(db: D1Database, ref: ResponseRef): Promise<string | und
 /**
  * Keeps a response that data was stored from, for 30 days (FR-009). Skips it, returning
  * "unchanged", when its body is identical to the latest kept one for the same endpoint and tag.
+ * Throws `RawResponseTooLargeError`, storing nothing, for a body over 1 MB (U3).
  */
 export async function keepRaw(
   db: D1Database,
   response: FetchedResponse,
   parserVersion = PARSER_VERSION,
 ): Promise<"stored" | "unchanged"> {
+  const sizeBytes = encoder.encode(response.raw).byteLength;
+  if (sizeBytes > MAX_RAW_BYTES) throw new RawResponseTooLargeError(sizeBytes);
   const sha = await sha256Hex(response.raw);
   if ((await latestSha(db, response)) === sha) return "unchanged";
   await db

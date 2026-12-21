@@ -7,8 +7,10 @@ import {
   isUnchanged,
   keepRaw,
   MAX_QUARANTINE_BYTES,
+  MAX_RAW_BYTES,
   PARSER_VERSION,
   quarantine,
+  RawResponseTooLargeError,
   sha256Hex,
 } from "../../src/ingest/raw-store";
 import invalidLogText from "../fixtures/battlelog-invalid.json?raw";
@@ -72,6 +74,24 @@ describe("sha256Hex and gzip", () => {
 });
 
 describe("keepRaw", () => {
+  it("keeps a body of exactly 1 MB and refuses a larger one, storing nothing (U3)", async () => {
+    expect(MAX_RAW_BYTES).toBe(1_048_576);
+    const limit = "x".repeat(1_048_576);
+    expect(await keepRaw(env.DB, { ...ref, fetchedAt: T1, raw: limit })).toBe("stored");
+    const over = keepRaw(env.DB, { ...ref, fetchedAt: T2, raw: `${limit}y` });
+    await expect(over).rejects.toBeInstanceOf(RawResponseTooLargeError);
+    const multiByte = keepRaw(env.DB, { ...ref, fetchedAt: T2, raw: "é".repeat(524_289) });
+    await expect(multiByte).rejects.toBeInstanceOf(RawResponseTooLargeError);
+    const err = await keepRaw(env.DB, { ...ref, fetchedAt: T2, raw: `${limit}y` }).catch(
+      (e: unknown) => e,
+    );
+    expect((err as Error).message).not.toContain("xxxx");
+    const rows = await env.DB.prepare("SELECT COUNT(*) AS n FROM raw_response").first<{
+      n: number;
+    }>();
+    expect(rows?.n).toBe(1);
+  });
+
   it("keeps the exact body, gzip, with its endpoint, tag, fetch time and parser version", async () => {
     expect(await keepRaw(env.DB, { ...ref, fetchedAt: T1, raw: battlelogText })).toBe("stored");
     const [row] = await rawRows();

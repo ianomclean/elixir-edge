@@ -48,6 +48,36 @@ export class GameApiError extends Error {
   }
 }
 
+/** The longest `Retry-After` the client will wait (U2). Longer asks fail the run instead. */
+export const MAX_RETRY_AFTER_MS = 60_000;
+
+/**
+ * A 429 whose `Retry-After` asks for more than `MAX_RETRY_AFTER_MS` (U2). Not waited for: the
+ * run fails and the next cron tick is the retry. Carries the status, path and asked wait only.
+ */
+export class GameApiRetryAfterTooLongError extends GameApiError {
+  constructor(
+    path: string,
+    readonly retryAfterMs: number,
+  ) {
+    super(429, path);
+    this.message = `Game API asked to wait ${String(retryAfterMs)} ms (over ${String(MAX_RETRY_AFTER_MS)}) for ${path}`;
+    this.name = "GameApiRetryAfterTooLongError";
+  }
+}
+
+/**
+ * `Retry-After` in milliseconds from `nowMs`: delay-seconds or an HTTP date. 0 when absent or
+ * unreadable, so the client's own exponential backoff applies.
+ */
+export function parseRetryAfter(value: string | null, nowMs: number): number {
+  if (value === null) return 0;
+  const trimmed = value.trim();
+  if (/^\d+$/.test(trimmed)) return Number(trimmed) * 1000;
+  const at = Date.parse(trimmed);
+  return Number.isNaN(at) ? 0 : Math.max(0, at - nowMs);
+}
+
 /**
  * A request, or the reading of its body, that took longer than the client's timeout (#64). Not
  * retried: the next cron tick is the retry. Carries the path without its query and the timeout
@@ -64,6 +94,56 @@ export class GameApiTimeoutError extends Error {
     this.name = "GameApiTimeoutError";
     this.path = bare;
   }
+}
+
+/**
+ * The largest response body the client reads, in bytes (U3). Also the cap on what raw-store.ts
+ * keeps as raw or quarantined, so nothing larger is ever stored.
+ */
+export const MAX_RESPONSE_BYTES = 1_048_576;
+
+/**
+ * A 2xx response whose body is over `MAX_RESPONSE_BYTES` (U3). The rest of the body is not read,
+ * and the run fails as an API error. Carries the path and the limit only, never any of the body.
+ */
+export class GameApiResponseTooLargeError extends Error {
+  constructor(
+    readonly path: string,
+    readonly limitBytes: number,
+  ) {
+    super(`Game API response for ${path} is over ${String(limitBytes)} bytes`);
+    this.name = "GameApiResponseTooLargeError";
+  }
+}
+
+/**
+ * Reads a body as UTF-8 text, as `res.text()` would, but stops and cancels it once it passes
+ * `limitBytes`. A `Content-Length` already over the limit is refused before reading; when the
+ * body is encoded that header is the compressed size, so only the count of read bytes is trusted.
+ */
+async function readCapped(res: Response, path: string, limitBytes: number): Promise<string> {
+  const declared = Number(res.headers.get("Content-Length"));
+  if (!res.headers.has("Content-Encoding") && declared > limitBytes) {
+    await res.body?.cancel();
+    throw new GameApiResponseTooLargeError(path, limitBytes);
+  }
+  if (!res.body) return "";
+  const reader = (res.body as ReadableStream<Uint8Array>).getReader();
+  const decoder = new TextDecoder();
+  const parts: string[] = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > limitBytes) {
+      await reader.cancel();
+      throw new GameApiResponseTooLargeError(path, limitBytes);
+    }
+    parts.push(decoder.decode(value, { stream: true }));
+  }
+  parts.push(decoder.decode());
+  return parts.join("");
 }
 
 /**
@@ -127,7 +207,7 @@ export interface GameApiClientOptions {
   fetch?: typeof fetch;
   /** Minimum gap between requests. Default 250 ms, i.e. at most 4 requests/second. */
   minIntervalMs?: number;
-  /** Retries after HTTP 429 before giving up. Default 3. */
+  /** Retries after HTTP 429 before giving up. Default 3. A `Retry-After` over 60 s is never waited for (U2). */
   maxRetries?: number;
   /** First backoff delay after a 429; doubles each retry. Default 1000 ms. */
   baseBackoffMs?: number;
@@ -183,10 +263,15 @@ export function createGameApiClient(options: GameApiClientOptions) {
       if (res.status === 429 && mayRetry) {
         // Release the connection before the backoff; the body is never needed.
         await res.body?.cancel();
-        return { retryAfterMs: Number(res.headers.get("Retry-After") ?? 0) * 1000 || 0 };
+        const retryAfterMs = parseRetryAfter(res.headers.get("Retry-After"), Date.now());
+        if (retryAfterMs > MAX_RETRY_AFTER_MS) {
+          throw new GameApiRetryAfterTooLongError(path, retryAfterMs);
+        }
+        return { retryAfterMs };
       }
       if (!res.ok) throw new GameApiError(res.status, path);
-      return { raw: await res.text(), fetchedAt: now().toISOString() };
+      const raw = await readCapped(res, path, MAX_RESPONSE_BYTES);
+      return { raw, fetchedAt: now().toISOString() };
     })();
     // Once the timeout has won, the aborted request's own rejection is expected: swallow it.
     request.catch(() => undefined);

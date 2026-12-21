@@ -3,9 +3,12 @@ import {
   createGameApiClient,
   encodeTag,
   GameApiError,
+  GameApiResponseTooLargeError,
+  GameApiRetryAfterTooLongError,
   GameApiTimeoutError,
   GameApiValidationError,
   InvalidTagError,
+  MAX_RESPONSE_BYTES,
   normaliseTag,
   type GameApiClientOptions,
 } from "../../src/ingest/client";
@@ -221,6 +224,42 @@ describe("createGameApiClient: rate limiting", () => {
     expect(gaps(calls)).toEqual([5000]);
   });
 
+  it("waits a Retry-After of exactly 60 s, the cap (U2)", async () => {
+    const { client, calls } = harness([json({}, 429, { "Retry-After": "60" }), json(cards)]);
+    await settle(client.getCards());
+    expect(gaps(calls)).toEqual([60_000]);
+  });
+
+  it("fails at once, without waiting, when Retry-After asks for more than 60 s (U2)", async () => {
+    const { client, calls } = harness([json({}, 429, { "Retry-After": "61" }), json(cards)]);
+    const outcome = client.getCards().catch((e: unknown) => e);
+    await vi.advanceTimersByTimeAsync(0);
+    const err = await outcome;
+    expect(err).toBeInstanceOf(GameApiRetryAfterTooLongError);
+    expect(err).toBeInstanceOf(GameApiError);
+    expect((err as GameApiRetryAfterTooLongError).status).toBe(429);
+    expect((err as GameApiRetryAfterTooLongError).retryAfterMs).toBe(61_000);
+    expect((err as Error).message).not.toContain("test-key");
+    expect(calls).toHaveLength(1);
+  });
+
+  it("applies the same cap to a Retry-After given as an HTTP date (U2)", async () => {
+    const later = new Date(Date.now() + 2 * 60 * 60 * 1000).toUTCString();
+    const { client, calls } = harness([json({}, 429, { "Retry-After": later }), json(cards)]);
+    const err = await settle(client.getCards());
+    expect(err).toBeInstanceOf(GameApiRetryAfterTooLongError);
+    expect(calls).toHaveLength(1);
+  });
+
+  it("waits until a near HTTP-date Retry-After", async () => {
+    const soon = new Date(Date.now() + 30_000).toUTCString();
+    const { client, calls } = harness([json({}, 429, { "Retry-After": soon }), json(cards)]);
+    await settle(client.getCards());
+    const [gap] = gaps(calls);
+    expect(gap).toBeGreaterThanOrEqual(29_000);
+    expect(gap).toBeLessThanOrEqual(30_000);
+  });
+
   it("gives up after the maximum retries", async () => {
     const { client, calls } = harness(
       Array.from({ length: 3 }, () => json({}, 429)),
@@ -315,6 +354,66 @@ describe("fetchBattleLog / fetchPlayer: validated data plus the exact raw body",
     const err = await settle(client.fetchBattleLog("#PQL00000"));
     expect(err).toBeInstanceOf(GameApiError);
     expect((err as GameApiError).status).toBe(429);
+  });
+});
+
+describe("createGameApiClient: response size cap (U3)", () => {
+  const LIMIT = 1_048_576;
+
+  it("reads a body of exactly 1 MB", async () => {
+    expect(MAX_RESPONSE_BYTES).toBe(LIMIT);
+    const { client } = harness([text("x".repeat(LIMIT))]);
+    const result = await settle(client.fetchBattleLog("#PQL00000"));
+    expect(result).toMatchObject({ ok: false });
+    expect((result as { raw: string }).raw).toHaveLength(LIMIT);
+  });
+
+  it("refuses a body over 1 MB with the path and limit only, never the body", async () => {
+    const { client } = harness([text("x".repeat(LIMIT + 1))]);
+    const err = await settle(client.fetchBattleLog("#PQL00000"));
+    expect(err).toBeInstanceOf(GameApiResponseTooLargeError);
+    expect(err).toMatchObject({ path: "/players/%23PQL00000/battlelog", limitBytes: LIMIT });
+    expect((err as Error).message).not.toContain("xxxx");
+    expect(JSON.stringify(err)).not.toContain("xxxx");
+  });
+
+  it("counts UTF-8 bytes, not characters", async () => {
+    const { client } = harness([text("é".repeat(LIMIT / 2 + 1))]);
+    expect(await settle(client.getCards())).toBeInstanceOf(GameApiResponseTooLargeError);
+  });
+
+  it("stops reading an endless body once it passes the cap, and cancels it", async () => {
+    let cancelled = false;
+    let sent = 0;
+    const chunk = new Uint8Array(64 * 1024).fill(0x78);
+    const body = new ReadableStream<Uint8Array>({
+      pull: (controller) => {
+        sent += chunk.byteLength;
+        controller.enqueue(chunk);
+      },
+      cancel: () => {
+        cancelled = true;
+      },
+    });
+    const { client } = harness([new Response(body, { status: 200 })]);
+    expect(await settle(client.fetchBattleLog("#PQL00000"))).toBeInstanceOf(
+      GameApiResponseTooLargeError,
+    );
+    expect(cancelled).toBe(true);
+    expect(sent).toBeLessThan(LIMIT + 4 * chunk.byteLength);
+  });
+
+  it("refuses at once when Content-Length already says it is over 1 MB, cancelling the body", async () => {
+    let cancelled = false;
+    const body = new ReadableStream<Uint8Array>({
+      cancel: () => {
+        cancelled = true;
+      },
+    });
+    const res = new Response(body, { headers: { "Content-Length": String(LIMIT + 1) } });
+    const { client } = harness([res]);
+    expect(await settle(client.getCards())).toBeInstanceOf(GameApiResponseTooLargeError);
+    expect(cancelled).toBe(true);
   });
 });
 

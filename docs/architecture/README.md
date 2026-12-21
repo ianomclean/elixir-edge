@@ -67,7 +67,7 @@ The seed is data only (INSERT, INSERT OR REPLACE/IGNORE, DELETE FROM), and every
 | `battle` | `battle_id` text PK (keyed HMAC, [contract](../../specs/001-battle-sync/contracts/battle-id.md)), `battle_time`, `stored_at`, `type`, `game_mode_id`, `game_mode_name`, `mode_class` (`ladder_pol`\|`war`\|`other`), `owner_crowns`, `opponent_crowns`, `result` (`win`\|`loss`\|`draw`) | One row per battle, stored once and kept indefinitely. Only FR-007's fields: no names, no clans |
 | `battle_player` | PK (`battle_id`, `role`, `position`); `role` (`owner`\|`teammate`\|`opponent`), `tag` (nullable), `starting_trophies`, `trophy_change`, `cards` (JSON) | One row per player per battle. Other players' tags are set to NULL 90 days after the battle is stored. No name or clan columns |
 | `profile_snapshot` | `id` PK, `player_tag`, `taken_at` (unique together), `trophies`, `best_trophies`, `pol_league_number`, `pol_trophies`, `pol_rank`, `current_deck` (JSON), `cards` (JSON) | Append-only profile history |
-| `raw_response` | `id` PK, `endpoint`, `tag`, `fetched_at`, `sha256`, `body` (gzip), `parser_version` | Raw responses that data was stored from. Deleted after 30 days; read only by the replay job |
+| `raw_response` | `id` PK, `endpoint`, `tag`, `fetched_at`, `sha256`, `body` (gzip, ≤ 1 MB uncompressed), `parser_version` | Raw responses that data was stored from. Deleted after 30 days; read only by the replay job. `keepRaw` refuses a body over 1 MB, and the client never reads one (U3) |
 | `quarantined_response` | `id` PK, `endpoint`, `tag`, `fetched_at`, `size_bytes` (≤ 1 MB), `sha256` (unique with `endpoint`), `issues` (JSON `{path, code}`), `body` (gzip), `status` (`pending`\|`replayed`), `replayed_at` | Responses that failed validation. Deleted after 30 days; read only by replay and the owner's export script (constitution IV) |
 | `sync_run` | `id` PK, `kind`, `scheduled_time`, `started_at`, `finished_at`, `outcome` (`running`\|`success`\|`failed`), `include_profile`, `battles_fetched`, `battles_new`, `profile_stored`, `error_cause` (JSON) | One row per job run; deleted after 90 days |
 
@@ -79,7 +79,7 @@ Full rules: [specs/001-battle-sync/data-model.md](../../specs/001-battle-sync/da
 | --- | --- |
 | `GET /api/health` | `200 {"version": "0.1.0", "db": "ok"}`, or `503` with `"db": "error"` |
 | `GET /api/monitoring/config` | `200 {"enabled": true\|false}`: whether `SENTRY_DSN` is set. Never the DSN |
-| `POST /api/monitoring/tunnel` | The web app's Sentry envelopes. Keeps only error events, scrubs them (`src/monitoring/sentry.ts`: no user, IP, request, breadcrumbs or tags), sets the Worker's DSN and forwards them. `404` without `SENTRY_DSN` |
+| `POST /api/monitoring/tunnel` | The web app's Sentry envelopes. Keeps only error events, scrubs them (`src/monitoring/sentry.ts`: no user, IP, request, breadcrumbs or tags), sets the Worker's DSN and forwards them. `404` without `SENTRY_DSN`; `403 {"error":"forbidden"}` from another site (see step 3 below) |
 | Any other `/api/*` | `404 {"error": "not_found"}` |
 
 ## Request pipeline
@@ -88,6 +88,7 @@ Every request, including static assets, runs through the Worker in this order:
 
 1. **Security headers** (`src/security-headers.ts`): strict CSP (`'self'` only, no inline code, `frame-ancestors 'none'`), HSTS for a year, `nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, COOP and CORP `same-origin`, and a restrictive `Permissions-Policy`. They apply to rejections too. API responses are `Cache-Control: no-store`; web-build responses are `private, no-cache`.
 2. **Cloudflare Access check** (`src/auth/access.ts`, constitution X): the `Cf-Access-Jwt-Assertion` JWT must be RS256, signed by a key from `https://<team>/cdn-cgi/access/certs`, with `iss` the team domain, `aud` containing `ACCESS_AUD`, and valid `exp`, `nbf` and `iat` (30 seconds of clock tolerance). Anything else, including missing or malformed config, gets `403 {"error":"forbidden"}` and never reaches a route or asset.
-3. **Routes**: `/api/*`, then the web build.
+3. **Cross-site check** (`src/same-origin.ts`, threat model U4): on `/api/*`, a request with any method but `GET`, `HEAD` or `OPTIONS` gets `403 {"error":"forbidden"}` if `Sec-Fetch-Site` is anything but `same-origin` or `none`, or if `Origin` is present and not the request's own origin. A request with neither header (a service token, curl) passes. New state-changing routes under `/api/*` inherit the check.
+4. **Routes**: `/api/*`, then the web build.
 
 `pnpm dev` and `pnpm e2e` run `apps/api/scripts/local-access.ts`. It makes a throwaway key, serves its JWKS on `127.0.0.1:8788` and mints tokens for the real team and AUD. The Vite dev proxy and the Playwright tests send those tokens.
