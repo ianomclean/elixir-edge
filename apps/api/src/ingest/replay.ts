@@ -3,11 +3,22 @@
 // raw-store.ts, the only reader of raw and quarantined responses
 // (test/architecture/raw-access.test.ts). Bodies are never logged.
 import type { z } from "zod";
-import { storeBattleLog } from "../battles/store";
-import { validateRaw } from "./client";
+import { storeBattleLog, storeMemberBattleLog } from "../battles/store";
+import { applyPlan, storeClanSnapshot } from "./clan-sync";
+import { normaliseTag, validateRaw } from "./client";
+import { replaySnapshots } from "./membership";
 import { normaliseProfile, storeSnapshot } from "./profile";
 import { gunzip, keepRaw, PARSER_VERSION, type BlobValue, type Endpoint } from "./raw-store";
-import { BattleLogSchema, PlayerSchema, type BattleLog, type Player } from "./schemas";
+import { noRaceRows, normaliseRace, storeRaceSnapshot } from "./river-race";
+import {
+  BattleLogSchema,
+  ClanMembersSchema,
+  ClanSchema,
+  CurrentRiverRaceSchema,
+  PlayerSchema,
+  type BattleLog,
+  type Player,
+} from "./schemas";
 
 /** Raw responses re-parsed per run after a PARSER_VERSION bump (CPU budget, research.md R7). */
 export const RAW_REPLAYS_PER_RUN = 2;
@@ -59,18 +70,68 @@ async function storeResponse(
   row: KeptResponse,
   raw: string,
 ): Promise<{ battlesNew: number } | null> {
-  if (row.endpoint === "player") {
-    const result = validateRaw(deps.schemas.player ?? PlayerSchema, raw);
-    if (!result.ok) return null;
-    await storeSnapshot(db, normaliseProfile(result.data, row.fetched_at));
-    return { battlesNew: 0 };
+  const none = { battlesNew: 0 };
+  switch (row.endpoint) {
+    case "player": {
+      const result = validateRaw(deps.schemas.player ?? PlayerSchema, raw);
+      if (!result.ok) return null;
+      await storeSnapshot(db, normaliseProfile(result.data, row.fetched_at));
+      return none;
+    }
+    case "battlelog": {
+      const result = validateRaw(deps.schemas.battlelog ?? BattleLogSchema, raw);
+      if (!result.ok) return null;
+      // F1's path for the owner's log; F2's for a clanmate's (the row's tag is whose log it is).
+      const counts =
+        normaliseTag(row.tag) === normaliseTag(deps.ownerTag)
+          ? await storeBattleLog(db, deps.key, deps.ownerTag, result.data, row.fetched_at)
+          : await storeMemberBattleLog(
+              db,
+              deps.key,
+              deps.ownerTag,
+              row.tag,
+              result.data,
+              row.fetched_at,
+            );
+      return { battlesNew: counts.new };
+    }
+    case "clan": {
+      const result = validateRaw(ClanSchema, raw);
+      if (!result.ok) return null;
+      await storeClanSnapshot(db, row.tag, result.data, row.fetched_at);
+      return none;
+    }
+    case "members": {
+      const result = validateRaw(ClanMembersSchema, raw);
+      if (!result.ok) return null;
+      const { results } = await db.prepare("SELECT tag FROM clan_member").all<{ tag: string }>();
+      const known = new Set(results.map((r) => r.tag));
+      const snapshots = replaySnapshots(result.data.items, row.fetched_at, known, deps.ownerTag);
+      await applyPlan(db, {
+        accepted: true,
+        joins: [],
+        renames: [],
+        leaves: [],
+        rejoins: [],
+        snapshots,
+      });
+      return none;
+    }
+    case "currentriverrace": {
+      const result = validateRaw(CurrentRiverRaceSchema, raw);
+      if (!result.ok) return null;
+      await storeRaceSnapshot(
+        db,
+        result.data.state === "notInWar"
+          ? noRaceRows(row.tag, row.fetched_at)
+          : normaliseRace(result.data, row.tag, row.fetched_at),
+      );
+      return none;
+    }
+    case "riverracelog":
+      // Replayed from T019 on; until then it stays pending, or is stamped.
+      return null;
   }
-  // F2 endpoints are replayed from T018 on; until then they stay pending, or are stamped.
-  if (row.endpoint !== "battlelog") return null;
-  const result = validateRaw(deps.schemas.battlelog ?? BattleLogSchema, raw);
-  if (!result.ok) return null;
-  const counts = await storeBattleLog(db, deps.key, deps.ownerTag, result.data, row.fetched_at);
-  return { battlesNew: counts.new };
 }
 
 /** Retries the oldest pending quarantined response (one per run). Null when none is pending. */

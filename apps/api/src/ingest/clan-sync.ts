@@ -15,7 +15,13 @@ export interface ClanSyncSummary extends Record<string, unknown> {
   membersLeft: number | null;
 }
 
-async function storeClanSnapshot(db: D1Database, clanTag: string, clan: Clan, takenAt: string) {
+/** Appends a clan snapshot; an existing one for the same time is left unchanged. */
+export async function storeClanSnapshot(
+  db: D1Database,
+  clanTag: string,
+  clan: Clan,
+  takenAt: string,
+) {
   await db
     .prepare(
       `INSERT INTO clan_snapshot (clan_tag, taken_at, name, clan_score, clan_war_trophies,
@@ -26,7 +32,7 @@ async function storeClanSnapshot(db: D1Database, clanTag: string, clan: Clan, ta
 }
 
 /** Applies an accepted plan in one batch (all or nothing). */
-async function applyPlan(db: D1Database, plan: AcceptedPlan): Promise<void> {
+export async function applyPlan(db: D1Database, plan: AcceptedPlan): Promise<void> {
   const statements = [
     ...plan.joins.map((j) =>
       db

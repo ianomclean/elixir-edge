@@ -111,3 +111,20 @@ export function planMembership(input: MembershipInput): MembershipPlan {
   }
   return plan;
 }
+
+/**
+ * Replay (research.md R7): the member snapshots an old list gives for players who still have a
+ * member record. Never a join, leave or rename, so an old list can't change membership and a
+ * deleted player's data never comes back.
+ */
+export function replaySnapshots(
+  list: ClanMembers["items"],
+  fetchedAt: string,
+  known: ReadonlySet<string>,
+  ownerTag: string,
+): MemberSnapshotRow[] {
+  const current = [...known].map((tag) => ({ tag, name: "", leftAt: null }));
+  const plan = planMembership({ list, current, ownerTag, fetchedAt });
+  if (!plan.accepted) return [];
+  return plan.snapshots.filter((row) => known.has(row.tag));
+}
