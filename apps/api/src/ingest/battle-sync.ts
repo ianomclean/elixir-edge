@@ -275,7 +275,8 @@ export async function runBattleSync(
 
   // Lifecycle step 4, after the fetches are stored, so a failure here is alerted too.
   try {
-    await (deps.retention ?? runRetention)(db, now());
+    const retention = deps.retention ?? ((d, t) => runRetention(d, t, { ownerTag: run.ownerTag }));
+    await retention(db, now());
   } catch {
     fail(run, { kind: "retention" });
   }

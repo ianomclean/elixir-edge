@@ -131,6 +131,9 @@ describe("runRetention", () => {
       quarantined: 0,
       tagsRemoved: 0,
       runs: 0,
+      membersDeleted: 0,
+      battlesDeleted: 0,
+      participantsDeleted: 0,
     });
   });
 });
