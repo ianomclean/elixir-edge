@@ -27,6 +27,10 @@ export interface Env {
   /** Wrangler secrets, production only: Healthchecks.io check URLs for the sync jobs. */
   HC_BATTLE_SYNC_URL?: string;
   HC_CLAN_SYNC_URL?: string;
+  /** F2 checks (specs/002-clan-river-race-sync FR-016); the clan and members job uses HC_CLAN_SYNC_URL. */
+  HC_RIVER_RACE_SYNC_URL?: string;
+  HC_RACE_LOG_SYNC_URL?: string;
+  HC_MEMBER_BATTLE_SYNC_URL?: string;
   /**
    * Wrangler secret, production only: the HMAC key for battle IDs (contracts/battle-id.md).
    * Never logged, stored or sent to error tracking. Tests and previews use a synthetic key.
@@ -40,6 +44,31 @@ export interface BattleSyncMessage {
   /** UTC ISO-8601 time of the cron tick that sent it. */
   scheduledTime: string;
   includeProfile: boolean;
+}
+
+/** F2 (specs/002-clan-river-race-sync/contracts/sync-jobs.md): the clan profile and member list. */
+export interface ClanSyncMessage {
+  kind: "clan-sync";
+  scheduledTime: string;
+}
+
+/** F2: the current river race. */
+export interface RiverRaceSyncMessage {
+  kind: "river-race-sync";
+  scheduledTime: string;
+}
+
+/** F2: the river race log; also runs retention. */
+export interface RaceLogSyncMessage {
+  kind: "race-log-sync";
+  scheduledTime: string;
+}
+
+/** F2: the battle logs of up to 10 clan members (normalised tags, never the owner). */
+export interface MemberBattleSyncMessage {
+  kind: "member-battle-sync";
+  scheduledTime: string;
+  tags: string[];
 }
 
 /** Messages on the elixir-edge-jobs queue. */

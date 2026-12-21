@@ -16,3 +16,19 @@ describe("the test environment's BATTLE_ID_KEY", () => {
     expect(key).not.toMatch(/^[A-Za-z0-9+/]{43}=$/);
   });
 });
+
+// Health-check URLs are Wrangler secrets in production only (FR-016): with none set in tests, no
+// test run can ping a real check, for F1 or any F2 job.
+describe("the test environment's health-check URLs", () => {
+  const names = [
+    "HC_BATTLE_SYNC_URL",
+    "HC_CLAN_SYNC_URL",
+    "HC_RIVER_RACE_SYNC_URL",
+    "HC_RACE_LOG_SYNC_URL",
+    "HC_MEMBER_BATTLE_SYNC_URL",
+  ] as const satisfies readonly (keyof typeof env)[];
+
+  it.each(names)("%s is not set", (name) => {
+    expect(env[name]).toBeUndefined();
+  });
+});
