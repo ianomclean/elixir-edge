@@ -20,7 +20,9 @@ export class RawResponseTooLargeError extends Error {
   }
 }
 
-export type Endpoint = "battlelog" | "player";
+/** Endpoints kept raw or quarantined: F1's two and F2's four (db/schema.ts ENDPOINTS). */
+export type Endpoint =
+  "battlelog" | "player" | "clan" | "members" | "currentriverrace" | "riverracelog";
 
 /** What was fetched: the endpoint and the normalised tag. */
 export interface ResponseRef {

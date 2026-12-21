@@ -65,6 +65,8 @@ async function storeResponse(
     await storeSnapshot(db, normaliseProfile(result.data, row.fetched_at));
     return { battlesNew: 0 };
   }
+  // F2 endpoints are replayed from T018 on; until then they stay pending, or are stamped.
+  if (row.endpoint !== "battlelog") return null;
   const result = validateRaw(deps.schemas.battlelog ?? BattleLogSchema, raw);
   if (!result.ok) return null;
   const counts = await storeBattleLog(db, deps.key, deps.ownerTag, result.data, row.fetched_at);

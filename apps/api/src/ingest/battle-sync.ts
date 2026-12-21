@@ -24,7 +24,11 @@ export type SyncErrorKind =
   | "storage"
   | "retention"
   | "missing_battle_id_key"
-  | "missing_api_key";
+  | "missing_api_key"
+  /** F2: a member list that is empty or under half the current members (FR-013). */
+  | "implausible_member_list"
+  /** F2: CR_CLAN_TAG is not set or not a tag. */
+  | "missing_clan_tag";
 
 /** What a failure report may carry: never a body, URL, key or tag (FR-013). */
 export interface SyncErrorDetail {
@@ -34,7 +38,7 @@ export interface SyncErrorDetail {
   issueCount?: number;
 }
 
-/** A failed run, as reported to error tracking. Carries `detail` only. */
+/** A failed run of any sync job, as reported to error tracking. Carries `detail` only. */
 export class SyncError extends Error {
   constructor(readonly detail: SyncErrorDetail) {
     const parts = [
@@ -43,7 +47,7 @@ export class SyncError extends Error {
       detail.issueCount && `${String(detail.issueCount)} issues`,
     ];
     super(
-      `Battle sync failed: ${detail.kind}${parts.some(Boolean) ? ` (${parts.filter(Boolean).join(", ")})` : ""}`,
+      `Sync failed: ${detail.kind}${parts.some(Boolean) ? ` (${parts.filter(Boolean).join(", ")})` : ""}`,
     );
     this.name = "SyncError";
   }
