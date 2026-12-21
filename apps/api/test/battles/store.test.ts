@@ -1,11 +1,19 @@
 import { env } from "cloudflare:workers";
 import { beforeEach, describe, expect, it } from "vitest";
-import { importBattleIdKey } from "../../src/battles/battle-id";
+import { computeBattleId, importBattleIdKey } from "../../src/battles/battle-id";
 import { normaliseBattle } from "../../src/battles/normalise";
-import { identifyBattle, storeBattles, type StoredBattle } from "../../src/battles/store";
+import {
+  identifyBattle,
+  storeBattles,
+  storeMemberBattleLog,
+  type StoredBattle,
+} from "../../src/battles/store";
 import { BattleLogSchema } from "../../src/ingest/schemas";
 import twoV2OpponentView from "../fixtures/battlelog-2v2-opponent-view.json";
 import twoV2 from "../fixtures/battlelog-2v2.json";
+import memberLogB from "../fixtures/battlelog-member-b.json";
+import memberLog from "../fixtures/battlelog-member.json";
+import ownerVsMember from "../fixtures/battlelog-owner-vs-member.json";
 import overlapA from "../fixtures/battlelog-overlap-a.json";
 import overlapB from "../fixtures/battlelog-overlap-b.json";
 
@@ -109,5 +117,70 @@ describe("storeBattles", () => {
     }>();
     expect(JSON.parse(row?.cards ?? "[]")).toHaveLength(8);
     expect(await storeBattles(env.DB, [])).toEqual({ fetched: 0, new: 0 });
+  });
+});
+
+describe("storeMemberBattleLog (F2 US4 AS 2, 3, 4; FR-011)", () => {
+  const MATE_A = "#PQL00028";
+  const MATE_B = "#PQL00029";
+  const at = "2026-12-10T13:00:00.000Z";
+
+  it("stores a battle between clanmates once, from either log, with F1's battle ID", async () => {
+    const fromA = await storeMemberBattleLog(
+      env.DB,
+      key,
+      OWNER,
+      MATE_A,
+      BattleLogSchema.parse(memberLog),
+      at,
+    );
+    const fromB = await storeMemberBattleLog(
+      env.DB,
+      key,
+      OWNER,
+      MATE_B,
+      BattleLogSchema.parse(memberLogB),
+      at,
+    );
+    expect(fromA).toEqual({ fetched: 5, new: 5 });
+    expect(fromB).toEqual({ fetched: 2, new: 1 });
+    const [mates] = BattleLogSchema.parse(memberLogB);
+    if (!mates) throw new Error("no fixture");
+    const id = await computeBattleId(key, mates.battleTime, [MATE_A, MATE_B]);
+    expect(await count("battle")).toBe(6);
+    const stored = await env.DB.prepare(
+      "SELECT role, tag FROM battle_player WHERE battle_id = ? ORDER BY role",
+    )
+      .bind(id)
+      .all();
+    expect(stored.results).toEqual([
+      { role: "member", tag: MATE_A },
+      { role: "opponent", tag: MATE_B },
+    ]);
+  });
+
+  it("leaves a battle F1 already stored from the owner's log exactly as it was (US4 AS 3)", async () => {
+    await storeBattles(env.DB, await rows(ownerVsMember, "2026-12-10T12:00:00.000Z"));
+    const before = await dump();
+    const result = await storeMemberBattleLog(
+      env.DB,
+      key,
+      OWNER,
+      MATE_A,
+      BattleLogSchema.parse(memberLog),
+      at,
+    );
+    expect(result.new).toBe(4);
+    const after = await dump();
+    const ownerBattle = before.battles[0] as { battle_id: string };
+    expect(after.battles).toContainEqual(before.battles[0]);
+    expect(after.players.filter((p) => p.battle_id === ownerBattle.battle_id)).toEqual(
+      before.players,
+    );
+  });
+
+  it("stores only FR-011's fields: no name and no clan (US4 AS 4)", async () => {
+    await storeMemberBattleLog(env.DB, key, OWNER, MATE_A, BattleLogSchema.parse(memberLog), at);
+    expect(JSON.stringify(await dump())).not.toMatch(/Test Player|Test Clan/);
   });
 });

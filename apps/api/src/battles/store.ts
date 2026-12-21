@@ -6,6 +6,7 @@ import type { Battle } from "../ingest/schemas";
 import { computeBattleId } from "./battle-id";
 import {
   normaliseBattle,
+  normaliseForMember,
   type BattleFields,
   type NormalisedBattle,
   type PlayerFields,
@@ -96,6 +97,24 @@ export async function storeBattleLog(
 ): Promise<{ fetched: number; new: number }> {
   const battles = await Promise.all(
     log.map((b) => identifyBattle(key, normaliseBattle(b, ownerTag), storedAt)),
+  );
+  return storeBattles(db, battles);
+}
+
+/**
+ * F2: stores a validated battle log of a clan member (FR-011). A battle with the owner is stored
+ * exactly as F1 would; any other from the member's point of view. Same battle ID either way.
+ */
+export async function storeMemberBattleLog(
+  db: D1Database,
+  key: CryptoKey,
+  ownerTag: string,
+  memberTag: string,
+  log: readonly Battle[],
+  storedAt: string,
+): Promise<{ fetched: number; new: number }> {
+  const battles = await Promise.all(
+    log.map((b) => identifyBattle(key, normaliseForMember(b, ownerTag, memberTag), storedAt)),
   );
   return storeBattles(db, battles);
 }
