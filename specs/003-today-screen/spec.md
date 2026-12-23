@@ -264,8 +264,9 @@ check what is stored and shown.
 
 - **FR-014**: The system MUST fetch the UK clan ranking every hour, from a scheduled background job only.
 - **FR-015**: Each ranking fetch MUST append one ranking record holding only: the fetch time (UTC), the configured clan's
-  tag, its rank (empty when not listed) and the number of clans listed. No other clan's data may be stored. Records MUST be
-  deleted by the first daily retention run after they are 48 hours old.
+  tag, its rank (empty when not listed) and the number of clans listed. No other clan's data may be stored outside raw or
+  quarantined responses, which are deleted after 30 days (FR-018). Records MUST be deleted by the first daily retention run
+  after they are 48 hours old.
 - **FR-016**: The system MUST fetch the game's card list every day, from a scheduled background job only, and store for
   each card only its ID and name, updating a name that changed. A card missing from a later list MUST be kept, so that
   older battles can still be named.
@@ -331,8 +332,9 @@ check what is stored and shown.
   beside it.
 - **SC-006**: The screen meets WCAG 2.2 AA with no violations found by the automated check, and needs no sideways
   scrolling on a screen 360 pixels wide.
-- **SC-007**: At any time, F3's stored data holds no player's name or tag, no clan's data but the configured clan's, and no
-  ranking record more than 72 hours old.
+- **SC-007**: At any time, outside raw or quarantined responses (which are themselves deleted after 30 days), F3's stored
+  data holds no player's name or tag and no clan's data but the configured clan's. No ranking record is more than 72 hours
+  old.
 - **SC-008**: When any new job stops or keeps failing, the owner is alerted within the window in FR-019, in 100% of
   induced-failure tests.
 - **SC-009**: With F3 added, the app still uses less than 50% of every free-tier daily limit. F3 adds about 25 game API
@@ -362,3 +364,5 @@ check what is stored and shown.
 - Check whether each clan's `fame` in the current race rises during a war day or only when the day closes. F2 stores no
   other clan-level score, so if it rises only at the close, the position in FR-006 would lag by up to a day. That would
   need a change to this spec and F2's, for the owner to decide.
+- From the security reviewer agent on the spec PR: the plan MUST limit the blog read (FR-017) with a timeout, a response
+  size cap, a fixed host (`supercell.com` or `www.supercell.com`) and no redirects to any other host.
