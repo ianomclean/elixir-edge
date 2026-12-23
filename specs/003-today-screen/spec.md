@@ -4,42 +4,11 @@
 
 **Created**: 2026-12-23
 
-**Status**: Draft
+**Status**: Ready
 
 **Input**: Issue #98, "F3 Today screen": "One mobile-first screen: my war decks left today and when the war day ends;
 clan position in the river race; trophies and W/L since midnight (UK time); last 5 battles; today's nemesis card; latest
 news headline; clan UK rank and movement."
-
-## Open questions for the owner
-
-These could not be answered from issue #98, `docs/playbook.md` or `docs/product/`. The rest of this spec is written as if
-each suggested default is accepted; the requirements that depend on each are named.
-
-1. **Does F3 collect the data that no job collects yet?** The clan's UK rank belongs to F6's jobs and news and the card
-   list to F7's, and neither is built. The nemesis card needs the card list because F1 stores card IDs, not names.
-   _Suggested default_: yes. F3 adds three small jobs (UK clan ranking, card list, news), each storing only what this
-   screen shows; F6 and F7 extend them later. The alternative is to leave those panels out until F6 and F7
-   (FR-014 to FR-019).
-2. **How does the app know when the war day ends?** The race data F2 stores has no end time.
-   _Suggested default_: work it out from the last change of war day seen in the stored race snapshots, always shown as
-   "about". With no change seen in the last 7 days, use 10:00 UTC (FR-005).
-3. **Which battles decide "today's nemesis card"?** The deck doctor's rule needs a card in at least 6 battles. The
-   Phase 0 spike found 40 battles in three weeks, about 2 a day, so a midnight-only count would almost never qualify.
-   _Suggested default_: the last 30 days, recalculated through the day and labelled "last 30 days". Only 1v1 battles
-   with one deck a side count, because in 2v2, duels and boat battles one card can't be tied to one result (FR-010).
-4. **Which UK rank, and movement since when?** There is a clan ranking and a separate clan-war ranking.
-   _Suggested default_: the clan ranking (by clan score), with movement since midnight UK time. Rank records are deleted
-   once 48 hours old, as nothing else uses them (FR-012, FR-015).
-5. **What counts in "trophies and W/L since midnight"?**
-   _Suggested default_: current trophies with the change since midnight, and wins and losses over every type of battle
-   the owner played, with draws shown separately when there are any (FR-007, FR-008).
-6. **How is the clan's position worked out, and what shows outside war days?** The stored race data has each clan's
-   fame and finish time but no position.
-   _Suggested default_: finished clans first, by finish time, then the rest by fame; equal fame shares a position. On
-   training days the position still shows, and the war-decks panel says "No war today" (FR-004, FR-006).
-7. **Whose figures do invited clanmates see?**
-   _Suggested default_: the owner's, as "my" in the issue means the owner. A view per person would be a separate
-   feature (FR-002).
 
 ## Clarifications
 
@@ -60,6 +29,29 @@ Answered from issue #98, `docs/playbook.md` and `docs/product/` only.
   FR-016).
 - Q: When is the owner alerted that news has stopped? → A: When no headlines have been parsed for 3 days (playbook,
   "Monitor and improve") (FR-019).
+
+These seven could not be answered from those sources. The owner accepted the suggested defaults on the spec PR:
+
+- Q: Does F3 collect the data that no job collects yet (the clan's UK rank, news and card names)? → A: Yes. F3 adds three
+  small jobs (UK clan ranking, card list, news), each storing only what this screen shows; F6 and F7 extend them later
+  (FR-014 to FR-019).
+- Q: How does the app know when the war day ends, given that the stored race data has no end time? → A: From the last
+  change of war day seen in the stored race snapshots, always shown as "about". With no change seen in the last 7 days,
+  10:00 UTC is used (FR-005).
+- Q: Which battles decide "today's nemesis card"? → A: The last 30 days, recalculated through the day and labelled "last
+  30 days", because at about 2 battles a day (Phase 0 spike) a midnight-only count would almost never reach 6 battles
+  with one card. Only 1v1 battles with one deck a side count, because in 2v2, duels and boat battles one card can't be
+  tied to one result (FR-010).
+- Q: Which UK rank is shown, and movement since when? → A: The clan ranking (by clan score), not the clan-war ranking,
+  with movement since midnight UK time. Rank records are deleted once 48 hours old, as nothing else uses them (FR-012,
+  FR-015).
+- Q: What counts in "trophies and W/L since midnight"? → A: Current trophies with the change since midnight, and wins and
+  losses over every type of battle the owner played, with draws shown separately when there are any (FR-007, FR-008).
+- Q: How is the clan's race position worked out, and what shows outside war days? → A: Finished clans first, by finish
+  time, then the rest by fame; equal fame shares a position. On training days the position still shows, and the war-decks
+  panel says "No war today" (FR-004, FR-006).
+- Q: Whose figures do invited clanmates see? → A: The owner's, as "my" in the issue means the owner. A view per person
+  would be a separate feature (FR-002).
 
 ## User Scenarios & Testing _(mandatory)_
 

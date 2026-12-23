@@ -31,7 +31,7 @@
 
 ## Notes
 
-- Seven questions could not be answered from issue #98, docs/playbook.md or docs/product/. They are listed at the top of
-  the spec with suggested defaults and await the owner; the requirements are written to those defaults.
+- Seven questions could not be answered from issue #98, docs/playbook.md or docs/product/. The owner accepted the suggested
+  defaults on the spec PR; they are recorded under Clarifications.
 - The spec names the health checks, Worker secrets, error tracking and the single API client because the owner, the
   constitution or F1 require them; no stack, library or storage technology is named.
