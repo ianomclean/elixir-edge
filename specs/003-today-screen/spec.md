@@ -178,6 +178,8 @@ check what is stored and shown.
    the run is recorded as failed and reported, and no success signal is sent.
 3. **Given** a title containing markup, or a link that leads anywhere but the official site, **When** it is processed,
    **Then** the markup is shown as plain text and the post with the bad link is not stored.
+4. **Given** posts linking to `https://supercell.com.example.net/post`, `https://notsupercell.com/post` and
+   `http://supercell.com/post`, **When** they are processed, **Then** none of them is stored.
 
 ---
 
@@ -269,8 +271,9 @@ check what is stored and shown.
   older battles can still be named.
 - **FR-017**: The system MUST read the official blog's headlines every 6 hours, from a scheduled background job only, and
   store only the newest post's title, date and link, replacing the previous one. A post MUST be stored only if its title is
-  plain text of at most 200 characters, its date can be read, and its link is a secure link to the official site. The page
-  itself MUST NOT be stored.
+  plain text of at most 200 characters, its date can be read, and its link uses HTTPS and its host is exactly
+  `supercell.com` or `www.supercell.com`. The screen MUST show the title as text only, and the link MUST give the opened
+  page no access to the app and no referrer. The page itself MUST NOT be stored.
 - **FR-018**: Ranking and card-list fetches MUST follow F1's rules: through the single game API client (F1 FR-003),
   validated before anything is stored (F1 FR-004), raw responses kept 30 days for replay only (F1 FR-009, FR-010), and
   invalid responses quarantined for 30 days (F1 FR-018). Replay MUST NOT create duplicate records or replace a newer card
