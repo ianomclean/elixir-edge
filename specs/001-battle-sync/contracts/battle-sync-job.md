@@ -25,7 +25,8 @@ type JobMessage = {
 2. Insert `sync_run` (`running`).
 3. Fetch battle log; if `includeProfile`, fetch profile. Each fetch independently: unchanged body → skip; valid → keep
    raw, store rows; invalid → quarantine (≤ 1 MB) and mark the run failed; HTTP error → mark failed.
-4. Retention (data-model.md); replay (research R6).
+4. Retention (data-model.md); replay (research R6). Since F2, retention runs once a day from the race-log job
+   instead ([F2 research.md R6](../../002-clan-river-race-sync/research.md)).
 5. Update `sync_run` (`success` only if every step succeeded).
 6. Signal: success → `GET HC_BATTLE_SYNC_URL`; failure → `GET HC_BATTLE_SYNC_URL/fail` and
    `Sentry.captureException(SyncError)`. No URL configured → no signal. A failed ping never changes the outcome

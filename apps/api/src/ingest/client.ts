@@ -6,8 +6,10 @@ import { fixtureFetch } from "./fixtures";
 import {
   BattleLogSchema,
   CardsSchema,
+  ClanMembersSchema,
   ClanSchema,
   CurrentRiverRaceSchema,
+  RiverRaceLogSchema,
   PathOfLegendPlayersSchema,
   PlayerSchema,
 } from "./schemas";
@@ -21,7 +23,7 @@ const TAG_CHARS = /^[0289PYLQGRJCUV]+$/;
  */
 export function normaliseTag(raw: string): string {
   const body = raw.trim().toUpperCase().replace(/^#/, "").replaceAll("O", "0");
-  if (!TAG_CHARS.test(body)) throw new InvalidTagError(raw);
+  if (!TAG_CHARS.test(body)) throw new InvalidTagError();
   return `#${body}`;
 }
 
@@ -30,9 +32,13 @@ export function encodeTag(raw: string): string {
   return encodeURIComponent(normaliseTag(raw));
 }
 
+/**
+ * A tag with characters a tag can't have. Says only that a tag was invalid: the tag itself is
+ * personal data and is never put in the message or any field, so it can't reach logs or Sentry.
+ */
 export class InvalidTagError extends Error {
-  constructor(readonly tag: string) {
-    super(`Invalid tag: ${JSON.stringify(tag)}`);
+  constructor() {
+    super("Invalid tag");
     this.name = "InvalidTagError";
   }
 }
@@ -320,6 +326,17 @@ export function createGameApiClient(options: GameApiClientOptions) {
       fetchWithRaw(() => `/players/${encodeTag(tag)}/battlelog`, BattleLogSchema),
     /** For battle sync: the player profile with its raw body. */
     fetchPlayer: (tag: string) => fetchWithRaw(() => `/players/${encodeTag(tag)}`, PlayerSchema),
+    /** F2 clan sync: the clan profile with its raw body. */
+    fetchClan: (clanTag: string) => fetchWithRaw(() => `/clans/${encodeTag(clanTag)}`, ClanSchema),
+    /** F2 clan sync: the member list with its raw body. */
+    fetchClanMembers: (clanTag: string) =>
+      fetchWithRaw(() => `/clans/${encodeTag(clanTag)}/members`, ClanMembersSchema),
+    /** F2 river race sync: the current race with its raw body. A 404 means no current race. */
+    fetchCurrentRiverRace: (clanTag: string) =>
+      fetchWithRaw(() => `/clans/${encodeTag(clanTag)}/currentriverrace`, CurrentRiverRaceSchema),
+    /** F2 race log sync: finished races with the raw body. */
+    fetchRiverRaceLog: (clanTag: string) =>
+      fetchWithRaw(() => `/clans/${encodeTag(clanTag)}/riverracelog`, RiverRaceLogSchema),
     getPlayer: (tag: string) => get(() => `/players/${encodeTag(tag)}`, PlayerSchema),
     getBattleLog: (tag: string) =>
       get(() => `/players/${encodeTag(tag)}/battlelog`, BattleLogSchema),

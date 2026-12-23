@@ -6,6 +6,7 @@
     "vitest.mutation.config.ts",
     "drizzle.config.ts",
     "scripts",
-    "test/fixtures/build-sync-fixtures.ts"
+    "test/fixtures/build-sync-fixtures.ts",
+    "test/fixtures/build-f2-fixtures.ts"
   ]
 }

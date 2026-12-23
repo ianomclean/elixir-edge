@@ -4,9 +4,10 @@ import { checkSeed, splitStatements } from "../scripts/seed-guard";
 import seed from "../seed/preview.sql?raw";
 import battlelog from "./fixtures/battlelog.json?raw";
 import clan from "./fixtures/clan.json?raw";
+import currentRiverRace from "./fixtures/currentriverrace.json?raw";
 import player from "./fixtures/player.json?raw";
 
-const fixtures = [player, clan, battlelog];
+const fixtures = [player, clan, battlelog, currentRiverRace];
 const production = ["#2YG92PQC2", "#9VRJ028J"];
 
 describe("the preview seed (apps/api/seed/preview.sql)", () => {
@@ -23,6 +24,21 @@ describe("the preview seed (apps/api/seed/preview.sql)", () => {
       expect(seed).toMatch(new RegExp(`INSERT OR IGNORE INTO \`${table}\``));
     }
     expect(seed).not.toMatch(/raw_response|quarantined_response/);
+  });
+
+  it("has synthetic clan, member and race rows (F2)", () => {
+    for (const table of [
+      "clan_snapshot",
+      "clan_member",
+      "member_snapshot",
+      "race_snapshot",
+      "race_clan",
+      "race_participant",
+      "finished_race",
+      "finished_race_clan",
+    ]) {
+      expect(seed).toMatch(new RegExp(`INSERT OR IGNORE INTO \`${table}\``));
+    }
   });
 
   it("applies cleanly to the migrated database, twice", async () => {

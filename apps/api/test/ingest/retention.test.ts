@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { importBattleIdKey } from "../../src/battles/battle-id";
 import { normaliseBattle } from "../../src/battles/normalise";
 import { identifyBattle, storeBattles } from "../../src/battles/store";
-import { runBattleSync, SyncError } from "../../src/ingest/battle-sync";
+import { runBattleSync } from "../../src/ingest/battle-sync";
 import { keepRaw, quarantine } from "../../src/ingest/raw-store";
 import { runRetention } from "../../src/ingest/retention";
 import { BattleLogSchema } from "../../src/ingest/schemas";
@@ -62,7 +62,7 @@ describe("runRetention", () => {
     await quarantine(env.DB, { ...ref, fetchedAt: daysAgo(31), raw: "a", issues });
     await quarantine(env.DB, { ...ref, fetchedAt: daysAgo(29), raw: "b", issues });
 
-    const result = await runRetention(env.DB, NOW);
+    const result = await runRetention(env.DB, NOW, { ownerTag: OWNER });
     expect(result).toMatchObject({ raw: 1, quarantined: 1 });
     const kept = await env.DB.prepare("SELECT fetched_at FROM raw_response").all();
     expect(kept.results).toEqual([{ fetched_at: daysAgo(29) }]);
@@ -79,7 +79,7 @@ describe("runRetention", () => {
     )
       .bind(OWNER, daysAgo(31))
       .run();
-    await runRetention(env.DB, NOW);
+    await runRetention(env.DB, NOW, { ownerTag: OWNER });
     expect(await count("raw_response")).toBe(0);
     expect(await count("battle", `battle_id = '${id}'`)).toBe(1);
     expect(await count("battle_player", `battle_id = '${id}'`)).toBe(4);
@@ -92,7 +92,7 @@ describe("runRetention", () => {
     const oldBefore = await snapshot(old);
     const recentBefore = await snapshot(recent);
 
-    const result = await runRetention(env.DB, NOW);
+    const result = await runRetention(env.DB, NOW, { ownerTag: OWNER });
     expect(result.tagsRemoved).toBe(3);
 
     const oldAfter = await snapshot(old);
@@ -119,42 +119,33 @@ describe("runRetention", () => {
         .bind(daysAgo(days), daysAgo(days))
         .run();
     }
-    expect((await runRetention(env.DB, NOW)).runs).toBe(1);
+    expect((await runRetention(env.DB, NOW, { ownerTag: OWNER })).runs).toBe(1);
     expect((await syncRuns()).map((r) => r.started_at)).toEqual([daysAgo(89)]);
   });
 
   it("is idempotent", async () => {
     await storeTwoV2(daysAgo(91), "20260916T120000.000Z");
-    await runRetention(env.DB, NOW);
-    expect(await runRetention(env.DB, NOW)).toEqual({
+    await runRetention(env.DB, NOW, { ownerTag: OWNER });
+    expect(await runRetention(env.DB, NOW, { ownerTag: OWNER })).toEqual({
       raw: 0,
       quarantined: 0,
       tagsRemoved: 0,
       runs: 0,
+      membersDeleted: 0,
+      battlesDeleted: 0,
+      participantsDeleted: 0,
     });
   });
 });
 
-describe("runBattleSync runs retention", () => {
-  it("after storing, using the run's clock", async () => {
+// F2 research.md R6: retention runs once a day from the race-log job, not on every battle sync.
+describe("runBattleSync no longer runs retention", () => {
+  it("leaves expired raw responses for the daily race-log run", async () => {
     captureLogs();
     await keepRaw(env.DB, { ...ref, fetchedAt: daysAgo(31), raw: "[1]" });
     const { api } = fixtureApi({ battlelog: [overlapA] });
     await runBattleSync(syncEnv(), message(), { api, now: () => NOW });
-    expect(await count("raw_response", `fetched_at = '${daysAgo(31)}'`)).toBe(0);
-    expect(await count("raw_response")).toBe(1);
+    expect(await count("raw_response", `fetched_at = '${daysAgo(31)}'`)).toBe(1);
     expect(await count("battle")).toBe(25);
-  });
-
-  it("fails the run with cause retention when clean-up fails, after storing battles", async () => {
-    captureLogs();
-    const { api } = fixtureApi({ battlelog: [overlapA] });
-    const err = await runBattleSync(syncEnv(), message(), {
-      api,
-      retention: () => Promise.reject(new Error("D1 error mentioning #PQL00000")),
-    }).catch((e: unknown) => e);
-    expect((err as SyncError).detail).toEqual({ kind: "retention" });
-    expect(await count("battle")).toBe(25);
-    expect((await syncRuns())[0]).toMatchObject({ outcome: "failed", battles_new: 25 });
   });
 });

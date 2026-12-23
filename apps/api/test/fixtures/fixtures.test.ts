@@ -12,6 +12,16 @@ const SYNC_FIXTURES = [
   "battlelog-invalid.json",
 ];
 
+// F2 (specs/002-clan-river-race-sync tasks.md T002), built by build-f2-fixtures.ts.
+const F2_FIXTURES = [
+  "members.json",
+  "currentriverrace-training.json",
+  "riverracelog.json",
+  "battlelog-member.json",
+  "battlelog-member-b.json",
+  "battlelog-owner-vs-member.json",
+];
+
 const TAG_LIKE = /(?:#|%23)[0-9A-Z]{3,}/gi;
 const SYNTHETIC_TAG = /^(?:#|%23)PQL[0289PYLQGRJCUV]+$/;
 const SYNTHETIC_NAME = /^Test (?:Player \d{3}|Clan \d{2})$/;
@@ -41,6 +51,11 @@ describe("recorded fixtures (apps/api/test/fixtures)", () => {
   it("include the battle-sync fixtures", () => {
     const names = Object.keys(files).map((path) => path.replace("./", ""));
     expect(names).toEqual(expect.arrayContaining(SYNC_FIXTURES));
+  });
+
+  it("include the F2 fixtures", () => {
+    const names = Object.keys(files).map((path) => path.replace("./", ""));
+    expect(names).toEqual(expect.arrayContaining(F2_FIXTURES));
   });
 
   it.each(Object.entries(files))("%s holds only synthetic tags and names", (_path, text) => {
@@ -90,6 +105,30 @@ describe("the overlap fixtures", () => {
     expect(a).toHaveLength(25);
     expect(b).toHaveLength(25);
     expect(b.filter((t) => a.includes(t))).toHaveLength(20);
+  });
+});
+
+describe("the F2 fixtures", () => {
+  const json = (name: string) => JSON.parse(files[`./${name}`] ?? "null") as unknown;
+
+  it("give a training-day race with five clans", () => {
+    const race = json("currentriverrace-training.json") as { periodType: string; clans: unknown[] };
+    expect(race.periodType).toBe("training");
+    expect(race.clans.length + 1).toBe(5);
+  });
+
+  it("give two finished races of five standings", () => {
+    const log = json("riverracelog.json") as { items: { standings: unknown[] }[] };
+    expect(log.items.map((r) => r.standings.length)).toEqual([5, 5]);
+  });
+
+  it("give the clanmate battle from both clanmates' logs and the owner battle from both sides", () => {
+    const a = json("battlelog-member.json") as Battle[];
+    const b = json("battlelog-member-b.json") as Battle[];
+    const owner = json("battlelog-owner-vs-member.json") as Battle[];
+    expect(b[0]?.team).toEqual(a[1]?.opponent);
+    expect(owner[0]?.team).toEqual(a[2]?.opponent);
+    expect(owner[0]?.battleTime).toBe(a[2]?.battleTime);
   });
 });
 

@@ -1,8 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { normaliseBattle, OwnerNotInBattleError } from "../../src/battles/normalise";
+import {
+  MemberNotInBattleError,
+  normaliseBattle,
+  normaliseForMember,
+  normaliseMemberBattle,
+  OwnerNotInBattleError,
+} from "../../src/battles/normalise";
 import { BattleLogSchema, type Battle } from "../../src/ingest/schemas";
 import twoV2OpponentViewJson from "../fixtures/battlelog-2v2-opponent-view.json";
 import twoV2Json from "../fixtures/battlelog-2v2.json";
+import memberBJson from "../fixtures/battlelog-member-b.json";
+import memberJson from "../fixtures/battlelog-member.json";
+import ownerVsMemberJson from "../fixtures/battlelog-owner-vs-member.json";
 import battlelogJson from "../fixtures/battlelog.json";
 
 const OWNER = "#PQL00000";
@@ -232,6 +241,87 @@ describe("normaliseBattle: only FR-007's fields (US1 AS 7, 8)", () => {
         ["cards", "position", "role", "startingTrophies", "tag", "trophyChange"].sort(),
       );
     }
+  });
+});
+
+describe("normaliseMemberBattle: a clanmate's battle without the owner (FR-011, research.md R5)", () => {
+  const MATE_A = "#PQL00028";
+  const MATE_B = "#PQL00029";
+  const memberLog = BattleLogSchema.parse(memberJson);
+  const [againstStranger, betweenMates, withOwner] = memberLog;
+  const [betweenMatesFromB] = BattleLogSchema.parse(memberBJson);
+  const [withOwnerFromOwner] = BattleLogSchema.parse(ownerVsMemberJson);
+  if (
+    !againstStranger ||
+    !betweenMates ||
+    !withOwner ||
+    !betweenMatesFromB ||
+    !withOwnerFromOwner
+  ) {
+    throw new Error("missing member fixtures");
+  }
+
+  it("puts the clanmate whose log it is in the member role, the other side as opponents", () => {
+    const { players, battle } = normaliseMemberBattle(againstStranger, MATE_A);
+    expect(players.map((p) => [p.role, p.position, p.tag])).toEqual([
+      ["member", 0, MATE_A],
+      ["opponent", 0, "#PQLR00"],
+    ]);
+    const team = againstStranger.team[0];
+    const opponent = againstStranger.opponent[0];
+    if (!team || !opponent) throw new Error("no players");
+    expect(battle.ownerCrowns).toBe(team.crowns);
+    expect(battle.opponentCrowns).toBe(opponent.crowns);
+  });
+
+  it("records the result from the member's side", () => {
+    const won = structuredClone(againstStranger);
+    const [me] = won.team;
+    const [them] = won.opponent;
+    if (!me || !them) throw new Error("no players");
+    me.crowns = 3;
+    them.crowns = 1;
+    expect(normaliseMemberBattle(won, MATE_A).battle.result).toBe("win");
+    const swapped = { ...won, team: won.opponent, opponent: won.team };
+    expect(normaliseMemberBattle(swapped, MATE_A).battle.result).toBe("win");
+    expect(normaliseMemberBattle(won, "#PQLR00").battle.result).toBe("loss");
+  });
+
+  it("keeps the other clanmate's tag in a battle between clanmates", () => {
+    const { players } = normaliseMemberBattle(betweenMates, MATE_A);
+    expect(players.map((p) => p.tag)).toEqual([MATE_A, MATE_B]);
+  });
+
+  it("gives the same battle ID input from either clanmate's log", () => {
+    const a = normaliseMemberBattle(betweenMates, MATE_A);
+    const b = normaliseMemberBattle(betweenMatesFromB, MATE_B);
+    expect([...b.tags].sort()).toEqual([...a.tags].sort());
+    expect(b.apiBattleTime).toBe(a.apiBattleTime);
+  });
+
+  it("throws when the member is not in the battle", () => {
+    expect(() => normaliseMemberBattle(againstStranger, MATE_B)).toThrow(MemberNotInBattleError);
+  });
+
+  it("stores no name or clan", () => {
+    for (const battle of memberLog) {
+      const out = JSON.stringify(normaliseForMember(battle, OWNER, MATE_A));
+      expect(out).not.toMatch(/Test Player|Test Clan|"name"|"clan"/);
+    }
+  });
+
+  describe("normaliseForMember", () => {
+    it("normalises a battle with the owner exactly as F1 does from the owner's log (US4 AS 3)", () => {
+      expect(normaliseForMember(withOwner, OWNER, MATE_A)).toEqual(
+        normaliseBattle(withOwnerFromOwner, OWNER),
+      );
+    });
+
+    it("uses the member's point of view when the owner did not play", () => {
+      expect(normaliseForMember(betweenMates, OWNER, MATE_A)).toEqual(
+        normaliseMemberBattle(betweenMates, MATE_A),
+      );
+    });
   });
 });
 

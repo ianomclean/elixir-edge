@@ -1,0 +1,361 @@
+{
+  "items": [
+    {
+      "seasonId": 130,
+      "sectionIndex": 1,
+      "createdDate": "20261207T094512.000Z",
+      "standings": [
+        {
+          "rank": 1,
+          "trophyChange": 10,
+          "clan": {
+            "tag": "#PQL00002",
+            "name": "Test Clan 01",
+            "badgeId": 16000001,
+            "fame": 10000,
+            "repairPoints": 0,
+            "finishTime": "20261207T093000.000Z",
+            "participants": [
+              {
+                "tag": "#PQLU0C",
+                "name": "Test Player 411",
+                "fame": 1000,
+                "repairPoints": 0,
+                "boatAttacks": 0,
+                "decksUsed": 12,
+                "decksUsedToday": 0
+              },
+              {
+                "tag": "#PQLU0U",
+                "name": "Test Player 412",
+                "fame": 2000,
+                "repairPoints": 0,
+                "boatAttacks": 0,
+                "decksUsed": 12,
+                "decksUsedToday": 0
+              }
+            ],
+            "periodPoints": 0,
+            "clanScore": 4001
+          }
+        },
+        {
+          "rank": 2,
+          "trophyChange": 0,
+          "clan": {
+            "tag": "#PQLU00",
+            "name": "Test Clan 30",
+            "badgeId": 16000002,
+            "fame": 9500,
+            "repairPoints": 0,
+            "finishTime": "20261207T093000.000Z",
+            "participants": [
+              {
+                "tag": "#PQLU2Q",
+                "name": "Test Player 421",
+                "fame": 1000,
+                "repairPoints": 0,
+                "boatAttacks": 0,
+                "decksUsed": 12,
+                "decksUsedToday": 0
+              },
+              {
+                "tag": "#PQLU2G",
+                "name": "Test Player 422",
+                "fame": 2000,
+                "repairPoints": 0,
+                "boatAttacks": 0,
+                "decksUsed": 12,
+                "decksUsedToday": 0
+              }
+            ],
+            "periodPoints": 0,
+            "clanScore": 4002
+          }
+        },
+        {
+          "rank": 3,
+          "trophyChange": -10,
+          "clan": {
+            "tag": "#PQLU02",
+            "name": "Test Clan 31",
+            "badgeId": 16000003,
+            "fame": 9000,
+            "repairPoints": 0,
+            "finishTime": "20261207T093000.000Z",
+            "participants": [
+              {
+                "tag": "#PQLU89",
+                "name": "Test Player 431",
+                "fame": 1000,
+                "repairPoints": 0,
+                "boatAttacks": 0,
+                "decksUsed": 12,
+                "decksUsedToday": 0
+              },
+              {
+                "tag": "#PQLU8P",
+                "name": "Test Player 432",
+                "fame": 2000,
+                "repairPoints": 0,
+                "boatAttacks": 0,
+                "decksUsed": 12,
+                "decksUsedToday": 0
+              }
+            ],
+            "periodPoints": 0,
+            "clanScore": 4003
+          }
+        },
+        {
+          "rank": 4,
+          "trophyChange": -20,
+          "clan": {
+            "tag": "#PQLU08",
+            "name": "Test Clan 32",
+            "badgeId": 16000004,
+            "fame": 8500,
+            "repairPoints": 0,
+            "finishTime": "20261207T093000.000Z",
+            "participants": [
+              {
+                "tag": "#PQLU8V",
+                "name": "Test Player 441",
+                "fame": 1000,
+                "repairPoints": 0,
+                "boatAttacks": 0,
+                "decksUsed": 12,
+                "decksUsedToday": 0
+              },
+              {
+                "tag": "#PQLU90",
+                "name": "Test Player 442",
+                "fame": 2000,
+                "repairPoints": 0,
+                "boatAttacks": 0,
+                "decksUsed": 12,
+                "decksUsedToday": 0
+              }
+            ],
+            "periodPoints": 0,
+            "clanScore": 4004
+          }
+        },
+        {
+          "rank": 5,
+          "trophyChange": -30,
+          "clan": {
+            "tag": "#PQLU09",
+            "name": "Test Clan 33",
+            "badgeId": 16000005,
+            "fame": 8000,
+            "repairPoints": 0,
+            "finishTime": "20261207T093000.000Z",
+            "participants": [
+              {
+                "tag": "#PQLU9R",
+                "name": "Test Player 451",
+                "fame": 1000,
+                "repairPoints": 0,
+                "boatAttacks": 0,
+                "decksUsed": 12,
+                "decksUsedToday": 0
+              },
+              {
+                "tag": "#PQLU9J",
+                "name": "Test Player 452",
+                "fame": 2000,
+                "repairPoints": 0,
+                "boatAttacks": 0,
+                "decksUsed": 12,
+                "decksUsedToday": 0
+              }
+            ],
+            "periodPoints": 0,
+            "clanScore": 4005
+          }
+        }
+      ]
+    },
+    {
+      "seasonId": 130,
+      "sectionIndex": 0,
+      "createdDate": "20261130T094410.000Z",
+      "standings": [
+        {
+          "rank": 1,
+          "trophyChange": 10,
+          "clan": {
+            "tag": "#PQL00002",
+            "name": "Test Clan 01",
+            "badgeId": 16000001,
+            "fame": 10000,
+            "repairPoints": 0,
+            "finishTime": "20261207T093000.000Z",
+            "participants": [
+              {
+                "tag": "#PQLU0C",
+                "name": "Test Player 411",
+                "fame": 1000,
+                "repairPoints": 0,
+                "boatAttacks": 0,
+                "decksUsed": 12,
+                "decksUsedToday": 0
+              },
+              {
+                "tag": "#PQLU0U",
+                "name": "Test Player 412",
+                "fame": 2000,
+                "repairPoints": 0,
+                "boatAttacks": 0,
+                "decksUsed": 12,
+                "decksUsedToday": 0
+              }
+            ],
+            "periodPoints": 0,
+            "clanScore": 4001
+          }
+        },
+        {
+          "rank": 2,
+          "trophyChange": 0,
+          "clan": {
+            "tag": "#PQLU00",
+            "name": "Test Clan 30",
+            "badgeId": 16000002,
+            "fame": 9500,
+            "repairPoints": 0,
+            "finishTime": "20261207T093000.000Z",
+            "participants": [
+              {
+                "tag": "#PQLU2Q",
+                "name": "Test Player 421",
+                "fame": 1000,
+                "repairPoints": 0,
+                "boatAttacks": 0,
+                "decksUsed": 12,
+                "decksUsedToday": 0
+              },
+              {
+                "tag": "#PQLU2G",
+                "name": "Test Player 422",
+                "fame": 2000,
+                "repairPoints": 0,
+                "boatAttacks": 0,
+                "decksUsed": 12,
+                "decksUsedToday": 0
+              }
+            ],
+            "periodPoints": 0,
+            "clanScore": 4002
+          }
+        },
+        {
+          "rank": 3,
+          "trophyChange": -10,
+          "clan": {
+            "tag": "#PQLU02",
+            "name": "Test Clan 31",
+            "badgeId": 16000003,
+            "fame": 9000,
+            "repairPoints": 0,
+            "finishTime": "20261207T093000.000Z",
+            "participants": [
+              {
+                "tag": "#PQLU89",
+                "name": "Test Player 431",
+                "fame": 1000,
+                "repairPoints": 0,
+                "boatAttacks": 0,
+                "decksUsed": 12,
+                "decksUsedToday": 0
+              },
+              {
+                "tag": "#PQLU8P",
+                "name": "Test Player 432",
+                "fame": 2000,
+                "repairPoints": 0,
+                "boatAttacks": 0,
+                "decksUsed": 12,
+                "decksUsedToday": 0
+              }
+            ],
+            "periodPoints": 0,
+            "clanScore": 4003
+          }
+        },
+        {
+          "rank": 4,
+          "trophyChange": -20,
+          "clan": {
+            "tag": "#PQLU08",
+            "name": "Test Clan 32",
+            "badgeId": 16000004,
+            "fame": 8500,
+            "repairPoints": 0,
+            "finishTime": "20261207T093000.000Z",
+            "participants": [
+              {
+                "tag": "#PQLU8V",
+                "name": "Test Player 441",
+                "fame": 1000,
+                "repairPoints": 0,
+                "boatAttacks": 0,
+                "decksUsed": 12,
+                "decksUsedToday": 0
+              },
+              {
+                "tag": "#PQLU90",
+                "name": "Test Player 442",
+                "fame": 2000,
+                "repairPoints": 0,
+                "boatAttacks": 0,
+                "decksUsed": 12,
+                "decksUsedToday": 0
+              }
+            ],
+            "periodPoints": 0,
+            "clanScore": 4004
+          }
+        },
+        {
+          "rank": 5,
+          "trophyChange": -30,
+          "clan": {
+            "tag": "#PQLU09",
+            "name": "Test Clan 33",
+            "badgeId": 16000005,
+            "fame": 8000,
+            "repairPoints": 0,
+            "finishTime": "20261207T093000.000Z",
+            "participants": [
+              {
+                "tag": "#PQLU9R",
+                "name": "Test Player 451",
+                "fame": 1000,
+                "repairPoints": 0,
+                "boatAttacks": 0,
+                "decksUsed": 12,
+                "decksUsedToday": 0
+              },
+              {
+                "tag": "#PQLU9J",
+                "name": "Test Player 452",
+                "fame": 2000,
+                "repairPoints": 0,
+                "boatAttacks": 0,
+                "decksUsed": 12,
+                "decksUsedToday": 0
+              }
+            ],
+            "periodPoints": 0,
+            "clanScore": 4005
+          }
+        }
+      ]
+    }
+  ],
+  "paging": {
+    "cursors": {}
+  }
+}

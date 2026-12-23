@@ -2,7 +2,8 @@ import { createMessageBatch, createScheduledController } from "cloudflare:test";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { JobMessage } from "../../src/env";
 import { runBattleSync } from "../../src/ingest/battle-sync";
-import { consumeJobs, scheduleJobs } from "../../src/jobs";
+import { consumeJobs, planJobs, scheduleJobs } from "../../src/jobs";
+import { memberTag } from "../support/f2";
 import overlapA from "../fixtures/battlelog-overlap-a.json?raw";
 import player from "../fixtures/player.json?raw";
 import { captureLogs, clearSyncTables, count, fixtureApi, message, syncEnv } from "../support/sync";
@@ -65,11 +66,11 @@ describe("one run", () => {
 });
 
 describe("one cron tick", () => {
-  it("sends exactly one queue message", async () => {
-    const send = vi.fn(() => Promise.resolve());
+  it("sends exactly one battle-sync message (F2's messages are budgeted below)", async () => {
+    const send = vi.fn<(message: JobMessage) => Promise<void>>(() => Promise.resolve());
     const env = { ...syncEnv(), JOBS: { send } as unknown as Queue<JobMessage> };
     await scheduleJobs(createScheduledController({ cron: "*/15 * * * *", scheduledTime: 0 }), env);
-    expect(send).toHaveBeenCalledTimes(1);
+    expect(send.mock.calls.filter(([m]) => m.kind === "battle-sync")).toHaveLength(1);
   });
 });
 
@@ -82,5 +83,56 @@ describe("per day, under 50% of each free limit", () => {
     // Worst case: every run stores 25 new 2v2 battles, both raw bodies and a snapshot.
     const rowsPerRun = 25 + 100 + 2 + 1 + 1;
     expect(RUNS_PER_DAY * rowsPerRun).toBeLessThan(FREE.d1RowsWritten / 2);
+  });
+});
+
+// F2 (specs/002-clan-river-race-sync research.md R3, R11; SC-006).
+describe("F2: a day of ticks for a 50-member clan", () => {
+  const members = Array.from({ length: 49 }, (_, n) => memberTag(n));
+  const day = Array.from({ length: 96 }, (_, i) => Date.UTC(2026, 11, 10) + i * 15 * 60_000);
+  // Worst case: every tick is a war day, so the race is fetched every 15 minutes.
+  const jobs = day.flatMap((t) => planJobs(t, { latestRace: null, members }));
+  const byKind = (kind: string) => jobs.filter((j) => j.message.kind === kind);
+
+  it("plans about 300 messages, about 900 queue operations (9% of 10,000)", () => {
+    expect(byKind("battle-sync")).toHaveLength(96);
+    expect(byKind("clan-sync")).toHaveLength(48);
+    expect(byKind("river-race-sync")).toHaveLength(96);
+    expect(byKind("race-log-sync")).toHaveLength(1);
+    expect(byKind("member-battle-sync")).toHaveLength(12 * 5);
+    expect(jobs.length).toBe(96 + 48 + 96 + 1 + 60);
+    expect(jobs.length * 3).toBeLessThan(10_000 * 0.5);
+  });
+
+  it("makes under 1,000 game API calls a day with F1", () => {
+    const calls =
+      RUNS_PER_DAY +
+      PROFILE_RUNS_PER_DAY +
+      byKind("clan-sync").length * 2 +
+      byKind("river-race-sync").length +
+      byKind("race-log-sync").length +
+      byKind("member-battle-sync").reduce(
+        (n, j) => n + (j.message.kind === "member-battle-sync" ? j.message.tags.length : 0),
+        0,
+      );
+    expect(calls).toBeLessThan(1000);
+  });
+
+  it("never puts more than 10 API calls in one invocation: member jobs are 2 minutes apart", () => {
+    for (const tick of day) {
+      const memberJobs = planJobs(tick, { latestRace: null, members }).filter(
+        (j) => j.message.kind === "member-battle-sync",
+      );
+      const delays = memberJobs.map((j) => j.delaySeconds ?? 0);
+      expect(new Set(delays).size).toBe(delays.length);
+      for (let i = 1; i < delays.length; i++) {
+        expect((delays[i] ?? 0) - (delays[i - 1] ?? 0)).toBeGreaterThanOrEqual(120);
+      }
+      for (const j of memberJobs) {
+        if (j.message.kind === "member-battle-sync") {
+          expect(j.message.tags.length).toBeLessThanOrEqual(10);
+        }
+      }
+    }
   });
 });

@@ -15,7 +15,6 @@ import {
 import { normaliseProfile, storeSnapshot } from "./profile";
 import { isUnchanged, keepRaw, quarantine, type Endpoint } from "./raw-store";
 import { replayQuarantine, replayRaw, type ReplaySchemas } from "./replay";
-import { runRetention } from "./retention";
 
 export type SyncErrorKind =
   | "api_error"
@@ -24,7 +23,11 @@ export type SyncErrorKind =
   | "storage"
   | "retention"
   | "missing_battle_id_key"
-  | "missing_api_key";
+  | "missing_api_key"
+  /** F2: a member list that is empty or under half the current members (FR-013). */
+  | "implausible_member_list"
+  /** F2: CR_CLAN_TAG is not set or not a tag. */
+  | "missing_clan_tag";
 
 /** What a failure report may carry: never a body, URL, key or tag (FR-013). */
 export interface SyncErrorDetail {
@@ -34,7 +37,7 @@ export interface SyncErrorDetail {
   issueCount?: number;
 }
 
-/** A failed run, as reported to error tracking. Carries `detail` only. */
+/** A failed run of any sync job, as reported to error tracking. Carries `detail` only. */
 export class SyncError extends Error {
   constructor(readonly detail: SyncErrorDetail) {
     const parts = [
@@ -43,7 +46,7 @@ export class SyncError extends Error {
       detail.issueCount && `${String(detail.issueCount)} issues`,
     ];
     super(
-      `Battle sync failed: ${detail.kind}${parts.some(Boolean) ? ` (${parts.filter(Boolean).join(", ")})` : ""}`,
+      `Sync failed: ${detail.kind}${parts.some(Boolean) ? ` (${parts.filter(Boolean).join(", ")})` : ""}`,
     );
     this.name = "SyncError";
   }
@@ -59,8 +62,6 @@ export interface BattleSyncDeps {
   api?: GameApiClient;
   /** Default: the current time. */
   now?: () => Date;
-  /** Default: runRetention. */
-  retention?: (db: D1Database, now: Date) => Promise<unknown>;
   /** Schemas replay validates with. Default: the current ones. Tests swap in a fixed schema. */
   schemas?: ReplaySchemas;
 }
@@ -269,12 +270,7 @@ export async function runBattleSync(
   await syncBattleLog(run);
   if (message.includeProfile) await syncProfile(run);
 
-  // Lifecycle step 4, after the fetches are stored, so a failure here is alerted too.
-  try {
-    await (deps.retention ?? runRetention)(db, now());
-  } catch {
-    fail(run, { kind: "retention" });
-  }
+  // Retention runs once a day from the race-log job (F2 research.md R6), not here.
 
   // Replay (research.md R6): retry the oldest quarantined response with the current schema,
   // then re-parse raw responses kept by an older parser version.

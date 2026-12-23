@@ -5,13 +5,17 @@ import battlelog from "../../test/fixtures/battlelog.json";
 import cards from "../../test/fixtures/cards.json";
 import clan from "../../test/fixtures/clan.json";
 import currentRiverRace from "../../test/fixtures/currentriverrace.json";
+import members from "../../test/fixtures/members.json";
 import pathOfLegendPlayers from "../../test/fixtures/pathoflegend-players.json";
 import player from "../../test/fixtures/player.json";
+import riverRaceLog from "../../test/fixtures/riverracelog.json";
 
 const ROUTES: [RegExp, unknown][] = [
   [/\/players\/[^/]+\/battlelog$/, battlelog],
   [/\/players\/[^/]+$/, player],
   [/\/clans\/[^/]+\/currentriverrace$/, currentRiverRace],
+  [/\/clans\/[^/]+\/members$/, members],
+  [/\/clans\/[^/]+\/riverracelog$/, riverRaceLog],
   [/\/clans\/[^/]+$/, clan],
   [/\/cards$/, cards],
   [/\/locations\/[^/]+\/pathoflegend\/players$/, pathOfLegendPlayers],

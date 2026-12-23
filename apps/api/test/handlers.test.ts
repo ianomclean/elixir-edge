@@ -22,7 +22,9 @@ describe("scheduled", () => {
     const controller = createScheduledController({ cron: "*/15 * * * *", scheduledTime: 0 });
     await handler.scheduled?.(controller, env, createExecutionContext());
     expect(log).toHaveBeenCalledWith(expect.stringContaining('"event":"cron.tick"'));
-    expect(send).toHaveBeenCalledTimes(1);
+    // F2 adds its own messages on some ticks; exactly one is F1's battle-sync.
+    const kinds = send.mock.calls.map(([message]) => message.kind);
+    expect(kinds.filter((kind) => kind === "battle-sync")).toHaveLength(1);
   });
 });
 

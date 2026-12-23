@@ -132,7 +132,7 @@ describe("replayQuarantine", () => {
 });
 
 describe("runBattleSync replays the quarantine", () => {
-  it("after retention, logging battle_sync.replayed", async () => {
+  it("logging battle_sync.replayed", async () => {
     const logs = captureLogs();
     const { api } = fixtureApi({ battlelog: [invalidLog, overlapA] });
     await runBattleSync(syncEnv(), message(), { api }).catch(() => undefined);
