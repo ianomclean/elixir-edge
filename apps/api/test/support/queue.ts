@@ -25,7 +25,7 @@ export interface Network {
 
 /** Replaces the global fetch until `vi.restoreAllMocks()`. */
 export function mockNetwork(replies: {
-  api?: () => Response;
+  api?: (path: string) => Response;
   blog?: (url: string) => Response;
 }): Network {
   const seen: Network = { api: [], blog: [], pings: [], sentryEvents: [] };
@@ -33,8 +33,9 @@ export function mockNetwork(replies: {
     const request = new Request(input, init);
     const url = new URL(request.url);
     if (url.hostname === "proxy.royaleapi.dev" && replies.api) {
-      seen.api.push(decodeURIComponent(url.pathname) + url.search);
-      return replies.api();
+      const path = decodeURIComponent(url.pathname) + url.search;
+      seen.api.push(path);
+      return replies.api(path);
     }
     if (url.hostname.endsWith("supercell.com") && replies.blog) {
       seen.blog.push(url.href);

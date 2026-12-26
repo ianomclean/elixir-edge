@@ -130,4 +130,7 @@ export type JobMessage =
   | MemberBattleSyncMessage
   | CardListSyncMessage
   | ClanRankingSyncMessage
-  | NewsSyncMessage;
+  | NewsSyncMessage
+  | TopDeckSampleMessage
+  | TopDeckBatchMessage
+  | TopDeckFinishMessage;

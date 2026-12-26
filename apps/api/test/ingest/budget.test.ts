@@ -100,11 +100,11 @@ describe("F2: a day of ticks for a 50-member clan", () => {
   const members = Array.from({ length: 49 }, (_, n) => memberTag(n));
   const day = Array.from({ length: 96 }, (_, i) => Date.UTC(2026, 11, 10) + i * 15 * 60_000);
   // Worst case: every tick is a war day, so the race is fetched every 15 minutes.
-  // F3's jobs are budgeted below.
-  const F3 = ["clan-ranking-sync", "card-list-sync", "news-sync"];
+  // F3's and F4's jobs are budgeted below.
+  const LATER = ["clan-ranking-sync", "card-list-sync", "news-sync", "top-deck-sample"];
   const jobs = day
     .flatMap((t) => planJobs(t, { latestRace: null, members }))
-    .filter((j) => !F3.includes(j.message.kind));
+    .filter((j) => !LATER.includes(j.message.kind));
   const byKind = (kind: string) => jobs.filter((j) => j.message.kind === kind);
 
   it("plans about 300 messages, about 900 queue operations (9% of 10,000)", () => {

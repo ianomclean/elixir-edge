@@ -157,6 +157,33 @@ describe("planJobs: F3 (specs/003-today-screen research.md R9)", () => {
   });
 });
 
+describe("planJobs: F4 (specs/004-deck-doctor research.md R7)", () => {
+  it("starts the top-deck sample once a day, at 07:15 UTC (FR-018)", () => {
+    const day = Array.from({ length: 96 }, (_, i) =>
+      new Date(at("2026-12-10T00:00:00.000Z") + i * 15 * 60_000).toISOString(),
+    );
+    const ticks = day.filter((time) => kinds(time).includes("top-deck-sample"));
+    expect(ticks).toEqual(["2026-12-10T07:15:00.000Z"]);
+  });
+
+  it("accepts 1 to 10 tags in a batch, and no message without its counts", () => {
+    const scheduledTime = "2026-12-10T07:15:00.000Z";
+    const tags = Array.from({ length: 11 }, (_, n) => memberTag(n));
+    const ok = (body: object) => JobMessageSchema.safeParse({ scheduledTime, ...body }).success;
+    const batch = { kind: "top-deck-batch", batch: 1 };
+    expect(ok({ ...batch, tags: tags.slice(0, 10) })).toBe(true);
+    expect(ok({ ...batch, tags })).toBe(false);
+    expect(ok({ ...batch, tags: [] })).toBe(false);
+    expect(ok({ ...batch, tags: ["not a tag"] })).toBe(false);
+    expect(ok({ ...batch, batch: 0, tags: tags.slice(0, 1) })).toBe(false);
+    const finish = { kind: "top-deck-finish", batches: 1 };
+    expect(ok({ ...finish, players: 5 })).toBe(true);
+    expect(ok(finish)).toBe(false);
+    expect(ok({ ...finish, players: 0 })).toBe(false);
+    expect(ok({ kind: "top-deck-sample", tags })).toBe(false);
+  });
+});
+
 describe("scheduleJobs", () => {
   beforeEach(clearF2Tables);
 
