@@ -52,7 +52,7 @@ means `apps/web/`.
 
 **Independent Test**: Load both views over hand-made battles with known rates.
 
-- [ ] T010 [US2] Add `api/src/deck-doctor/archetypes.ts` and the `cards` and `archetypes` panels to both routes. Test first: `api/test/deck-doctor/archetypes.test.ts` and `matchups.test.ts`: AS 1–6, 3 and 4 battles, no listed win condition, lowest first, a name not stored (US2 AS 1–6; FR-006, FR-008, FR-009)
+- [x] T010 [US2] Add `api/src/deck-doctor/archetypes.ts` and the `cards` and `archetypes` panels to both routes. Test first: `api/test/deck-doctor/archetypes.test.ts` and `matchups.test.ts`: AS 1–6, 3 and 4 battles, no listed win condition, lowest first, a name not stored (US2 AS 1–6; FR-006, FR-008, FR-009)
 - [ ] T011 [US2] Show them in `web/src/components/deck-doctor/CardsPanel.tsx` and `ArchetypesPanel.tsx`. Test first: `web/src/components/deck-doctor/matchups.test.tsx`: the wording of AS 1, too few, none above overall (US2 AS 1–4; FR-006, FR-008, FR-009)
 
 ## Phase 5: User Story 3 - See the evidence (Priority: P1)

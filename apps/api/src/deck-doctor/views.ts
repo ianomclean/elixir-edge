@@ -1,9 +1,22 @@
 // Builds the deck doctor's responses from the owner's battles and the stored cards (specs/004-deck-
 // doctor/contracts/deck-doctor-api.md). Pure: load.ts reads D1.
-import type { Card, DeckCard, DeckView, Elixir, Mode, Overview, Range } from "./contract";
+import { rateArchetypes } from "./archetypes";
+import type {
+  Archetype,
+  Card,
+  CardsPanel,
+  DeckCard,
+  DeckView,
+  Elixir,
+  Mode,
+  Overview,
+  Range,
+} from "./contract";
 import { listDecks, modeRates, winPercent } from "./decks";
 import { averageElixir } from "./elixir";
+import { cardsAboveOverall, lossPercent, rateCards } from "./loss-rates";
 import { deckCards, type Battles, type CountedBattle } from "./records";
+import { MIN_ARCHETYPE_BATTLES, MIN_CARD_BATTLES, tooFew } from "./samples";
 
 /** The stored cards by ID (F3's list, with F4's elixir cost). */
 export type StoredCards = ReadonlyMap<number, { name: string; elixirCost: number | null }>;
@@ -32,6 +45,55 @@ export function rangeOf(battles: readonly CountedBattle[]): Range | null {
   return { battles: battles.length, from: oldest.time, to: newest.time };
 }
 
+const MAX_CARDS = 10;
+
+function cardsYouLoseTo(battles: readonly CountedBattle[], cards: StoredCards): CardsPanel {
+  const rates = rateCards(battles);
+  const { cards: few, mostBattles } = rates.unjudged;
+  if (rates.judged.length === 0) return tooFew(mostBattles, MIN_CARD_BATTLES);
+  return {
+    status: "ok",
+    overall: {
+      lossPercent: lossPercent(rates.overall),
+      battles: rates.overall.battles,
+      claim: "battles",
+    },
+    cards: cardsAboveOverall(rates)
+      .slice(0, MAX_CARDS)
+      .map(({ cardId, card }) => ({
+        card: cardOf(cards, cardId),
+        lossPercent: lossPercent(card),
+        battles: card.battles,
+        claim: `card:${String(cardId)}`,
+      })),
+    unjudged: { cards: few, mostBattles, needed: MIN_CARD_BATTLES },
+  };
+}
+
+function archetypesOf(battles: readonly CountedBattle[], cards: StoredCards): Archetype[] {
+  const { judged, unjudged } = rateArchetypes(battles);
+  const named = (id: number | null) => (id === null ? null : cardOf(cards, id));
+  return [
+    ...judged.map(({ archetype, rate }) => ({
+      status: "ok" as const,
+      archetype: named(archetype),
+      winPercent: winPercent(rate),
+      battles: rate.battles,
+      claim: `archetype:${archetype === null ? "none" : String(archetype)}`,
+    })),
+    ...unjudged.map(({ archetype, battles: n }) => ({
+      archetype: named(archetype),
+      ...tooFew(n, MIN_ARCHETYPE_BATTLES),
+    })),
+  ];
+}
+
+/** The panels both views show, each over its own battles (FR-003). */
+const bothViews = (battles: readonly CountedBattle[], cards: StoredCards) => ({
+  cardsYouLoseTo: cardsYouLoseTo(battles, cards),
+  archetypes: archetypesOf(battles, cards),
+});
+
 /** The "All decks" view (FR-003). */
 export function overview({ counted }: Battles, cards: StoredCards): Overview {
   return {
@@ -40,6 +102,7 @@ export function overview({ counted }: Battles, cards: StoredCards): Overview {
       const deck = namedDeck(cards, played.deck);
       return { ...played, cards: deck, elixir: elixirOf(cards, deck) };
     }),
+    ...bothViews(counted, cards),
   };
 }
 
@@ -56,5 +119,11 @@ export function deckView({ counted }: Battles, cards: StoredCards, deck: string)
   const battles = counted.filter((b) => b.deck === deck);
   const range = rangeOf(battles);
   if (!range) return null;
-  return { deck, cards: namedDeck(cards, deck), range, modes: modesOf(battles) };
+  return {
+    deck,
+    cards: namedDeck(cards, deck),
+    range,
+    modes: modesOf(battles),
+    ...bothViews(battles, cards),
+  };
 }

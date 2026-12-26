@@ -29,21 +29,6 @@ export const RangeSchema = z.strictObject({
   to: z.iso.datetime(),
 });
 
-export const OverviewSchema = z.strictObject({
-  /** Null before the first counted battle. */
-  range: RangeSchema.nullable(),
-  /** The most recently played first. */
-  decks: z.array(
-    z.strictObject({
-      deck: z.string(),
-      cards: Deck,
-      battles: count,
-      lastPlayed: z.iso.datetime(),
-      elixir: ElixirSchema,
-    }),
-  ),
-});
-
 const percent = z.int().min(0).max(100);
 /** A figure below its minimum sample: never the rate itself (FR-006). */
 const tooFew = {
@@ -66,11 +51,67 @@ export const ModeSchema = z.discriminatedUnion("status", [
   z.strictObject({ mode, ...tooFew }),
 ]);
 
+/** The overall loss rate in the same view. */
+const overall = z.strictObject({ lossPercent: percent, battles: count, claim });
+
+export const CardsPanelSchema = z.discriminatedUnion("status", [
+  z.strictObject({
+    status: z.literal("ok"),
+    overall,
+    /** Only cards above the overall rate, furthest above first (FR-008). */
+    cards: z
+      .array(
+        z.strictObject({ card: CardSchema, lossPercent: percent, battles: z.int().min(6), claim }),
+      )
+      .max(10),
+    /** Cards in too few battles to judge, and the most battles any of them is in. */
+    unjudged: z.strictObject({ cards: z.int().min(0), mostBattles: z.int().min(0), needed: count }),
+  }),
+  /** No card is in enough battles: `battles` is the most any card is in. */
+  z.strictObject(tooFew),
+]);
+
+export const ArchetypeSchema = z.discriminatedUnion("status", [
+  z.strictObject({
+    status: z.literal("ok"),
+    /** Null: no listed win condition. */
+    archetype: CardSchema.nullable(),
+    winPercent: percent,
+    battles: z.int().min(4),
+    claim,
+  }),
+  z.strictObject({ archetype: CardSchema.nullable(), ...tooFew }),
+]);
+
+/** What beats the owner, in both views (FR-003). */
+const matchups = {
+  cardsYouLoseTo: CardsPanelSchema,
+  /** The lowest win rate first (FR-009), then those met in too few battles. */
+  archetypes: z.array(ArchetypeSchema),
+};
+
+export const OverviewSchema = z.strictObject({
+  /** Null before the first counted battle. */
+  range: RangeSchema.nullable(),
+  /** The most recently played first. */
+  decks: z.array(
+    z.strictObject({
+      deck: z.string(),
+      cards: Deck,
+      battles: count,
+      lastPlayed: z.iso.datetime(),
+      elixir: ElixirSchema,
+    }),
+  ),
+  ...matchups,
+});
+
 export const DeckViewSchema = z.strictObject({
   deck: z.string(),
   cards: Deck,
   range: RangeSchema,
   modes: z.array(ModeSchema).length(3),
+  ...matchups,
 });
 
 export type Card = z.infer<typeof CardSchema>;
@@ -80,3 +121,5 @@ export type Range = z.infer<typeof RangeSchema>;
 export type Overview = z.infer<typeof OverviewSchema>;
 export type Mode = z.infer<typeof ModeSchema>;
 export type DeckView = z.infer<typeof DeckViewSchema>;
+export type CardsPanel = z.infer<typeof CardsPanelSchema>;
+export type Archetype = z.infer<typeof ArchetypeSchema>;
