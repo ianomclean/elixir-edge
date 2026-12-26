@@ -83,11 +83,37 @@ export const ArchetypeSchema = z.discriminatedUnion("status", [
   z.strictObject({ archetype: CardSchema.nullable(), ...tooFew }),
 ]);
 
+/** Card levels against the opponent's (FR-011). */
+export const LevelsSchema = z.discriminatedUnion("status", [
+  z.strictObject({
+    status: z.literal("ok"),
+    battles: z.int().min(10),
+    claim,
+    /** The owner's average card level minus the opponent's. */
+    averageGap: z.number(),
+    /** Under-levelled, even and over-levelled, in that order. */
+    groups: z
+      .array(
+        z.strictObject({
+          group: z.enum(["under", "even", "over"]),
+          wins: z.int().min(0),
+          losses: z.int().min(0),
+          draws: z.int().min(0),
+          battles: z.int().min(0),
+          claim,
+        }),
+      )
+      .length(3),
+  }),
+  z.strictObject(tooFew),
+]);
+
 /** What beats the owner, in both views (FR-003). */
 const matchups = {
   cardsYouLoseTo: CardsPanelSchema,
   /** The lowest win rate first (FR-009), then those met in too few battles. */
   archetypes: z.array(ArchetypeSchema),
+  levels: LevelsSchema,
 };
 
 export const OverviewSchema = z.strictObject({
@@ -199,6 +225,7 @@ export type Mode = z.infer<typeof ModeSchema>;
 export type DeckView = z.infer<typeof DeckViewSchema>;
 export type Coverage = z.infer<typeof CoverageSchema>;
 export type ElixirComparison = z.infer<typeof ElixirComparisonSchema>;
+export type Levels = z.infer<typeof LevelsSchema>;
 export type CardsPanel = z.infer<typeof CardsPanelSchema>;
 export type Archetype = z.infer<typeof ArchetypeSchema>;
 export type EvidenceCard = z.infer<typeof EvidenceCardSchema>;

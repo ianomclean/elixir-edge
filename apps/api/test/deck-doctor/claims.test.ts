@@ -4,7 +4,7 @@ import { counted } from "../support/doctor";
 
 const DECK = "1-2-3-4-5-6-7-8";
 const [HOG, KNIGHT] = [26000021, 26000000];
-const war = counted({ mode: "war", opponentCards: [HOG] });
+const war = counted({ levelGap: -4, mode: "war", opponentCards: [HOG] });
 const other = counted({ mode: "other", deck: "1-2-3-4-5-6-7-9", opponentCards: [KNIGHT] });
 const uncounted = { row: 0, time: "2026-01-01T00:00:00.000Z", result: "win" } as const;
 const battles = { played: [other, war, uncounted], counted: [other, war] };
@@ -21,6 +21,9 @@ describe("parseClaim (FR-023)", () => {
     [`card:${String(KNIGHT)}`, [other]],
     [`archetype:${String(HOG)}`, [war]],
     ["archetype:none", [other]],
+    ["level:under", [war]],
+    ["level:even", [other]],
+    ["level:over", []],
   ])("%s selects its battles, in order", (name, expected) => {
     expect(select(name)).toEqual(expected);
   });
@@ -53,6 +56,8 @@ describe("parseClaim (FR-023)", () => {
     "archetype:x",
     "archetype",
     "nemesis:1",
+    "level:x",
+    "level",
     "constructor:1",
   ])("refuses %j", (name) => {
     expect(parseClaim(name, null)).toBeNull();

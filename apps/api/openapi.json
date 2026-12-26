@@ -1071,9 +1071,104 @@
                           }
                         ]
                       }
+                    },
+                    "levels": {
+                      "oneOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "status": {
+                              "type": "string",
+                              "enum": ["ok"]
+                            },
+                            "battles": {
+                              "type": "integer",
+                              "minimum": 10,
+                              "maximum": 9007199254740991
+                            },
+                            "claim": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "averageGap": {
+                              "type": "number"
+                            },
+                            "groups": {
+                              "minItems": 3,
+                              "maxItems": 3,
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "group": {
+                                    "type": "string",
+                                    "enum": ["under", "even", "over"]
+                                  },
+                                  "wins": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "losses": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "draws": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "battles": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "claim": {
+                                    "type": "string",
+                                    "minLength": 1
+                                  }
+                                },
+                                "required": [
+                                  "group",
+                                  "wins",
+                                  "losses",
+                                  "draws",
+                                  "battles",
+                                  "claim"
+                                ],
+                                "additionalProperties": false
+                              }
+                            }
+                          },
+                          "required": ["status", "battles", "claim", "averageGap", "groups"],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "status": {
+                              "type": "string",
+                              "enum": ["too_few"]
+                            },
+                            "battles": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            "needed": {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 9007199254740991
+                            }
+                          },
+                          "required": ["status", "battles", "needed"],
+                          "additionalProperties": false
+                        }
+                      ]
                     }
                   },
-                  "required": ["range", "decks", "cardsYouLoseTo", "archetypes"],
+                  "required": ["range", "decks", "cardsYouLoseTo", "archetypes", "levels"],
                   "additionalProperties": false
                 }
               }
@@ -1658,6 +1753,101 @@
                           }
                         ]
                       }
+                    },
+                    "levels": {
+                      "oneOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "status": {
+                              "type": "string",
+                              "enum": ["ok"]
+                            },
+                            "battles": {
+                              "type": "integer",
+                              "minimum": 10,
+                              "maximum": 9007199254740991
+                            },
+                            "claim": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "averageGap": {
+                              "type": "number"
+                            },
+                            "groups": {
+                              "minItems": 3,
+                              "maxItems": 3,
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "group": {
+                                    "type": "string",
+                                    "enum": ["under", "even", "over"]
+                                  },
+                                  "wins": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "losses": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "draws": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "battles": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "claim": {
+                                    "type": "string",
+                                    "minLength": 1
+                                  }
+                                },
+                                "required": [
+                                  "group",
+                                  "wins",
+                                  "losses",
+                                  "draws",
+                                  "battles",
+                                  "claim"
+                                ],
+                                "additionalProperties": false
+                              }
+                            }
+                          },
+                          "required": ["status", "battles", "claim", "averageGap", "groups"],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "status": {
+                              "type": "string",
+                              "enum": ["too_few"]
+                            },
+                            "battles": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            "needed": {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 9007199254740991
+                            }
+                          },
+                          "required": ["status", "battles", "needed"],
+                          "additionalProperties": false
+                        }
+                      ]
                     }
                   },
                   "required": [
@@ -1668,7 +1858,8 @@
                     "coverage",
                     "elixir",
                     "cardsYouLoseTo",
-                    "archetypes"
+                    "archetypes",
+                    "levels"
                   ],
                   "additionalProperties": false
                 }

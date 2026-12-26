@@ -12,6 +12,7 @@ import type {
   DeckView,
   Elixir,
   ElixirComparison,
+  Levels,
   Mode,
   Overview,
   Range,
@@ -19,6 +20,7 @@ import type {
 import { checkCoverage, unclassified } from "./coverage";
 import { listDecks, modeRates, winPercent } from "./decks";
 import { averageElixir } from "./elixir";
+import { averageGap, compareLevels } from "./levels";
 import { cardsAboveOverall, lossPercent, rateCards } from "./loss-rates";
 import { deckCards, type Battles, type CountedBattle } from "./records";
 import { MIN_ARCHETYPE_BATTLES, MIN_CARD_BATTLES, tooFew } from "./samples";
@@ -108,10 +110,23 @@ function archetypesOf(battles: readonly CountedBattle[], cards: StoredCards): Ar
   ];
 }
 
+function levelsOf(battles: readonly CountedBattle[]): Levels {
+  const levels = compareLevels(battles);
+  if (levels.status === "too_few") return levels;
+  return {
+    status: "ok",
+    battles: levels.battles,
+    claim: "battles",
+    averageGap: averageGap(levels.totalGap, levels.battles),
+    groups: levels.groups.map((g) => ({ ...g, claim: `level:${g.group}` })),
+  };
+}
+
 /** The panels both views show, each over its own battles (FR-003). */
 const bothViews = (battles: readonly CountedBattle[], cards: StoredCards) => ({
   cardsYouLoseTo: cardsYouLoseTo(battles, cards),
   archetypes: archetypesOf(battles, cards),
+  levels: levelsOf(battles),
 });
 
 /** The "All decks" view (FR-003). */

@@ -1,6 +1,7 @@
 // The battles behind each claim (specs/004-deck-doctor FR-023, contracts/deck-doctor-api.md). A claim
 // is a name, such as `card:26000055`, for one filter over the owner's battles. Pure.
 import { isAgainst } from "./archetypes";
+import { levelGroup } from "./levels";
 import { deckCards, type Battles, type CountedBattle, type PlayedBattle } from "./records";
 
 /** The battles a claim counts, newest first. */
@@ -32,6 +33,10 @@ function countedFilter(
     case "archetype":
       if (value === "none") return { keep: (b) => isAgainst(b, null) };
       return id === null ? null : { cardId: id, keep: (b) => isAgainst(b, id) };
+    case "level":
+      return ["under", "even", "over"].includes(value)
+        ? { keep: (b) => levelGroup(b) === value }
+        : null;
     default:
       return null;
   }
