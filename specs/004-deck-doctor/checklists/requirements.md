@@ -31,8 +31,7 @@
 
 ## Notes
 
-- Ten questions could not be answered from issue #100, docs/playbook.md or docs/product/. They are listed at the top of the
-  spec, each with a suggested default; the spec is written to those defaults and is testable as it stands. The owner's answers
-  will move to Clarifications.
+- Ten questions could not be answered from issue #100, docs/playbook.md or docs/product/. The owner decided them on the spec
+  PR, accepting nine suggested defaults and changing the level-gap one; they are recorded under Clarifications.
 - The spec names the health check, Worker secret, error tracking, repository list and single API client because the owner, the
   constitution or F1 require them; no stack, library or storage technology is named.

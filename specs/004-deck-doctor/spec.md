@@ -4,52 +4,9 @@
 
 **Created**: 2026-12-26
 
-**Status**: Draft: ten open questions for the owner
+**Status**: Ready
 
 **Input**: Issue #100, "F4 Deck doctor": "Implement the rules in docs/playbook.md "How the deck doctor finds weaknesses" exactly, including the minimum sample sizes. Every insight shows n and links to the battles behind it. Suggestions are template-based, not AI-generated."
-
-## Open questions for the owner
-
-Issue #100, `docs/playbook.md` and `docs/product/` don't answer these. The rest of the spec is written to the suggested
-defaults, so accepting a default changes nothing below.
-
-1. **Where does the elixir comparison get top players' decks?** The playbook compares your average elixir with "top-player
-   decks using your win condition", but no job collects those decks; F7 plans to.
-   _Suggested default_: F4 adds one small daily job that reads the battle logs F7 names (top 50 UK and top 100 global
-   players), takes each player's latest Path of Legends deck, and stores only a deck count and an average elixir per win
-   condition: no tags, names or decks. The comparison shows from 1 deck upwards, always with its n, because the playbook
-   says "Always". F7 extends the job later (FR-018 to FR-022).
-2. **May F4 store each card's elixir cost?** Nothing stored holds it, and F3's card list allows only ID and name.
-   _Suggested default_: yes, one extra field on F3's card list, from the same daily fetch (FR-017).
-3. **Who decides which cards are win conditions, air defence, small spells, big spells, buildings and tank killers?** The
-   playbook calls for "a maintained list", and the API doesn't give these roles.
-   _Suggested default_: a list kept in the repository, drafted with the plan and approved by you by PR. A card not on the
-   list yet is shown as "not classified" (FR-014, FR-015).
-4. **How far back do the figures go?**
-   _Suggested default_: every stored battle since sync was switched on, with the date range shown. At about 2 battles a
-   day, a 30-day limit would leave most checks below their minimum sample (FR-005).
-5. **Which battles count?** Duels hold several decks but one result, 2v2 has two decks a side, and boat battles are not
-   fought against a player's live deck.
-   _Suggested default_: only battles with one player and one 8-card deck on each side, as for F3's nemesis card. So the
-   "war" win rate covers single war battles, not duels or boat battles. The time pattern doesn't depend on the deck, so it
-   counts every battle you played (FR-004).
-6. **Are the cards, archetypes and level gap worked out per deck or over all your decks?**
-   _Suggested default_: both. The screen opens on "All decks", and choosing a deck shows the same checks for it alone. The
-   minimum samples apply separately to each view (FR-003).
-7. **What counts as under- or over-levelled?**
-   _Suggested default_: compare the average level of your 8 cards with the opponent's 8. Any amount lower is under-levelled,
-   any amount higher is over-levelled, and exactly equal is shown separately (FR-011).
-8. **In the time pattern, what is a session, and does the 20-battle minimum apply to each hour or in total?**
-   _Suggested default_: a session ends after 30 minutes without a battle. The check opens at 20 battles in total, but a
-   rate for one hour, one session length or the tilt detector also needs 5 battles of its own, the playbook's minimum for a
-   win rate (FR-012).
-9. **When does a check "fire" and so produce a suggestion?** The playbook gives no thresholds.
-   _Suggested default_: the thresholds in FR-013, for example a loss rate 10 or more percentage points above your overall
-   rate. At most three suggestions are shown.
-10. **How is a swap such as "Valkyrie for Musketeer" chosen?**
-    _Suggested default_: by the fixed rule in FR-016. The card to add is your highest-level card that fills the gap; the card
-    to remove is the one closest to it in elixir that isn't needed to pass another check. If there is no such pair, only the
-    gap is named.
 
 ## Clarifications
 
@@ -66,6 +23,34 @@ Answered from issue #100, `docs/playbook.md` and `docs/product/` only.
   (FR-013).
 - Q: What does "links to the battles behind it" cover? → A: Every insight (issue #100) and every suggestion (playbook), so
   that the owner can see the evidence (FR-023).
+
+These ten could not be answered from those sources. The owner decided them on the spec PR, accepting the suggested default for
+all but question 7:
+
+- Q: Where does the elixir comparison get top players' decks? → A: F4 adds one small daily job that reads the battle logs F7
+  names (top 50 UK and top 100 global players), takes each player's latest Path of Legends deck, and stores only a deck count
+  and an average elixir per win condition: no tags, names or decks. The comparison shows from 1 deck upwards, always with its
+  n. F7 extends the job later (FR-018 to FR-022).
+- Q: May F4 store each card's elixir cost? → A: Yes, one extra field on F3's card list, from the same daily fetch (FR-017).
+- Q: Who decides which cards are win conditions, air defence, small spells, big spells, buildings and tank killers? → A: A
+  list kept in the repository, drafted with the plan and approved by the owner by PR. A card not on the list yet is shown as
+  "not classified" (FR-014, FR-015).
+- Q: How far back do the figures go? → A: Every stored battle since sync was switched on, with the date range shown (FR-005).
+- Q: Which battles count? → A: Only battles with one player and one 8-card deck on each side, as for F3's nemesis card, so
+  the "war" win rate covers single war battles, not duels or boat battles. The time pattern counts every battle the owner
+  played (FR-004).
+- Q: Are the cards, archetypes and level gap worked out per deck or over all decks? → A: Both. The screen opens on "All
+  decks", and choosing a deck shows the same checks for it alone. The minimum samples apply separately to each view (FR-003).
+- Q: What counts as under- or over-levelled? → A: Decided by the owner: a deck is under- or over-levelled only when its
+  average card level differs from the opponent's by 0.5 or more. Within 0.5 is "even" (FR-011).
+- Q: In the time pattern, what is a session, and does the 20-battle minimum apply to each hour or in total? → A: A session
+  ends after 30 minutes without a battle. The check opens at 20 battles in total, and a rate for one hour, one session length
+  or the tilt detector also needs 5 battles of its own (FR-012).
+- Q: When does a check "fire" and so produce a suggestion? → A: At the thresholds in FR-013, for example a loss rate 10 or
+  more percentage points above the overall rate. At most three suggestions are shown.
+- Q: How is a swap such as "Valkyrie for Musketeer" chosen? → A: By the fixed rule in FR-016. The card to add is the owner's
+  highest-level card that fills the gap; the card to remove is the one closest to it in elixir that isn't needed to pass
+  another check. If there is no such pair, only the gap is named.
 
 ## Rules from the playbook _(acceptance criteria)_
 
@@ -195,10 +180,13 @@ problem.
 1. **Given** 9 battles, **When** the screen opens, **Then** no level gap shows; with a 10th, it does, with n=10.
 2. **Given** 10 battles, 6 under-levelled with 2 wins and 4 over-levelled with 3 wins, **When** the level gap shows,
    **Then** it shows 2 wins and 4 losses (n=6) and 3 wins and 1 loss (n=4).
-3. **Given** 19 battles, **When** the screen opens, **Then** no time pattern shows; with a 20th, it does, with n=20.
-4. **Given** 20 battles, 6 of them between 20:00 and 21:00 UK time and 2 between 08:00 and 09:00, **When** the time pattern
+3. **Given** battles in which the owner's average level is 0.5 lower, 0.375 lower, equal, 0.375 higher and 0.5 higher than the
+   opponent's, **When** the level gap is worked out, **Then** the first is under-levelled, the last is over-levelled and the
+   other three are even.
+4. **Given** 19 battles, **When** the screen opens, **Then** no time pattern shows; with a 20th, it does, with n=20.
+5. **Given** 20 battles, 6 of them between 20:00 and 21:00 UK time and 2 between 08:00 and 09:00, **When** the time pattern
    shows, **Then** the 20:00 hour has a win rate with n=6 and the 08:00 hour has none.
-5. **Given** 3 losses in a row and a fourth battle 10 minutes later, **When** the tilt detector is worked out, **Then** the
+6. **Given** 3 losses in a row and a fourth battle 10 minutes later, **When** the tilt detector is worked out, **Then** the
    fourth battle counts. **Given** the fourth battle is 31 minutes later, **Then** it does not.
 
 ---
@@ -253,7 +241,7 @@ As the owner, I want two or three plain-English suggestions for a deck, so that 
 - **FR-002**: The screen MUST list every deck the owner has played in a counted battle, most recently played first, each
   with its cards, its number of battles and its average elixir. Deck identity follows the playbook; card levels don't
   affect it.
-- **FR-003**: The screen MUST offer an "All decks" view and a view of each deck. Cards you lose to, archetype matchups and
+- **FR-003**: The screen MUST offer an "All decks" view, which it opens on, and a view of each deck. Cards you lose to, archetype matchups and
   level gap MUST show in both. Win rate by mode, coverage, elixir and suggestions MUST show for each deck. The time pattern
   MUST show for all decks only.
 
@@ -289,7 +277,9 @@ As the owner, I want two or three plain-English suggestions for a deck, so that 
   second spell of any size; a win condition; a tank killer; and a building, marked optional. Each item MUST say which of the
   deck's cards meet it.
 - **FR-011**: The level gap MUST show the average difference between the owner's and the opponent's card levels, and wins,
-  losses and draws, as counts with n, for battles where the owner was under-levelled, over-levelled and exactly level.
+  losses and draws, as counts with n, for battles where the owner was under-levelled, over-levelled and even. In each battle
+  the average level of the owner's 8 cards is compared with that of the opponent's 8: 0.5 or more lower is under-levelled, 0.5
+  or more higher is over-levelled, and anything between is even. The difference MUST NOT be rounded before it is compared.
   Levels MUST be compared so that cards of different rarities are on the same scale.
 - **FR-012**: The time pattern MUST show win rates by hour of day in UK time; win rates by session length (1 to 3, 4 to 6,
   and 7 or more battles); and the tilt detector: the loss rate in battles played straight after 3 or more losses in a row in
@@ -428,5 +418,3 @@ As the owner, I want two or three plain-English suggestions for a deck, so that 
   level.
 - If working figures out on request can't meet SC-005 within free-tier limits, stored summaries would be needed. The playbook
   expects them, but they would be new stored fields, so that needs a change to FR-025 for the owner to decide.
-- F3's spec says only a card's ID and name are stored. If question 2 is accepted, F3's FR-016 needs a pointer to FR-017 here,
-  in its own PR.
