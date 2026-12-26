@@ -1,10 +1,17 @@
 // The deck doctor's data and wording (specs/004-deck-doctor). Types only from the API: the Worker
 // validates each response against its contract before sending it.
-import type { Card, DeckCard, Elixir, Overview } from "../../../api/src/deck-doctor/contract";
+import type {
+  Card,
+  DeckCard,
+  DeckView,
+  Elixir,
+  Mode,
+  Overview,
+} from "../../../api/src/deck-doctor/contract";
 import { plural } from "./format";
 import { hasFields } from "./use-api";
 
-export type { Card, DeckCard, Elixir, Overview } from "../../../api/src/deck-doctor/contract";
+export type * from "../../../api/src/deck-doctor/contract";
 
 export const DECK_DOCTOR_PATH = "/deck-doctor";
 export const OVERVIEW_URL = "/api/deck-doctor";
@@ -12,6 +19,17 @@ export const OVERVIEW_URL = "/api/deck-doctor";
 export const deckHref = (deck: string) => `${DECK_DOCTOR_PATH}?deck=${encodeURIComponent(deck)}`;
 
 export const isOverview = (body: unknown): body is Overview => hasFields(body, ["range", "decks"]);
+
+export const deckUrl = (deck: string) => `${OVERVIEW_URL}/decks/${encodeURIComponent(deck)}`;
+
+export const isDeckView = (body: unknown): body is DeckView =>
+  hasFields(body, ["cards", "range", "modes"]);
+
+export const MODES: Record<Mode["mode"], string> = {
+  ladder_pol: "Ladder or Path of Legends",
+  war: "War",
+  other: "Other modes",
+};
 
 const SLOTS = { evolution: " (Evolution)", hero: " (Hero)" };
 

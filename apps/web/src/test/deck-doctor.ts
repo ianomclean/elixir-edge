@@ -3,7 +3,7 @@ import { act, render, screen, within } from "@testing-library/react";
 import { createElement } from "react";
 import { vi } from "vitest";
 import { App } from "@/App";
-import type { DeckCard, Overview } from "@/lib/deck-doctor";
+import type { DeckCard, DeckView, Overview } from "@/lib/deck-doctor";
 
 export const DECK = "1-2-3-4-5-6-7-8";
 export const deckOf = (...first: DeckCard[]): DeckCard[] => [
@@ -33,6 +33,23 @@ export function overviewBody(changes: Partial<Overview> = {}): Overview {
     ...changes,
   };
 }
+
+export function deckViewBody(changes: Partial<DeckView> = {}): DeckView {
+  const needs = { status: "too_few", battles: 0, needed: 5 } as const;
+  return {
+    deck: DECK,
+    cards: deckOf(),
+    range: { battles: 9, from: "2026-12-01T12:00:00.000Z", to: "2026-12-09T12:00:00.000Z" },
+    modes: [
+      { mode: "ladder_pol", ...needs },
+      { mode: "war", ...needs },
+      { mode: "other", ...needs },
+    ],
+    ...changes,
+  };
+}
+
+export const DECK_PATH = `/deck-doctor?deck=${DECK}`;
 
 /** Opens the app at `path` with the API answering `body`, and waits for it. */
 export async function openApp(path: string, body: unknown, status = 200) {

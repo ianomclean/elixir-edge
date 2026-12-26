@@ -12,9 +12,13 @@ interface Screen {
 }
 
 /** The screen at a path. Links are plain ones, so the back button works without a router. */
-function screenAt({ pathname }: Location): Screen {
+function screenAt({ pathname, search }: Location): Screen {
+  const query = new URLSearchParams(search);
   if (pathname === DECK_DOCTOR_PATH) {
-    return { title: "Deck doctor · Elixir Edge", content: <DeckDoctorScreen /> };
+    return {
+      title: "Deck doctor · Elixir Edge",
+      content: <DeckDoctorScreen deck={query.get("deck")} />,
+    };
   }
   return {
     title: "Elixir Edge",

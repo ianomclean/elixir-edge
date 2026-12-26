@@ -4,7 +4,10 @@ import { CardContent } from "@/components/ui/card";
 import {
   battlesText,
   cardNames,
+  DECK_DOCTOR_PATH,
   deckHref,
+  deckUrl,
+  isDeckView,
   elixirText,
   isOverview,
   OVERVIEW_URL,
@@ -13,6 +16,7 @@ import {
 import { ukLongDate } from "@/lib/format";
 import { useApi, type ApiState } from "@/lib/use-api";
 import { LoadFailed } from "../LoadFailed";
+import { ModesPanel } from "./ModesPanel";
 
 /** A screen's data once loaded, or why there is none (FR-028: the footer is outside this). */
 export function Loading<T>({
@@ -79,12 +83,38 @@ function AllDecks() {
   );
 }
 
-/** The deck doctor: every deck together (specs/004-deck-doctor FR-001 to FR-003). */
-export function DeckDoctorScreen() {
+function OneDeck({ deck }: { deck: string }) {
+  const { state, retry } = useApi(deckUrl(deck), isDeckView);
+  return (
+    <Loading state={state} retry={retry}>
+      {({ cards, range, modes }) => (
+        <>
+          <p className="font-semibold">{cardNames(cards)}</p>
+          <RangeText range={range} />
+          <ModesPanel modes={modes} />
+        </>
+      )}
+    </Loading>
+  );
+}
+
+/** The deck doctor: every deck together, or the one in the address (FR-001 to FR-003). */
+export function DeckDoctorScreen({ deck }: { deck: string | null }) {
+  if (deck === null) {
+    return (
+      <>
+        <h2 className="text-lg font-bold">All decks</h2>
+        <AllDecks />
+      </>
+    );
+  }
   return (
     <>
-      <h2 className="text-lg font-bold">All decks</h2>
-      <AllDecks />
+      <h2 className="text-lg font-bold">One deck</h2>
+      <a href={DECK_DOCTOR_PATH} className="flex min-h-11 items-center text-sm underline">
+        Back to all decks
+      </a>
+      <OneDeck deck={deck} />
     </>
   );
 }
