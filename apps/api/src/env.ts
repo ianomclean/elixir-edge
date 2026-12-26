@@ -35,6 +35,8 @@ export interface Env {
   HC_CLAN_RANKING_SYNC_URL?: string;
   HC_CARD_LIST_SYNC_URL?: string;
   HC_NEWS_SYNC_URL?: string;
+  /** F4 check (specs/004-deck-doctor FR-022): the daily top-deck sample. */
+  HC_TOP_DECK_SAMPLE_URL?: string;
   /**
    * Wrangler secret, production only: the HMAC key for battle IDs (contracts/battle-id.md).
    * Never logged, stored or sent to error tracking. Tests and previews use a synthetic key.
@@ -91,6 +93,32 @@ export interface CardListSyncMessage {
 export interface NewsSyncMessage {
   kind: "news-sync";
   scheduledTime: string;
+}
+
+/**
+ * F4 (specs/004-deck-doctor/contracts/top-deck-job.md): starts a sample of top players' decks. The
+ * scheduled time identifies the sample in all three messages.
+ */
+export interface TopDeckSampleMessage {
+  kind: "top-deck-sample";
+  scheduledTime: string;
+}
+
+/** F4: reads up to 10 sampled players' battle logs (normalised tags). */
+export interface TopDeckBatchMessage {
+  kind: "top-deck-batch";
+  scheduledTime: string;
+  /** 1 and up. */
+  batch: number;
+  tags: string[];
+}
+
+/** F4: adds a sample's batches up. */
+export interface TopDeckFinishMessage {
+  kind: "top-deck-finish";
+  scheduledTime: string;
+  batches: number;
+  players: number;
 }
 
 /** Messages on the elixir-edge-jobs queue. */
