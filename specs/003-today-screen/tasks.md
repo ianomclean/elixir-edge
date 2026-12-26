@@ -53,7 +53,7 @@ means `apps/web/`.
 **Independent Test**: Load the screen over battles and profile snapshots either side of UK midnight, winter and summer.
 
 - [x] T010 [US2] Load `trophies`, `record` and `lastBattles` in `api/src/today/load.ts`, from the owner's rows outwards (research R5). Test first: `api/test/today/day.test.ts`: AS 1–7, a duel counted once, draws, rows read with 30 days of clanmates' battles (US2 AS 1–7; FR-007 to FR-009; SC-003, SC-009)
-- [ ] T011 [US2] Show them in `web/src/components/today/DayPanel.tsx` and `LastBattlesPanel.tsx`. Test first: `web/src/components/today/day.test.tsx`: wording, results in text, draws only when there are any (US2 AS 1–7; FR-024)
+- [x] T011 [US2] Show them in `web/src/components/today/DayPanel.tsx` and `LastBattlesPanel.tsx`. Test first: `web/src/components/today/day.test.tsx`: wording, results in text, draws only when there are any (US2 AS 1–7; FR-024)
 
 ## Phase 5: User Story 3 - See the card that is beating me (Priority: P2)
 

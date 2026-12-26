@@ -5,6 +5,8 @@ import {
   type Today,
   type TodayState,
 } from "@/lib/use-today";
+import { DayRecord, Trophies } from "./DayPanel";
+import { LastBattlesPanel } from "./LastBattlesPanel";
 import { Panel, PanelBody, type PanelData } from "./Panel";
 import { RacePanel } from "./RacePanel";
 import { WarPanel } from "./WarPanel";
@@ -47,15 +49,15 @@ export function TodayScreen() {
       </Panel>
       <Panel title="Since midnight">
         <PanelBody data={panelData(state, "trophies")} now={now} empty="No trophy data yet.">
-          {nothing}
+          {(trophies) => <Trophies trophies={trophies} />}
         </PanelBody>
         <PanelBody data={panelData(state, "record")} now={now} empty="No battle data yet.">
-          {nothing}
+          {(record) => <DayRecord record={record} />}
         </PanelBody>
       </Panel>
       <Panel title="Last 5 battles">
         <PanelBody data={panelData(state, "lastBattles")} now={now} empty="No battle data yet.">
-          {nothing}
+          {(battles) => <LastBattlesPanel battles={battles} />}
         </PanelBody>
       </Panel>
       <Panel title="Nemesis card">
