@@ -7,6 +7,7 @@ import {
 } from "@/lib/use-today";
 import { DayRecord, Trophies } from "./DayPanel";
 import { LastBattlesPanel } from "./LastBattlesPanel";
+import { NemesisPanel } from "./NemesisPanel";
 import { Panel, PanelBody, type PanelData } from "./Panel";
 import { RacePanel } from "./RacePanel";
 import { WarPanel } from "./WarPanel";
@@ -62,7 +63,7 @@ export function TodayScreen() {
       </Panel>
       <Panel title="Nemesis card">
         <PanelBody data={panelData(state, "nemesis")} now={now} empty="No battle data yet.">
-          {nothing}
+          {(nemesis) => <NemesisPanel nemesis={nemesis} />}
         </PanelBody>
       </Panel>
       <Panel title="UK clan rank">

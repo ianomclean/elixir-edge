@@ -1,7 +1,13 @@
 // Loads the Today screen's panels from D1 (specs/003-today-screen research.md R1). Each panel has
 // its own loader, run in parallel in its own `try`, so one that fails can't hide the others
 // (FR-011). Reads stored data only: never the game API or the news site (FR-013).
-import type { z } from "zod";
+import { z } from "zod";
+import {
+  findNemesis,
+  isOneDeckBattle,
+  lossPercent,
+  type OneDeckBattle,
+} from "../deck-doctor/loss-rates";
 import type { Env } from "../env";
 import { normaliseTag } from "../ingest/client";
 import { TodaySchema, type PanelName, type Today } from "./contract";
@@ -186,13 +192,74 @@ async function lastBattles(ctx: TodayContext): Promise<Today["lastBattles"]> {
   return { status: "ok", results: results.map((r) => r.result), ...fetched };
 }
 
+const NEMESIS_WINDOW_MS = 30 * 86_400_000;
+const CardIdsSchema = z.array(z.object({ id: z.int() }));
+
+interface DeckRow {
+  id: string;
+  type: string;
+  result: Result;
+  role: "owner" | "teammate" | "opponent";
+  cards: string;
+}
+
+/** The owner's battles since `from` in which each side had one player with one deck. */
+async function oneDeckBattles(ctx: TodayContext, from: Date): Promise<OneDeckBattle[]> {
+  const { results } = await ctx.db
+    .prepare(
+      `SELECT b.battle_id AS id, b.type AS type, b.result AS result, p.role AS role, p.cards AS cards
+       FROM battle_player me
+         CROSS JOIN battle b ON b.battle_id = me.battle_id
+         CROSS JOIN battle_player p ON p.battle_id = me.battle_id
+       WHERE me.role = 'owner' AND me.tag = ? AND b.battle_time >= ?`,
+    )
+    .bind(ctx.ownerTag(), from.toISOString())
+    .all<DeckRow>();
+  const battles = new Map<
+    string,
+    { type: string; result: Result; ownerDecks: number[][]; opponentDecks: number[][] }
+  >();
+  for (const { id, type, result, role, cards } of results) {
+    const battle = battles.get(id) ?? { type, result, ownerDecks: [], opponentDecks: [] };
+    battles.set(id, battle);
+    const deck = CardIdsSchema.parse(JSON.parse(cards)).map((c) => c.id);
+    (role === "opponent" ? battle.opponentDecks : battle.ownerDecks).push(deck);
+  }
+  return [...battles.values()]
+    .filter(isOneDeckBattle)
+    .map(({ result, opponentDecks }) => ({ result, opponentCards: opponentDecks[0] ?? [] }));
+}
+
+/** The card the owner loses to most, over the last 30 days (FR-010). */
+async function nemesis(ctx: TodayContext): Promise<Today["nemesis"]> {
+  const fetched = await battlesFetched(ctx);
+  if (!fetched) return { status: "no_data" };
+  const from = new Date(ctx.now.getTime() - NEMESIS_WINDOW_MS);
+  const found = findNemesis(await oneDeckBattles(ctx, from));
+  if ("reason" in found) return { status: "none", reason: found.reason, ...fetched };
+  const card = await ctx.db
+    .prepare("SELECT name FROM card WHERE id = ?")
+    .bind(found.cardId)
+    .first<{ name: string }>();
+  if (!card) return { status: "name_unavailable", ...fetched };
+  return {
+    status: "ok",
+    card: card.name,
+    lossPercent: lossPercent(found.card),
+    battles: found.card.battles,
+    overallLossPercent: lossPercent(found.overall),
+    overallBattles: found.overall.battles,
+    ...fetched,
+  };
+}
+
 const LOADERS: PanelLoaders = {
   war,
   race,
   trophies,
   record,
   lastBattles,
-  nemesis: noData,
+  nemesis,
   ukRank: noData,
   headline: noData,
 };

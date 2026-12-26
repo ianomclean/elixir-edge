@@ -63,7 +63,7 @@ means `apps/web/`.
 
 - [x] T012 [P] [US3] Add `api/src/deck-doctor/loss-rates.ts` (research R6). Test first: `api/test/deck-doctor/loss-rates.test.ts`: AS 1–4, both ties, draws, levels and slots, one-deck battles only (US3 AS 1–4; FR-010; SC-005)
 - [x] T013 [US3] Add `fetchCards` to `api/src/ingest/client.ts` and `api/src/ingest/card-list-sync.ts` (`card.id`, `card.name` in data-model.md), its schedule and check in `api/src/jobs.ts`, and replay in `api/src/ingest/replay.ts`. Test first: `api/test/ingest/card-list-sync.test.ts`, `schedule.test.ts`, `f3-jobs.test.ts`: only ID and name stored, a changed name updated, a missing card kept, replay never brings back an older name, invalid → quarantined, its own check pinged (FR-016, FR-018, FR-019)
-- [ ] T014 [US3] Load the `nemesis` panel in `api/src/today/load.ts` and show it in `web/src/components/today/NemesisPanel.tsx`. Test first: `api/test/today/nemesis.test.ts` and `web/src/components/today/nemesis.test.tsx`: AS 1–5 (US3 AS 1–5; FR-010, FR-024)
+- [x] T014 [US3] Load the `nemesis` panel in `api/src/today/load.ts` and show it in `web/src/components/today/NemesisPanel.tsx`. Test first: `api/test/today/nemesis.test.ts` and `web/src/components/today/nemesis.test.tsx`: AS 1–5 (US3 AS 1–5; FR-010, FR-024)
 
 ## Phase 6: User Story 4 - See where the clan ranks in the UK (Priority: P2)
 
