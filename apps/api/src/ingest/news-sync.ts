@@ -1,0 +1,70 @@
+// The news job (specs/003-today-screen FR-017, research.md R8): every 6 hours, reads the official
+// blog and stores the newest post's title, date and link in place of the last one. The page itself
+// is never stored. When nothing on it passes validation the stored headline stays and the run fails.
+import type { Env, NewsSyncMessage } from "../env";
+import { BlogError, readBlog } from "../news/blog";
+import { readHeadlines, type Headline } from "../news/headlines";
+import { SAMPLE_BLOG_PAGE } from "../news/sample";
+import { runSyncJob } from "./sync-run";
+
+export interface NewsDeps {
+  /** Default: the global fetch. */
+  fetch?: typeof fetch;
+  /** Default: the current time. */
+  now?: () => Date;
+}
+
+async function storeHeadline(db: D1Database, headline: Headline): Promise<void> {
+  await db
+    .prepare(
+      `INSERT INTO headline (id, title, published_on, link) VALUES (1, ?, ?, ?)
+       ON CONFLICT (id) DO UPDATE SET title = excluded.title, published_on = excluded.published_on,
+         link = excluded.link`,
+    )
+    .bind(headline.title, headline.publishedOn, headline.link)
+    .run();
+}
+
+export interface NewsSummary extends Record<string, unknown> {
+  /** Valid posts on the page. */
+  posts: number | null;
+}
+
+export async function runNewsSync(
+  env: Pick<Env, "DB" | "CR_API_MODE">,
+  message: NewsSyncMessage,
+  deps: NewsDeps = {},
+) {
+  const summary: NewsSummary = { posts: null };
+  return runSyncJob(
+    env.DB,
+    {
+      kind: "news-sync",
+      scheduledTime: message.scheduledTime,
+      now: deps.now ?? (() => new Date()),
+      summary,
+    },
+    async (run) => {
+      let page: string;
+      try {
+        // The preview Worker makes no outside calls, as for the game API.
+        page =
+          env.CR_API_MODE === "fixtures"
+            ? SAMPLE_BLOG_PAGE
+            : await readBlog(deps.fetch ? { fetch: deps.fetch } : {});
+      } catch (err) {
+        const status = err instanceof BlogError ? err.status : undefined;
+        run.fail({ kind: "news_error", ...(status === undefined ? {} : { status }) });
+        return;
+      }
+      const headlines = readHeadlines(page);
+      summary.posts = headlines.length;
+      const [newest] = headlines;
+      if (!newest) {
+        run.fail({ kind: "no_headline" });
+        return;
+      }
+      await storeHeadline(run.db, newest);
+    },
+  );
+}

@@ -41,6 +41,12 @@ describe("the preview seed (apps/api/seed/preview.sql)", () => {
     }
   });
 
+  it("has a synthetic ranking, cards, a headline and the runs behind them (F3)", () => {
+    for (const table of ["clan_ranking", "card", "headline", "sync_run"]) {
+      expect(seed).toMatch(new RegExp(`INSERT OR IGNORE INTO \`${table}\``));
+    }
+  });
+
   it("applies cleanly to the migrated database, twice", async () => {
     for (let run = 0; run < 2; run++) {
       for (const statement of splitStatements(seed)) await env.DB.prepare(statement).run();

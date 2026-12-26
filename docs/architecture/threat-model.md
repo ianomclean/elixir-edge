@@ -7,8 +7,9 @@ Status: **adopted** (2026-12-20) by Ian. The Security reviewer agent reads this 
 > a control that lives outside the repo (Cloudflare or GitHub settings) says so. Audit IDs (C1, H2, M4, …) refer to
 > `docs/reviews/phase1-audit.md`.
 
-Scope: the app as built so far, one Worker (`elixir-edge`) with the Access check, three API routes, the static web build,
-the 15-minute cron, the queue consumer that runs battle sync, and its calls to the game API, Healthchecks and Sentry. The
+Scope: the app as built so far, one Worker (`elixir-edge`) with the Access check, four API routes, the static web build,
+the 15-minute cron, the queue consumer that runs the sync jobs, and its calls to the game API, the official blog,
+Healthchecks and Sentry. The
 delivery pipeline (GitHub, CI, agents) is in [its own section](#delivery-pipeline) near the end.
 
 Update this file whenever a change adds an asset, an entry point, an external service, a secret or a workflow.
@@ -45,14 +46,14 @@ These were in the table above when the model was adopted. Each now has a mitigat
 | A2 Other players' tags | Opponents and 2v2 teammates are not users of the app: their tags are personal data (ADR-0003). Kept 90 days, then set to NULL | `battle_player.tag`; inside raw and quarantined bodies; in battle IDs only as HMAC input |
 | A3 `BATTLE_ID_KEY` | The HMAC key that makes battle IDs unlinkable to guessed tags. Leaked: anyone can test guesses against stored IDs. Lost: new IDs differ, so battles can be stored twice | Wrangler secret (production); Ian's password manager. Tests use a synthetic key (`apps/api/vitest.config.ts`) |
 | A4 `CR_API_KEY` | Supercell's terms require it to be secret; leaked means revoke and re-create | Wrangler secret (production only); the RoyaleAPI proxy sees it on every call (ADR-0002) |
-| A5 Healthchecks URLs `HC_BATTLE_SYNC_URL`, `HC_CLAN_SYNC_URL` | The URL is the credential. Leaked: anyone can ping "success" and hide a broken sync, or ping `/fail` to raise false alarms | Wrangler secrets (production only) |
+| A5 Healthchecks URLs: every `HC_*_URL`, one per job (F3 adds `HC_CLAN_RANKING_SYNC_URL`, `HC_CARD_LIST_SYNC_URL`, `HC_NEWS_SYNC_URL`) | The URL is the credential. Leaked: anyone can ping "success" and hide a broken sync, or ping `/fail` to raise false alarms | Wrangler secrets (production only) |
 | A6 `SENTRY_DSN` | Leaked: anyone can send events to the project and use its quota. Sentry treats DSNs as semi-public, but this app never gives it to the browser | Wrangler secret (production only) |
 | A7 Raw and quarantined responses | Exact API bodies, **with real player names and tags**, kept 30 days for replay. Quarantined ones also failed validation, so they may be malformed or hostile | `raw_response`, `quarantined_response` (gzip); an owner export file on Ian's machine |
 
 ## Entry points
 
 ```
-Browser ──HTTPS──▶ [Cloudflare Access] ──JWT──▶ Worker fetch ──▶ /api/health, /api/monitoring/*, ASSETS
+Browser ──HTTPS──▶ [Cloudflare Access] ──JWT──▶ Worker fetch ──▶ /api/health, /api/today, /api/monitoring/*, ASSETS
                    (E1, edge)                    (access.ts re-checks every request)
                                                           │ POST /api/monitoring/tunnel (E5)
                                                           ▼
@@ -61,7 +62,8 @@ Cloudflare cron (E2) ──▶ scheduled() ──send──▶ Queue elixir-edge
                                                                                    │
                          D1 ◀── validated rows, raw bodies ◀───────────────────────┤
                          Healthchecks ◀── ping ◀──────────────────────────────────┤
-                         RoyaleAPI proxy (E4) ──▶ Supercell API   ◀── CR_API_KEY ──┘
+                         RoyaleAPI proxy (E4) ──▶ Supercell API   ◀── CR_API_KEY ──┤
+                         supercell.com blog (E6) ◀── GET, no credentials ─────────┘
 ```
 
 | Entry point | Who can reach it | What crosses it | Handler |
@@ -71,6 +73,7 @@ Cloudflare cron (E2) ──▶ scheduled() ──send──▶ Queue elixir-edge
 | E3 Queue `elixir-edge-jobs` | The Worker's `JOBS` producer binding; anyone with Cloudflare account access (dashboard or API) | A job message | `apps/api/src/jobs.ts` (`consumeJobs`) |
 | E4 The game API via the RoyaleAPI proxy | Outbound from jobs only; the response is untrusted input from a third party | `CR_API_KEY` out; battle log and profile JSON in | `apps/api/src/ingest/client.ts` |
 | E5 The Sentry tunnel `POST /api/monitoring/tunnel` | Any request that passed E1 and the cross-site check (`src/same-origin.ts`) | A browser-built Sentry envelope, up to 1 MB | `apps/api/src/monitoring/tunnel.ts` |
+| E6 The official blog on `supercell.com` (F3) | Outbound from the news job only; the page is untrusted input | Nothing but the request out; one HTML page, up to 2 MB, in | `apps/api/src/news/blog.ts` |
 
 ## Threats (STRIDE) and mitigations
 
@@ -86,8 +89,8 @@ Paths are under `apps/api/` unless they start with `.github/`, `apps/web/` or `w
 | T4 | Spoofing | Use the preview service token on production | Production checks its own AUD; previews have their own Access application and AUD; the preview deploy fails if the AUDs match | `src/auth/access.ts`, `wrangler.jsonc`, `.github/workflows/preview-deploy.yml` | Production's Access policy must not allow the preview token (assumption 1) |
 | T5 | Information disclosure | Battle data or pages kept in a shared or browser cache | `Cache-Control: no-store` on `/api/*`, `private, no-cache` on the web build, also on 403s | `src/security-headers.ts` (`noStore`), `src/index.ts`, `src/auth/access.ts` | — |
 | T6 | Tampering, information disclosure | XSS, clickjacking, referrer leaks in the web app | Strict CSP (`'self'` only, no inline code), `frame-ancestors 'none'`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, COOP and CORP `same-origin`, HSTS | `src/security-headers.ts` | — |
-| T7 | Information disclosure | A route exposes battle data, raw bodies or secrets | No route reads battle tables yet; raw and quarantined tables may be read only by `raw-store.ts` and `replay.ts`, and no Hono route module may import them; `/api/monitoring/config` returns a boolean, never the DSN; unknown `/api/*` is a plain 404 | `src/index.ts`, `src/monitoring/tunnel.ts`, `test/architecture/raw-access.test.ts` | — |
-| T8 | Elevation of privilege | A signed-in user does something only the owner should | There are no roles and no write or admin routes: every authenticated caller can only read health and send error events | `src/index.ts` | Revisit when the first write or owner-only route is added |
+| T7 | Information disclosure | A route exposes battle data, raw bodies or secrets | `GET /api/today` (F3) returns the owner's own figures, card names, the clan's rank and a headline: no tag, no player's name and no other clan's name, checked against a strict schema and by a privacy scan; raw and quarantined tables may be read only by `raw-store.ts` and `replay.ts`, and no Hono route module may import them; `/api/monitoring/config` returns a boolean, never the DSN; unknown `/api/*` is a plain 404 | `src/today/contract.ts`, `src/today/load.ts`, `src/index.ts`, `src/monitoring/tunnel.ts`, `test/architecture/raw-access.test.ts`, `test/today/privacy.test.ts` | — |
+| T8 | Elevation of privilege | A signed-in user does something only the owner should | There are no roles and no write or admin routes: every authenticated caller can only read health and the Today screen and send error events. Everyone on the Access allow-list sees the owner's figures | `src/index.ts` | Revisit when the first write or owner-only route is added |
 | T9 | Denial of service | Request floods use up the Workers free tier | Access rejects unauthenticated traffic at the edge, before the Worker runs | Access (outside the repo) | Signed-in users and the service tokens are not rate-limited |
 | T10 | Information disclosure | Denied requests leak why, or log personal data | 403 body is always `{"error":"forbidden"}`; the log has the reason and path only, never the token or email | `src/auth/access.ts` | — |
 
@@ -124,6 +127,15 @@ Paths are under `apps/api/` unless they start with `.github/`, `apps/web/` or `w
 | T27 | Spoofing, tampering | Fake events sent through the tunnel | Only callers who passed Access can reach it; a POST whose `Origin` or `Sec-Fetch-Site` shows another site is refused (U4) | `src/auth/access.ts`, `src/same-origin.ts`, `src/index.ts` | — |
 | T28 | Denial of service | Floods use up the Sentry quota or Worker memory | 1 MB body cap; 404 when Sentry is off | `src/monitoring/tunnel.ts` | No rate limit; the body is read in full before the size check |
 | T29 | Information disclosure | The DSN reaches the browser | The browser gets a placeholder DSN and a boolean from `/api/monitoring/config` | `apps/web/src/lib/monitoring.ts`, `src/monitoring/tunnel.ts` | — |
+
+### E6 The official blog (F3)
+
+| # | STRIDE | Threat | Mitigation | Implemented in | Gap |
+| --- | --- | --- | --- | --- | --- |
+| T37 | Tampering | SSRF: a redirect sends the job to another host | One fixed address; redirects are followed by hand, at most 3, only to HTTPS on `supercell.com` or `www.supercell.com`, host compared whole, no port or user name. No credentials are sent | `src/news/blog.ts` (`officialLink`, `readBlog`); `test/news/blog.test.ts` | — |
+| T38 | Tampering | XSS or a disguised link through a post's title or address | Each post passes a strict schema or is skipped: a title of at most 200 characters with control and text-direction characters removed, a real date, and a link that passes the same host check. The link is checked again when read from the database. React shows the title as text; the link opens with no opener or referrer | `src/news/headlines.ts`, `src/today/contract.ts`, `apps/web/src/components/today/HeadlinePanel.tsx` | A misleading but well-formed official post would be shown |
+| T39 | Denial of service | A slow or huge page stalls the job, or a new layout breaks it | 10 s for the whole read; cancelled past 2 MB; in a job of its own; the last headline stays and the owner is alerted after 3 days | `src/news/blog.ts`, `src/ingest/news-sync.ts` | — |
+| T40 | Elevation of privilege | Prompt injection in a title reaches an agent | The page is never stored; the title is never logged or sent to Sentry; the preview reads a made-up page | `src/ingest/news-sync.ts`, `src/news/sample.ts` | — |
 
 ### Assets at rest
 

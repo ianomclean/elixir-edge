@@ -7,6 +7,7 @@ import {
   BattleLogSchema,
   CardsSchema,
   ClanMembersSchema,
+  ClanRankingsSchema,
   ClanSchema,
   CurrentRiverRaceSchema,
   RiverRaceLogSchema,
@@ -337,6 +338,14 @@ export function createGameApiClient(options: GameApiClientOptions) {
     /** F2 race log sync: finished races with the raw body. */
     fetchRiverRaceLog: (clanTag: string) =>
       fetchWithRaw(() => `/clans/${encodeTag(clanTag)}/riverracelog`, RiverRaceLogSchema),
+    /** F3 clan ranking sync: a location's clans by clan score, with the raw body. */
+    fetchClanRankings: (locationId: number) =>
+      fetchWithRaw(
+        () => `/locations/${String(locationId)}/rankings/clans?limit=1000`,
+        ClanRankingsSchema,
+      ),
+    /** F3 card list sync: every card with its raw body. */
+    fetchCards: () => fetchWithRaw(() => "/cards", CardsSchema),
     getPlayer: (tag: string) => get(() => `/players/${encodeTag(tag)}`, PlayerSchema),
     getBattleLog: (tag: string) =>
       get(() => `/players/${encodeTag(tag)}/battlelog`, BattleLogSchema),

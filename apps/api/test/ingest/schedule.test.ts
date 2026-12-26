@@ -135,6 +135,28 @@ describe("planJobs: race log (FR-009)", () => {
   });
 });
 
+describe("planJobs: F3 (specs/003-today-screen research.md R9)", () => {
+  const day = Array.from({ length: 96 }, (_, i) =>
+    new Date(at("2026-12-10T00:00:00.000Z") + i * 15 * 60_000).toISOString(),
+  );
+  const ticksOf = (kind: JobMessage["kind"]) =>
+    day.filter((time) => kinds(time).includes(kind)).map((time) => time.slice(11, 16));
+
+  it("fetches the UK clan ranking every hour, at minute 45 (FR-014)", () => {
+    const ticks = ticksOf("clan-ranking-sync");
+    expect(ticks).toHaveLength(24);
+    expect(ticks.every((time) => time.endsWith(":45"))).toBe(true);
+  });
+
+  it("reads the news every 6 hours (FR-017)", () => {
+    expect(ticksOf("news-sync")).toEqual(["03:15", "09:15", "15:15", "21:15"]);
+  });
+
+  it("fetches the card list once a day, at 05:15 UTC (FR-016)", () => {
+    expect(ticksOf("card-list-sync")).toEqual(["05:15"]);
+  });
+});
+
 describe("scheduleJobs", () => {
   beforeEach(clearF2Tables);
 

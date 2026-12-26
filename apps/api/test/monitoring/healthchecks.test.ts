@@ -37,4 +37,14 @@ describe("withHealthcheck", () => {
     await expect(withHealthcheck(undefined, () => Promise.reject(boom), send)).rejects.toBe(boom);
     expect(send).not.toHaveBeenCalled();
   });
+
+  it("sends no failure signal for a job that only reports success (F3 FR-019)", async () => {
+    const send = respond(200);
+    await expect(withHealthcheck(URL, () => Promise.reject(boom), send, "success")).rejects.toBe(
+      boom,
+    );
+    expect(send).not.toHaveBeenCalled();
+    await withHealthcheck(URL, () => Promise.resolve(1), send, "success");
+    expect(send.mock.calls.map((call) => call[0])).toEqual([URL]);
+  });
 });

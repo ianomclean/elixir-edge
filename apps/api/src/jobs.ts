@@ -6,12 +6,16 @@ import { captureException } from "@sentry/cloudflare";
 import { z } from "zod";
 import type { Env, JobMessage } from "./env";
 import { runBattleSync } from "./ingest/battle-sync";
+import { runCardListSync } from "./ingest/card-list-sync";
+import { runClanRankingSync } from "./ingest/clan-ranking-sync";
 import { runClanSync } from "./ingest/clan-sync";
 import { normaliseTag } from "./ingest/client";
 import { runMemberBattleSync } from "./ingest/member-battle-sync";
+import { runNewsSync } from "./ingest/news-sync";
 import { runRaceLogSync } from "./ingest/race-log-sync";
 import { runRiverRaceSync } from "./ingest/river-race-sync";
 import { withHealthcheck } from "./monitoring/healthchecks";
+import { isWarPeriod } from "./today/war-day";
 
 const ScheduledTime = z.iso.datetime();
 const Tag = z.string().regex(/^#[0289PYLQGRJCUV]+$/);
@@ -35,6 +39,9 @@ export const JobMessageSchema = z.discriminatedUnion("kind", [
     scheduledTime: ScheduledTime,
     tags: z.array(Tag).min(1).max(MEMBER_BATTLE_JOB_SIZE),
   }),
+  z.strictObject({ kind: z.literal("clan-ranking-sync"), scheduledTime: ScheduledTime }),
+  z.strictObject({ kind: z.literal("card-list-sync"), scheduledTime: ScheduledTime }),
+  z.strictObject({ kind: z.literal("news-sync"), scheduledTime: ScheduledTime }),
 ]);
 
 /** The profile is fetched on every second run: at minutes 0 and 30 (UTC). */
@@ -74,7 +81,7 @@ export interface PlannedJob {
  */
 export function isWarDay(latest: LatestRace | null, now: Date): boolean {
   if (!latest || Date.parse(latest.takenAt) < now.getTime() - 2 * HOUR_MS) return true;
-  return latest.periodType !== "training" && latest.periodType !== "none";
+  return isWarPeriod(latest.periodType);
 }
 
 /** Member battle logs are fetched every 2 hours: even UTC hours, minute 15. */
@@ -93,6 +100,15 @@ export function planJobs(scheduledTime: number, state: ScheduleState): PlannedJo
   // Once a day, after the weekly race ends (about 09:30-10:00 UTC on Mondays); runs retention.
   if (time.getUTCHours() === 11 && minute === 45) {
     jobs.push({ message: { kind: "race-log-sync", scheduledTime: iso } });
+  }
+  // F3 (specs/003-today-screen research.md R9). Minute 45 is just before midnight UK time.
+  if (minute === 45) jobs.push({ message: { kind: "clan-ranking-sync", scheduledTime: iso } });
+  // Odd hours, away from the member battle jobs.
+  if (time.getUTCHours() === 5 && minute === 15) {
+    jobs.push({ message: { kind: "card-list-sync", scheduledTime: iso } });
+  }
+  if (time.getUTCHours() % 6 === 3 && minute === 15) {
+    jobs.push({ message: { kind: "news-sync", scheduledTime: iso } });
   }
   if (needsMembers(time)) {
     for (let i = 0; i * MEMBER_BATTLE_JOB_SIZE < state.members.length; i++) {
@@ -147,18 +163,34 @@ export async function scheduleJobs(controller: ScheduledController, env: Env): P
   }
 }
 
-/** Each kind's run and its health-check URL (FR-016). */
+/** Each kind's run and its health-check URL (F2 FR-016, F3 FR-019). */
 function runner(
   message: JobMessage,
   env: Env,
-): { url: string | undefined; run: () => Promise<unknown> } {
+): {
+  url: string | undefined;
+  run: () => Promise<unknown>;
+  /** Default: both. */
+  signals?: "success" | "success_and_failure";
+} {
   switch (message.kind) {
     case "battle-sync":
       return { url: env.HC_BATTLE_SYNC_URL, run: () => runBattleSync(env, message) };
+    case "card-list-sync":
+      return { url: env.HC_CARD_LIST_SYNC_URL, run: () => runCardListSync(env, message) };
+    case "clan-ranking-sync":
+      return { url: env.HC_CLAN_RANKING_SYNC_URL, run: () => runClanRankingSync(env, message) };
     case "clan-sync":
       return { url: env.HC_CLAN_SYNC_URL, run: () => runClanSync(env, message) };
     case "member-battle-sync":
       return { url: env.HC_MEMBER_BATTLE_SYNC_URL, run: () => runMemberBattleSync(env, message) };
+    case "news-sync":
+      // Success only: the owner is alerted after 3 days without a headline (F3 FR-019).
+      return {
+        url: env.HC_NEWS_SYNC_URL,
+        run: () => runNewsSync(env, message),
+        signals: "success",
+      };
     case "race-log-sync":
       return { url: env.HC_RACE_LOG_SYNC_URL, run: () => runRaceLogSync(env, message) };
     case "river-race-sync":
@@ -177,9 +209,9 @@ export async function consumeJobs(batch: MessageBatch, env: Env): Promise<void> 
       message.ack();
       continue;
     }
-    const { url, run } = runner(parsed.data, env);
+    const { url, run, signals } = runner(parsed.data, env);
     try {
-      await withHealthcheck(url, run);
+      await withHealthcheck(url, run, undefined, signals);
     } catch (err) {
       // A SyncError carries { kind, status?, endpoint?, issueCount? } only (FR-013, FR-016).
       captureException(err);

@@ -98,7 +98,7 @@ export const profileSnapshot = sqliteTable(
   (t) => [uniqueIndex("profile_snapshot_tag_taken_at_unique").on(t.playerTag, t.takenAt)],
 );
 
-/** Endpoints whose responses are kept raw or quarantined (F1, and F2's four). */
+/** Endpoints whose responses are kept raw or quarantined (F1, F2's four and F3's two). */
 export const ENDPOINTS = [
   "battlelog",
   "player",
@@ -106,6 +106,8 @@ export const ENDPOINTS = [
   "members",
   "currentriverrace",
   "riverracelog",
+  "clanrankings",
+  "cards",
 ] as const;
 const endpointCheck = sql.raw(ENDPOINTS.map((e) => `'${e}'`).join(", "));
 
@@ -306,4 +308,47 @@ export const finishedRaceClan = sqliteTable(
     fame: integer("fame").notNull(),
   },
   (t) => [primaryKey({ columns: [t.raceId, t.clanTag] })],
+);
+
+// F3: Today screen (specs/003-today-screen/data-model.md). No player's name or tag, and no clan's
+// data but the configured clan's.
+
+/** The configured clan's place in the UK clan ranking at one fetch; deleted after 48 hours (FR-015). */
+export const clanRanking = sqliteTable(
+  "clan_ranking",
+  {
+    clanTag: text("clan_tag").notNull(),
+    fetchedAt: text("fetched_at").notNull(),
+    /** NULL when the clan is not listed. */
+    rank: integer("rank"),
+    clansListed: integer("clans_listed").notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.clanTag, t.fetchedAt] }),
+    check("clan_ranking_rank_check", sql`${t.rank} >= 1`),
+    check("clan_ranking_clans_listed_check", sql`${t.clansListed} >= 1`),
+  ],
+);
+
+/** The game's cards: ID and name only (FR-016). Never deleted, so old battles can be named. */
+export const card = sqliteTable(
+  "card",
+  { id: integer("id").primaryKey(), name: text("name").notNull() },
+  (t) => [check("card_name_check", sql`${t.name} <> ''`)],
+);
+
+/** The newest official blog post (FR-017): one row, id 1. */
+export const headline = sqliteTable(
+  "headline",
+  {
+    id: integer("id").primaryKey(),
+    title: text("title").notNull(),
+    /** YYYY-MM-DD. */
+    publishedOn: text("published_on").notNull(),
+    link: text("link").notNull(),
+  },
+  (t) => [
+    check("headline_id_check", sql`${t.id} = 1`),
+    check("headline_title_check", sql`length(${t.title}) BETWEEN 1 AND 200`),
+  ],
 );

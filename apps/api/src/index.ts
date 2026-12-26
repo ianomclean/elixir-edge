@@ -8,6 +8,7 @@ import { sentryOptions } from "./monitoring/sentry";
 import { monitoringRoutes } from "./monitoring/tunnel";
 import { rejectCrossSite } from "./same-origin";
 import { noStore, securityHeaders } from "./security-headers";
+import { todayRoutes } from "./today/routes";
 
 const app = new Hono<{ Bindings: Env; Variables: AccessVariables }>();
 
@@ -22,6 +23,7 @@ app.use("/api/*", rejectCrossSite);
 
 app.route("/api/health", healthRoutes);
 app.route("/api/monitoring", monitoringRoutes());
+app.route("/api/today", todayRoutes);
 app.all("/api/*", (c) => c.json({ error: "not_found" }, 404));
 
 // Everything else is the web build. Copy the response so its headers can be changed; it sits

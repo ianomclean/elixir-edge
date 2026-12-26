@@ -130,9 +130,18 @@ export const RiverRaceLogSchema = z.looseObject({
   ),
 });
 
+/** /cards (F3 FR-016). An empty list or name is a changed response, not a game without cards. */
 export const CardsSchema = z.looseObject({
-  items: z.array(CardSchema),
+  items: z.array(CardSchema.extend({ name: z.string().min(1) })).min(1),
   supportItems: z.array(CardSchema).optional(),
+});
+
+/**
+ * /locations/{id}/rankings/clans (F3 FR-015). An empty list is a changed response: stored, it would
+ * read as "not in the top 0".
+ */
+export const ClanRankingsSchema = z.looseObject({
+  items: z.array(z.looseObject({ tag: Tag, rank: z.number().int().min(1) })).min(1),
 });
 
 export const PathOfLegendPlayersSchema = z.looseObject({
@@ -153,5 +162,6 @@ export type Clan = z.infer<typeof ClanSchema>;
 export type CurrentRiverRace = z.infer<typeof CurrentRiverRaceSchema>;
 export type ClanMembers = z.infer<typeof ClanMembersSchema>;
 export type RiverRaceLog = z.infer<typeof RiverRaceLogSchema>;
+export type ClanRankings = z.infer<typeof ClanRankingsSchema>;
 export type Cards = z.infer<typeof CardsSchema>;
 export type PathOfLegendPlayers = z.infer<typeof PathOfLegendPlayersSchema>;

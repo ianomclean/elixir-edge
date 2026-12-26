@@ -22,6 +22,13 @@
       "when": 1797852244490,
       "tag": "0002_clan_river_race_sync",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1798302162127,
+      "tag": "0003_today_screen",
+      "breakpoints": true
     }
   ]
 }

@@ -26,6 +26,9 @@ describe("the test environment's health-check URLs", () => {
     "HC_RIVER_RACE_SYNC_URL",
     "HC_RACE_LOG_SYNC_URL",
     "HC_MEMBER_BATTLE_SYNC_URL",
+    "HC_CLAN_RANKING_SYNC_URL",
+    "HC_CARD_LIST_SYNC_URL",
+    "HC_NEWS_SYNC_URL",
   ] as const satisfies readonly (keyof typeof env)[];
 
   it.each(names)("%s is not set", (name) => {
