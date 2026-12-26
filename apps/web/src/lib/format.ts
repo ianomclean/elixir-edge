@@ -42,3 +42,6 @@ export function timeLeft(ms: number): string {
   ];
   return parts.join(" ") || "less than a minute";
 }
+
+/** The UK date of a moment as "1 December 2026". */
+export const ukLongDate = (at: string): string => DATE.format(new Date(at));
