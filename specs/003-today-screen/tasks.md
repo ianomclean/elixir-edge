@@ -86,7 +86,7 @@ means `apps/web/`.
 
 ## Phase 8: Polish & Cross-Cutting Concerns
 
-- [ ] T020 [P] Write `docs/runbooks/today-screen.md` (the three jobs, checks and secrets) and add the blog, the route and the new secrets to `docs/architecture/threat-model.md` and the Cron row of `docs/architecture/README.md`. Test first: none (docs)
+- [x] T020 [P] Write `docs/runbooks/today-screen.md` (the three jobs, checks and secrets) and add the blog, the route and the new secrets to `docs/architecture/threat-model.md` and the Cron row of `docs/architecture/README.md`. Test first: none (docs)
 - [ ] T021 Add `e2e/today.spec.ts` (axe with every panel filled and failed, no sideways scroll at 360 px, load time), the F3 budget in `api/test/ingest/budget.test.ts` and the privacy scan in `api/test/today/privacy.test.ts`; run quickstart.md §1. Test first: these are the tests (FR-002, FR-021; SC-001, SC-006, SC-007, SC-009)
 
 ---
