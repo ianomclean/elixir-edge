@@ -1,0 +1,44 @@
+// Dates and times are always shown in UK time, whatever the device is set to (FR-013).
+const timeZone = "Europe/London";
+const TIME = new Intl.DateTimeFormat("en-GB", {
+  timeZone,
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+});
+const DAY = new Intl.DateTimeFormat("en-GB", { timeZone, day: "numeric", month: "short" });
+const DATE = new Intl.DateTimeFormat("en-GB", { timeZone, dateStyle: "long" });
+
+/** "09:45", or "9 Dec, 09:45" when `at` is not on the same UK day as `now`. */
+export function ukTime(at: string, now: Date): string {
+  const date = new Date(at);
+  const time = TIME.format(date);
+  const day = DAY.format(date);
+  return day === DAY.format(now) ? time : `${day}, ${time}`;
+}
+
+/** A calendar date (YYYY-MM-DD) as "1 December 2026". */
+export function ukDate(date: string): string {
+  return DATE.format(new Date(`${date}T12:00:00Z`));
+}
+
+export function ordinal(n: number): string {
+  const teen = n % 100 >= 11 && n % 100 <= 13;
+  const suffix = teen ? "th" : (["th", "st", "nd", "rd"][n % 10] ?? "th");
+  return `${String(n)}${suffix}`;
+}
+
+export function plural(n: number, one: string, many: string): string {
+  return `${String(n)} ${n === 1 ? one : many}`;
+}
+
+/** Whole hours and minutes, rounded down: "5 h 32 min". */
+export function timeLeft(ms: number): string {
+  const minutes = Math.floor(ms / 60_000);
+  const hours = Math.floor(minutes / 60);
+  const parts = [
+    ...(hours > 0 ? [`${String(hours)} h`] : []),
+    ...(minutes % 60 > 0 ? [`${String(minutes % 60)} min`] : []),
+  ];
+  return parts.join(" ") || "less than a minute";
+}
