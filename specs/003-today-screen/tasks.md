@@ -81,7 +81,7 @@ means `apps/web/`.
 **Independent Test**: Run the job against saved pages, including a changed layout.
 
 - [x] T017 [US5] Add `api/src/news/blog.ts` and `api/src/news/headlines.ts` (research R8; `headline.title`, `headline.published_on` and `headline.link` in data-model.md). Test first: `api/test/news/blog.test.ts` and `headlines.test.ts`: timeout, size cap, redirects, newest post, markup, bad links, unreadable dates, a changed layout (US5 AS 1–4; FR-017)
-- [ ] T018 [US5] Add `api/src/ingest/news-sync.ts` and its schedule and success-only check in `api/src/jobs.ts`. Test first: `api/test/ingest/news-sync.test.ts`, `schedule.test.ts`, `f3-jobs.test.ts`: replaces the headline (`headline.id` in data-model.md), a page without one leaves it, records and reports the failure and pings nothing (US5 AS 1, 2; FR-017, FR-019)
+- [x] T018 [US5] Add `api/src/ingest/news-sync.ts` and its schedule and success-only check in `api/src/jobs.ts`. Test first: `api/test/ingest/news-sync.test.ts`, `schedule.test.ts`, `f3-jobs.test.ts`: replaces the headline (`headline.id` in data-model.md), a page without one leaves it, records and reports the failure and pings nothing (US5 AS 1, 2; FR-017, FR-019)
 - [ ] T019 [US5] Load the `headline` panel in `api/src/today/load.ts` and show it in `web/src/components/today/HeadlinePanel.tsx`. Test first: `api/test/today/headline.test.ts` and `web/src/components/today/headline.test.tsx`: title as text, date, a link with no opener or referrer, out of date after 3 days (US5 AS 1, 3; FR-011, FR-017)
 
 ## Phase 8: Polish & Cross-Cutting Concerns

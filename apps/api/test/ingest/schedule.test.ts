@@ -148,6 +148,10 @@ describe("planJobs: F3 (specs/003-today-screen research.md R9)", () => {
     expect(ticks.every((time) => time.endsWith(":45"))).toBe(true);
   });
 
+  it("reads the news every 6 hours (FR-017)", () => {
+    expect(ticksOf("news-sync")).toEqual(["03:15", "09:15", "15:15", "21:15"]);
+  });
+
   it("fetches the card list once a day, at 05:15 UTC (FR-016)", () => {
     expect(ticksOf("card-list-sync")).toEqual(["05:15"]);
   });

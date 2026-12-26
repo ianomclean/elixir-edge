@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import cardsText from "../fixtures/cards.json?raw";
 import rankingsText from "../fixtures/clanrankings.json?raw";
+import { blogPage, post } from "../support/blog";
 import { CLAN_TAG } from "../support/f2";
 import { clearTodayTables } from "../support/f3";
 import { deliver, HC_HOST, mockNetwork, SENTRY_DSN, sentrySettled } from "../support/queue";
@@ -66,5 +67,31 @@ describe.each(API_JOBS)("queue(): $kind", ({ kind, body, path, check }) => {
     expect(logs.events()).toContainEqual(
       expect.objectContaining({ event: "queue.unknown_message" }),
     );
+  });
+});
+
+describe("queue(): news-sync", () => {
+  const body = { kind: "news-sync", scheduledTime };
+
+  it("reads the blog once and pings its own check when a headline was read (FR-019)", async () => {
+    const seen = mockNetwork({ blog: () => new Response(blogPage([post("2026-12-01")])) });
+    const result = await deliver(body, jobEnv());
+    expect(result.explicitAcks).toEqual(["m1"]);
+    expect(seen.blog).toHaveLength(1);
+    expect(seen.api).toEqual([]);
+    expect(seen.pings).toEqual([HC.HC_NEWS_SYNC_URL]);
+  });
+
+  it.each([
+    ["a changed layout", () => new Response("<html></html>")],
+    ["an error page", () => new Response("secret page", { status: 503 })],
+  ])("US5 AS2: with %s pings nothing and reports the failure (SC-008)", async (_name, blog) => {
+    const seen = mockNetwork({ blog });
+    const result = await deliver(body, jobEnv());
+    expect(result.explicitAcks).toEqual(["m1"]);
+    expect(seen.pings).toEqual([]);
+    await sentrySettled(seen, 1);
+    expect(seen.sentryEvents.join("\n")).toContain("SyncError");
+    expect(seen.sentryEvents.join("\n")).not.toMatch(/secret|supercell|hc-ping/);
   });
 });

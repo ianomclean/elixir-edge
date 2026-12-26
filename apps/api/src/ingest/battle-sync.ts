@@ -27,7 +27,11 @@ export type SyncErrorKind =
   /** F2: a member list that is empty or under half the current members (FR-013). */
   | "implausible_member_list"
   /** F2: CR_CLAN_TAG is not set or not a tag. */
-  | "missing_clan_tag";
+  | "missing_clan_tag"
+  /** F3: the official blog page could not be read. */
+  | "news_error"
+  /** F3: nothing on the blog page passed validation, for example after a layout change. */
+  | "no_headline";
 
 /** What a failure report may carry: never a body, URL, key or tag (FR-013). */
 export interface SyncErrorDetail {

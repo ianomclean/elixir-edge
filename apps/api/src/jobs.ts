@@ -11,6 +11,7 @@ import { runClanRankingSync } from "./ingest/clan-ranking-sync";
 import { runClanSync } from "./ingest/clan-sync";
 import { normaliseTag } from "./ingest/client";
 import { runMemberBattleSync } from "./ingest/member-battle-sync";
+import { runNewsSync } from "./ingest/news-sync";
 import { runRaceLogSync } from "./ingest/race-log-sync";
 import { runRiverRaceSync } from "./ingest/river-race-sync";
 import { withHealthcheck } from "./monitoring/healthchecks";
@@ -40,6 +41,7 @@ export const JobMessageSchema = z.discriminatedUnion("kind", [
   }),
   z.strictObject({ kind: z.literal("clan-ranking-sync"), scheduledTime: ScheduledTime }),
   z.strictObject({ kind: z.literal("card-list-sync"), scheduledTime: ScheduledTime }),
+  z.strictObject({ kind: z.literal("news-sync"), scheduledTime: ScheduledTime }),
 ]);
 
 /** The profile is fetched on every second run: at minutes 0 and 30 (UTC). */
@@ -105,6 +107,9 @@ export function planJobs(scheduledTime: number, state: ScheduleState): PlannedJo
   if (time.getUTCHours() === 5 && minute === 15) {
     jobs.push({ message: { kind: "card-list-sync", scheduledTime: iso } });
   }
+  if (time.getUTCHours() % 6 === 3 && minute === 15) {
+    jobs.push({ message: { kind: "news-sync", scheduledTime: iso } });
+  }
   if (needsMembers(time)) {
     for (let i = 0; i * MEMBER_BATTLE_JOB_SIZE < state.members.length; i++) {
       const tags = state.members.slice(
@@ -162,7 +167,12 @@ export async function scheduleJobs(controller: ScheduledController, env: Env): P
 function runner(
   message: JobMessage,
   env: Env,
-): { url: string | undefined; run: () => Promise<unknown> } {
+): {
+  url: string | undefined;
+  run: () => Promise<unknown>;
+  /** Default: both. */
+  signals?: "success" | "success_and_failure";
+} {
   switch (message.kind) {
     case "battle-sync":
       return { url: env.HC_BATTLE_SYNC_URL, run: () => runBattleSync(env, message) };
@@ -174,6 +184,13 @@ function runner(
       return { url: env.HC_CLAN_SYNC_URL, run: () => runClanSync(env, message) };
     case "member-battle-sync":
       return { url: env.HC_MEMBER_BATTLE_SYNC_URL, run: () => runMemberBattleSync(env, message) };
+    case "news-sync":
+      // Success only: the owner is alerted after 3 days without a headline (F3 FR-019).
+      return {
+        url: env.HC_NEWS_SYNC_URL,
+        run: () => runNewsSync(env, message),
+        signals: "success",
+      };
     case "race-log-sync":
       return { url: env.HC_RACE_LOG_SYNC_URL, run: () => runRaceLogSync(env, message) };
     case "river-race-sync":
@@ -192,9 +209,9 @@ export async function consumeJobs(batch: MessageBatch, env: Env): Promise<void> 
       message.ack();
       continue;
     }
-    const { url, run } = runner(parsed.data, env);
+    const { url, run, signals } = runner(parsed.data, env);
     try {
-      await withHealthcheck(url, run);
+      await withHealthcheck(url, run, undefined, signals);
     } catch (err) {
       // A SyncError carries { kind, status?, endpoint?, issueCount? } only (FR-013, FR-016).
       captureException(err);
