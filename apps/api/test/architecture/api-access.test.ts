@@ -26,9 +26,15 @@ describe("game API access", () => {
     expect(code).not.toMatch(API_PATH);
   });
 
-  it("covers every F2 job module", () => {
+  it("covers every F2 and F3 job module", () => {
     const names = Object.keys(sources).map(relative);
-    for (const job of ["clan-sync", "river-race-sync", "race-log-sync", "member-battle-sync"]) {
+    for (const job of [
+      "clan-sync",
+      "river-race-sync",
+      "race-log-sync",
+      "member-battle-sync",
+      "card-list-sync",
+    ]) {
       expect(names).toContain(`ingest/${job}.ts`);
     }
   });

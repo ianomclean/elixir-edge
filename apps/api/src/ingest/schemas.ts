@@ -130,8 +130,9 @@ export const RiverRaceLogSchema = z.looseObject({
   ),
 });
 
+/** /cards (F3 FR-016). An empty list or name is a changed response, not a game without cards. */
 export const CardsSchema = z.looseObject({
-  items: z.array(CardSchema),
+  items: z.array(CardSchema.extend({ name: z.string().min(1) })).min(1),
   supportItems: z.array(CardSchema).optional(),
 });
 

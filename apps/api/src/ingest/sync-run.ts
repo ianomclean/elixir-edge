@@ -1,4 +1,4 @@
-// The run lifecycle shared by F2 jobs (specs/002-clan-river-race-sync/contracts/sync-jobs.md):
+// The run lifecycle shared by F2 and F3 jobs (specs/002-clan-river-race-sync/contracts/sync-jobs.md):
 // record the run in sync_run, run the job's steps, record the outcome and counts, log
 // `<job>.run` and throw a SyncError carrying only the first failure's cause. Never logs a body,
 // name, tag or secret.
@@ -37,14 +37,24 @@ export function prepareF2(
   } catch {
     return { kind: "missing_clan_tag" };
   }
+  const ready = prepareApi(env, deps);
+  return "kind" in ready ? ready : { clanTag, ...ready };
+}
+
+/** The API client alone, for a job about no clan or player (F3's card list). */
+export function prepareApi(
+  env: Pick<Env, "CR_API_MODE" | "CR_API_BASE_URL" | "CR_API_KEY">,
+  deps: F2Deps,
+): { api: GameApiClient } | SyncErrorDetail {
   try {
-    return { clanTag, api: deps.api ?? gameApiFromEnv(env) };
+    return { api: deps.api ?? gameApiFromEnv(env) };
   } catch (err) {
     return err instanceof MissingApiKeyError ? { kind: "missing_api_key" } : { kind: "api_error" };
   }
 }
 
-export type SyncKind = "clan-sync" | "river-race-sync" | "race-log-sync" | "member-battle-sync";
+export type SyncKind =
+  "clan-sync" | "river-race-sync" | "race-log-sync" | "member-battle-sync" | "card-list-sync";
 
 /** Counts a run may record (FR-017); each maps to a nullable sync_run column. */
 export interface RunCounts {
@@ -80,7 +90,7 @@ function logLine(level: "log" | "warn", event: string, fields: Record<string, un
 }
 
 /**
- * Runs one F2 job. Resolves with the outcome and summary on success; on any failure records it
+ * Runs one F2 or F3 job. Resolves with the outcome and summary on success; on any failure records it
  * and throws a SyncError, after the steps have stored whatever validated.
  */
 export async function runSyncJob<S extends RunCounts & Record<string, unknown>>(

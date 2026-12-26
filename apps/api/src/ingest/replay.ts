@@ -4,6 +4,7 @@
 // (test/architecture/raw-access.test.ts). Bodies are never logged.
 import type { z } from "zod";
 import { storeBattleLog, storeMemberBattleLog } from "../battles/store";
+import { storeCards } from "./card-list-sync";
 import { applyPlan, storeClanSnapshot } from "./clan-sync";
 import { normaliseTag, validateRaw } from "./client";
 import { replaySnapshots } from "./membership";
@@ -13,6 +14,7 @@ import { normaliseRaceLog, storeFinishedRaces } from "./race-log-sync";
 import { noRaceRows, normaliseRace, storeRaceSnapshot } from "./river-race";
 import {
   BattleLogSchema,
+  CardsSchema,
   ClanMembersSchema,
   ClanSchema,
   CurrentRiverRaceSchema,
@@ -136,9 +138,14 @@ async function storeResponse(
       await storeFinishedRaces(db, normaliseRaceLog(result.data, row.tag));
       return none;
     }
-    // Nothing keeps these yet: their jobs add the replay (specs/003-today-screen T013, T015).
+    case "cards": {
+      const result = validateRaw(CardsSchema, raw);
+      if (!result.ok) return null;
+      await storeCards(db, result.data, "keep");
+      return none;
+    }
+    // Nothing keeps these yet: their job adds the replay (specs/003-today-screen T015).
     case "clanrankings":
-    case "cards":
       return null;
   }
 }

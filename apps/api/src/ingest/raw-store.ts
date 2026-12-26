@@ -24,7 +24,10 @@ export class RawResponseTooLargeError extends Error {
 /** Endpoints kept raw or quarantined (db/schema.ts ENDPOINTS). */
 export type Endpoint = (typeof ENDPOINTS)[number];
 
-/** What was fetched: the endpoint and the normalised tag. */
+/** The tag of a response that isn't about one player or clan, such as the card list. */
+export const NO_TAG = "-";
+
+/** What was fetched: the endpoint and the normalised tag, or NO_TAG. */
 export interface ResponseRef {
   endpoint: Endpoint;
   tag: string;
