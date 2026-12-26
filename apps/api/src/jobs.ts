@@ -12,6 +12,7 @@ import { runMemberBattleSync } from "./ingest/member-battle-sync";
 import { runRaceLogSync } from "./ingest/race-log-sync";
 import { runRiverRaceSync } from "./ingest/river-race-sync";
 import { withHealthcheck } from "./monitoring/healthchecks";
+import { isWarPeriod } from "./today/war-day";
 
 const ScheduledTime = z.iso.datetime();
 const Tag = z.string().regex(/^#[0289PYLQGRJCUV]+$/);
@@ -74,7 +75,7 @@ export interface PlannedJob {
  */
 export function isWarDay(latest: LatestRace | null, now: Date): boolean {
   if (!latest || Date.parse(latest.takenAt) < now.getTime() - 2 * HOUR_MS) return true;
-  return latest.periodType !== "training" && latest.periodType !== "none";
+  return isWarPeriod(latest.periodType);
 }
 
 /** Member battle logs are fetched every 2 hours: even UTC hours, minute 15. */

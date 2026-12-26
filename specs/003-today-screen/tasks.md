@@ -42,7 +42,7 @@ means `apps/web/`.
 
 **Independent Test**: Load the screen over war-day, training-day and no-race snapshots.
 
-- [ ] T007 [P] [US1] Add `api/src/today/war-day.ts` (research R3) and `api/src/today/race-position.ts` (research R4). Test first: `api/test/today/war-day.test.ts` and `race-position.test.ts`: change of day at 09:45/10:00, a gap over an hour ignored, the 10:00 default, decks never below 0, passed end → waiting, joint positions, finished first, all on 0 fame (US1 AS 1–7; FR-003 to FR-006)
+- [x] T007 [P] [US1] Add `api/src/today/war-day.ts` (research R3) and `api/src/today/race-position.ts` (research R4). Test first: `api/test/today/war-day.test.ts` and `race-position.test.ts`: change of day at 09:45/10:00, a gap over an hour ignored, the 10:00 default, decks never below 0, passed end → waiting, joint positions, finished first, all on 0 fame (US1 AS 1–7; FR-003 to FR-006)
 - [ ] T008 [US1] Load the `war` and `race` panels in `api/src/today/load.ts`. Test first: `api/test/today/war.test.ts` over stored snapshots: AS 1–8, the owner not in the race, stale data (US1 AS 1–8; FR-003 to FR-006, FR-011)
 - [ ] T009 [US1] Show both panels in `web/src/components/today/WarPanel.tsx` and `RacePanel.tsx`, with time left counting down to "waiting". Test first: `web/src/components/today/war.test.tsx`: the wording of AS 1–8 (US1 AS 1–8; SC-002)
 
