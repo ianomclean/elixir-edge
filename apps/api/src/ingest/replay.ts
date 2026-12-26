@@ -5,6 +5,7 @@
 import type { z } from "zod";
 import { storeBattleLog, storeMemberBattleLog } from "../battles/store";
 import { storeCards } from "./card-list-sync";
+import { storeRanking } from "./clan-ranking-sync";
 import { applyPlan, storeClanSnapshot } from "./clan-sync";
 import { normaliseTag, validateRaw } from "./client";
 import { replaySnapshots } from "./membership";
@@ -16,6 +17,7 @@ import {
   BattleLogSchema,
   CardsSchema,
   ClanMembersSchema,
+  ClanRankingsSchema,
   ClanSchema,
   CurrentRiverRaceSchema,
   PlayerSchema,
@@ -144,9 +146,12 @@ async function storeResponse(
       await storeCards(db, result.data, "keep");
       return none;
     }
-    // Nothing keeps these yet: their job adds the replay (specs/003-today-screen T015).
-    case "clanrankings":
-      return null;
+    case "clanrankings": {
+      const result = validateRaw(ClanRankingsSchema, raw);
+      if (!result.ok) return null;
+      await storeRanking(db, row.tag, result.data, row.fetched_at, deps.now());
+      return none;
+    }
   }
 }
 

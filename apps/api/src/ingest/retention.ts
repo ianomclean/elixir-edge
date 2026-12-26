@@ -5,6 +5,7 @@
 //   only their tag is removed (F2 FR-014, constitution XII);
 // - other tags: set to NULL 90 days after the battle was stored, except clan members' (F2 FR-012);
 // - race participation of players never recorded as members: deleted 90 days after the snapshot;
+// - UK ranking records: deleted once 48 hours old (F3 FR-015);
 // - sync_run rows: deleted after 90 days.
 // Times are UTC ISO-8601 text, so string comparison orders them. Logs counts only, never a tag.
 import { normaliseTag } from "./client";
@@ -16,10 +17,15 @@ export const TAG_RETENTION_DAYS = 90;
 export const RUN_RETENTION_DAYS = 90;
 /** Days after leaving the clan before a member's data is deleted (constitution XII). */
 export const MEMBER_RETENTION_DAYS = 90;
+/** Nothing uses a ranking record older than the last midnight (F3 FR-015): 48 hours. */
+export const RANKING_RETENTION_DAYS = 2;
 /** D1 allows 100 bound parameters per statement. */
 const IDS_PER_STATEMENT = 90;
 
 const cutoff = (now: Date, days: number) => new Date(now.getTime() - days * DAY_MS).toISOString();
+
+/** Ranking records fetched at or before this are 48 hours old. */
+export const rankingCutoff = (now: Date) => cutoff(now, RANKING_RETENTION_DAYS);
 
 export interface RetentionOptions {
   /**
@@ -38,6 +44,7 @@ export interface RetentionResult {
   membersDeleted: number;
   battlesDeleted: number;
   participantsDeleted: number;
+  rankingsDeleted: number;
 }
 
 // Tags of members whose 90 days after leaving are over. Binds: cutoff, owner tag.
@@ -116,7 +123,7 @@ export async function runRetention(
   const { raw, quarantined } = await deleteExpiredResponses(db, cutoff(now, RAW_RETENTION_DAYS));
   // Departures first: the tag rule below spares every tag that still has a clan_member row.
   const departures = await deleteDepartures(db, cutoff(now, MEMBER_RETENTION_DAYS), owner);
-  const [tags, participants, runs] = await db.batch([
+  const [tags, participants, runs, rankings] = await db.batch([
     db
       .prepare(
         `UPDATE battle_player SET tag = NULL
@@ -135,6 +142,7 @@ export async function runRetention(
     db
       .prepare("DELETE FROM sync_run WHERE COALESCE(started_at, scheduled_time) < ?")
       .bind(cutoff(now, RUN_RETENTION_DAYS)),
+    db.prepare("DELETE FROM clan_ranking WHERE fetched_at <= ?").bind(rankingCutoff(now)),
   ]);
   const result: RetentionResult = {
     raw,
@@ -144,6 +152,7 @@ export async function runRetention(
     membersDeleted: departures.membersDeleted,
     battlesDeleted: departures.battlesDeleted,
     participantsDeleted: participants?.meta.changes ?? 0,
+    rankingsDeleted: rankings?.meta.changes ?? 0,
   };
   console.log(JSON.stringify({ event: "retention.run", ...result }));
   return result;

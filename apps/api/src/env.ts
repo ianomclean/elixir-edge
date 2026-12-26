@@ -100,4 +100,5 @@ export type JobMessage =
   | RiverRaceSyncMessage
   | RaceLogSyncMessage
   | MemberBattleSyncMessage
-  | CardListSyncMessage;
+  | CardListSyncMessage
+  | ClanRankingSyncMessage;

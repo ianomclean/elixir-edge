@@ -34,6 +34,7 @@ describe("game API access", () => {
       "race-log-sync",
       "member-battle-sync",
       "card-list-sync",
+      "clan-ranking-sync",
     ]) {
       expect(names).toContain(`ingest/${job}.ts`);
     }

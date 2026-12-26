@@ -54,7 +54,12 @@ export function prepareApi(
 }
 
 export type SyncKind =
-  "clan-sync" | "river-race-sync" | "race-log-sync" | "member-battle-sync" | "card-list-sync";
+  | "clan-sync"
+  | "river-race-sync"
+  | "race-log-sync"
+  | "member-battle-sync"
+  | "card-list-sync"
+  | "clan-ranking-sync";
 
 /** Counts a run may record (FR-017); each maps to a nullable sync_run column. */
 export interface RunCounts {

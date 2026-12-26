@@ -134,6 +134,7 @@ describe("runRetention", () => {
       membersDeleted: 0,
       battlesDeleted: 0,
       participantsDeleted: 0,
+      rankingsDeleted: 0,
     });
   });
 });

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import cardsText from "../fixtures/cards.json?raw";
+import rankingsText from "../fixtures/clanrankings.json?raw";
 import { CLAN_TAG } from "../support/f2";
 import { clearTodayTables } from "../support/f3";
 import { deliver, HC_HOST, mockNetwork, SENTRY_DSN, sentrySettled } from "../support/queue";
@@ -26,6 +27,12 @@ afterEach(() => {
 });
 
 const API_JOBS = [
+  {
+    kind: "clan-ranking-sync",
+    body: rankingsText,
+    path: "/v1/locations/57000248/rankings/clans?limit=1000",
+    check: HC.HC_CLAN_RANKING_SYNC_URL,
+  },
   { kind: "card-list-sync", body: cardsText, path: "/v1/cards", check: HC.HC_CARD_LIST_SYNC_URL },
 ];
 

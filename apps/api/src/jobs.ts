@@ -7,6 +7,7 @@ import { z } from "zod";
 import type { Env, JobMessage } from "./env";
 import { runBattleSync } from "./ingest/battle-sync";
 import { runCardListSync } from "./ingest/card-list-sync";
+import { runClanRankingSync } from "./ingest/clan-ranking-sync";
 import { runClanSync } from "./ingest/clan-sync";
 import { normaliseTag } from "./ingest/client";
 import { runMemberBattleSync } from "./ingest/member-battle-sync";
@@ -37,6 +38,7 @@ export const JobMessageSchema = z.discriminatedUnion("kind", [
     scheduledTime: ScheduledTime,
     tags: z.array(Tag).min(1).max(MEMBER_BATTLE_JOB_SIZE),
   }),
+  z.strictObject({ kind: z.literal("clan-ranking-sync"), scheduledTime: ScheduledTime }),
   z.strictObject({ kind: z.literal("card-list-sync"), scheduledTime: ScheduledTime }),
 ]);
 
@@ -97,7 +99,9 @@ export function planJobs(scheduledTime: number, state: ScheduleState): PlannedJo
   if (time.getUTCHours() === 11 && minute === 45) {
     jobs.push({ message: { kind: "race-log-sync", scheduledTime: iso } });
   }
-  // F3 (specs/003-today-screen research.md R9): odd hours, away from the member battle jobs.
+  // F3 (specs/003-today-screen research.md R9). Minute 45 is just before midnight UK time.
+  if (minute === 45) jobs.push({ message: { kind: "clan-ranking-sync", scheduledTime: iso } });
+  // Odd hours, away from the member battle jobs.
   if (time.getUTCHours() === 5 && minute === 15) {
     jobs.push({ message: { kind: "card-list-sync", scheduledTime: iso } });
   }
@@ -164,6 +168,8 @@ function runner(
       return { url: env.HC_BATTLE_SYNC_URL, run: () => runBattleSync(env, message) };
     case "card-list-sync":
       return { url: env.HC_CARD_LIST_SYNC_URL, run: () => runCardListSync(env, message) };
+    case "clan-ranking-sync":
+      return { url: env.HC_CLAN_RANKING_SYNC_URL, run: () => runClanRankingSync(env, message) };
     case "clan-sync":
       return { url: env.HC_CLAN_SYNC_URL, run: () => runClanSync(env, message) };
     case "member-battle-sync":
