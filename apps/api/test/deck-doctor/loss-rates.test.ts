@@ -1,12 +1,14 @@
 import { describe, expect, it } from "vitest";
 import {
+  cardsAboveOverall,
   findNemesis,
   isOneDeckBattle,
   lossPercent,
-  MIN_CARD_BATTLES,
+  rateCards,
   type OneDeckBattle,
   type RecordedBattle,
 } from "../../src/deck-doctor/loss-rates";
+import { MIN_CARD_BATTLES, tooFew } from "../../src/deck-doctor/samples";
 
 const KNIGHT = 26000000;
 const MEGA_KNIGHT = 26000055;
@@ -112,5 +114,58 @@ describe("lossPercent", () => {
     expect(lossPercent({ battles: 3, losses: 1 })).toBe(33);
     expect(lossPercent({ battles: 3, losses: 2 })).toBe(67);
     expect(lossPercent({ battles: 8, losses: 1 })).toBe(13);
+  });
+});
+
+describe("cards you lose to (specs/004-deck-doctor FR-008)", () => {
+  const above = (...played: OneDeckBattle[][]) => cardsAboveOverall(rateCards(played.flat()));
+
+  it("US2 AS1: Mega Knight in 14 of 50 battles, 10 lost, against 24 lost overall", () => {
+    const played = [...battles(14, 10, MEGA_KNIGHT), ...battles(36, 14)];
+    const rates = rateCards(played);
+    expect(cardsAboveOverall(rates)).toEqual([
+      { cardId: MEGA_KNIGHT, card: { battles: 14, losses: 10 } },
+    ]);
+    expect(rates.overall).toEqual({ battles: 50, losses: 24 });
+    expect(lossPercent({ battles: 14, losses: 10 })).toBe(71);
+    expect(lossPercent(rates.overall)).toBe(48);
+  });
+
+  it("US2 AS2: judges a card in 6 battles but not in 5, and counts those it doesn't", () => {
+    const rates = rateCards([
+      ...battles(5, 5, HOG),
+      ...battles(3, 3, KNIGHT),
+      ...battles(6, 6, MEGA_KNIGHT),
+      ...battles(9, 0),
+    ]);
+    expect(rates.judged.map((c) => c.cardId)).toEqual([MEGA_KNIGHT]);
+    expect(rates.unjudged).toEqual({ cards: 2, mostBattles: 5 });
+    expect(rateCards([]).unjudged).toEqual({ cards: 0, mostBattles: 0 });
+  });
+
+  it("US2 AS3: puts the furthest above the overall rate first, before rounding", () => {
+    // 2/3 (66.67%) and 69/103 (66.99%) both show as 67%.
+    const list = above(battles(6, 4, HOG), battles(103, 69, KNIGHT), battles(100, 10));
+    expect(list.map((c) => c.cardId)).toEqual([KNIGHT, HOG]);
+    expect(list.map((c) => lossPercent(c.card))).toEqual([67, 67]);
+  });
+
+  it("breaks a tie by more battles, then the lower card ID", () => {
+    const rest = battles(30, 0);
+    expect(
+      above(battles(6, 4, KNIGHT), battles(9, 6, MEGA_KNIGHT), rest).map((c) => c.cardId),
+    ).toEqual([MEGA_KNIGHT, KNIGHT]);
+    expect(above(battles(6, 4, HOG, KNIGHT), rest).map((c) => c.cardId)).toEqual([KNIGHT, HOG]);
+  });
+
+  it("lists nothing when every battle was lost, or every one won", () => {
+    expect(above(battles(8, 8, HOG), battles(4, 4))).toEqual([]);
+    expect(above(battles(8, 0, HOG), battles(4, 0))).toEqual([]);
+  });
+});
+
+describe("tooFew (FR-006)", () => {
+  it("says how many battles there are and how many are needed, and no rate", () => {
+    expect(tooFew(4, 5)).toEqual({ status: "too_few", battles: 4, needed: 5 });
   });
 });
