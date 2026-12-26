@@ -5,6 +5,7 @@ import { z } from "zod";
 export interface Contracts {
   today: z.ZodType;
   overview: z.ZodType;
+  deckView: z.ZodType;
 }
 
 const json = (schema: z.ZodType) => ({
@@ -12,7 +13,7 @@ const json = (schema: z.ZodType) => ({
 });
 const forbidden = { "403": { description: "No valid Access token" } };
 
-export function openApiDocument({ today, overview }: Contracts) {
+export function openApiDocument({ today, overview, deckView }: Contracts) {
   return {
     openapi: "3.0.3",
     info: { title: "Elixir Edge API", version: "0.1.0" },
@@ -37,6 +38,20 @@ export function openApiDocument({ today, overview }: Contracts) {
           responses: {
             "200": { description: "All decks", content: json(overview) },
             ...forbidden,
+          },
+        },
+      },
+      "/api/deck-doctor/decks/{deck}": {
+        get: {
+          operationId: "getDeckDoctorDeck",
+          summary: "The deck doctor for one deck",
+          description:
+            "Needs a Cloudflare Access token. A deck is its 8 card IDs in ascending order, joined by -, each with e or h in an Evolution or Hero slot.",
+          parameters: [{ name: "deck", in: "path", required: true, schema: { type: "string" } }],
+          responses: {
+            "200": { description: "One deck", content: json(deckView) },
+            ...forbidden,
+            "404": { description: "The owner has not played this deck" },
           },
         },
       },

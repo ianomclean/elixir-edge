@@ -874,6 +874,160 @@
           }
         }
       }
+    },
+    "/api/deck-doctor/decks/{deck}": {
+      "get": {
+        "operationId": "getDeckDoctorDeck",
+        "summary": "The deck doctor for one deck",
+        "description": "Needs a Cloudflare Access token. A deck is its 8 card IDs in ascending order, joined by -, each with e or h in an Evolution or Hero slot.",
+        "parameters": [
+          {
+            "name": "deck",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "One deck",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "deck": {
+                      "type": "string"
+                    },
+                    "cards": {
+                      "minItems": 8,
+                      "maxItems": 8,
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "name": {
+                            "nullable": true,
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "slot": {
+                            "nullable": true,
+                            "type": "string",
+                            "enum": ["evolution", "hero"]
+                          }
+                        },
+                        "required": ["id", "name", "slot"],
+                        "additionalProperties": false
+                      }
+                    },
+                    "range": {
+                      "type": "object",
+                      "properties": {
+                        "battles": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 9007199254740991
+                        },
+                        "from": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        "to": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        }
+                      },
+                      "required": ["battles", "from", "to"],
+                      "additionalProperties": false
+                    },
+                    "modes": {
+                      "minItems": 3,
+                      "maxItems": 3,
+                      "type": "array",
+                      "items": {
+                        "oneOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "mode": {
+                                "type": "string",
+                                "enum": ["ladder_pol", "war", "other"]
+                              },
+                              "status": {
+                                "type": "string",
+                                "enum": ["ok"]
+                              },
+                              "winPercent": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 100
+                              },
+                              "battles": {
+                                "type": "integer",
+                                "minimum": 5,
+                                "maximum": 9007199254740991
+                              },
+                              "claim": {
+                                "type": "string",
+                                "minLength": 1
+                              }
+                            },
+                            "required": ["mode", "status", "winPercent", "battles", "claim"],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "mode": {
+                                "type": "string",
+                                "enum": ["ladder_pol", "war", "other"]
+                              },
+                              "status": {
+                                "type": "string",
+                                "enum": ["too_few"]
+                              },
+                              "battles": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              },
+                              "needed": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 9007199254740991
+                              }
+                            },
+                            "required": ["mode", "status", "battles", "needed"],
+                            "additionalProperties": false
+                          }
+                        ]
+                      }
+                    }
+                  },
+                  "required": ["deck", "cards", "range", "modes"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "No valid Access token"
+          },
+          "404": {
+            "description": "The owner has not played this deck"
+          }
+        }
+      }
     }
   }
 }

@@ -43,7 +43,7 @@ means `apps/web/`.
 
 **Independent Test**: Load a deck's view over hand-made battles in several modes.
 
-- [ ] T008 [US1] Add `api/src/deck-doctor/decks.ts` (win rate by mode) and the deck route's `modes`. Test first: `api/test/deck-doctor/decks.test.ts` and `deck-view.test.ts`: AS 1–5, 4 and 5 battles, an unknown deck is 404 (US1 AS 1–5; FR-003, FR-006, FR-007)
+- [x] T008 [US1] Add `api/src/deck-doctor/decks.ts` (win rate by mode) and the deck route's `modes`. Test first: `api/test/deck-doctor/decks.test.ts` and `deck-view.test.ts`: AS 1–5, 4 and 5 battles, an unknown deck is 404 (US1 AS 1–5; FR-003, FR-006, FR-007)
 - [ ] T009 [US1] Show them in `web/src/components/deck-doctor/ModesPanel.tsx`. Test first: `web/src/components/deck-doctor/modes.test.tsx`: "60%, n=5", "4 of the 5 battles needed" (US1 AS 3, 4; FR-006, FR-007)
 
 ## Phase 4: User Story 2 - See what beats me (Priority: P1)

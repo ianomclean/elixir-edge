@@ -44,8 +44,39 @@ export const OverviewSchema = z.strictObject({
   ),
 });
 
+const percent = z.int().min(0).max(100);
+/** A figure below its minimum sample: never the rate itself (FR-006). */
+const tooFew = {
+  status: z.literal("too_few"),
+  battles: z.int().min(0),
+  needed: z.int().min(1),
+};
+/** Names the battles behind a figure, for GET /api/deck-doctor/battles (FR-023). */
+const claim = z.string().min(1);
+
+const mode = z.enum(["ladder_pol", "war", "other"]);
+export const ModeSchema = z.discriminatedUnion("status", [
+  z.strictObject({
+    mode,
+    status: z.literal("ok"),
+    winPercent: percent,
+    battles: z.int().min(5),
+    claim,
+  }),
+  z.strictObject({ mode, ...tooFew }),
+]);
+
+export const DeckViewSchema = z.strictObject({
+  deck: z.string(),
+  cards: Deck,
+  range: RangeSchema,
+  modes: z.array(ModeSchema).length(3),
+});
+
 export type Card = z.infer<typeof CardSchema>;
 export type DeckCard = z.infer<typeof DeckCardSchema>;
 export type Elixir = z.infer<typeof ElixirSchema>;
 export type Range = z.infer<typeof RangeSchema>;
 export type Overview = z.infer<typeof OverviewSchema>;
+export type Mode = z.infer<typeof ModeSchema>;
+export type DeckView = z.infer<typeof DeckViewSchema>;
