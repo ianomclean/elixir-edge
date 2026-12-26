@@ -1,6 +1,7 @@
 // Loss rates by opposing card, shared by the Today screen's nemesis card (specs/003-today-screen
-// FR-010) and "cards you lose to" (specs/004-deck-doctor FR-008), so they can't disagree: how often the owner loses when a card is in the opponent's deck, compared with how
-// often they lose overall. Fixed rules over stored battles, with the number of battles behind each
+// FR-010) and "cards you lose to" (specs/004-deck-doctor FR-008), so they can't
+// disagree: how often the owner loses when a card is in the opponent's deck, compared with how often
+// they lose overall. Fixed rules over stored battles, with the number of battles behind each
 // rate (constitution VI and VII). Only cards and results go in, so no player's tag is needed.
 
 import { MIN_CARD_BATTLES } from "./samples";
@@ -47,6 +48,11 @@ export interface LossRate {
 }
 
 export const lossPercent = (rate: LossRate) => Math.round((100 * rate.losses) / rate.battles);
+
+export const lossRate = (battles: readonly Pick<OneDeckBattle, "result">[]): LossRate => ({
+  battles: battles.length,
+  losses: battles.filter((b) => b.result === "loss").length,
+});
 
 /** Above 0 when `a` is the higher rate. Whole numbers, so equal rates compare as equal. */
 export const compareRates = (a: LossRate, b: LossRate) =>

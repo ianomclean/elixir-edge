@@ -1518,6 +1518,63 @@
                       "required": ["battles", "from", "to"],
                       "additionalProperties": false
                     },
+                    "suggestions": {
+                      "type": "object",
+                      "properties": {
+                        "battles": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 9007199254740991
+                        },
+                        "claim": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "items": {
+                          "maxItems": 3,
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "text": {
+                                "type": "string"
+                              },
+                              "evidence": {
+                                "minItems": 1,
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "label": {
+                                      "type": "string"
+                                    },
+                                    "claim": {
+                                      "type": "string",
+                                      "minLength": 1
+                                    },
+                                    "scope": {
+                                      "type": "string",
+                                      "enum": ["deck", "all"]
+                                    },
+                                    "battles": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 9007199254740991
+                                    }
+                                  },
+                                  "required": ["label", "claim", "scope", "battles"],
+                                  "additionalProperties": false
+                                }
+                              }
+                            },
+                            "required": ["text", "evidence"],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": ["battles", "claim", "items"],
+                      "additionalProperties": false
+                    },
                     "modes": {
                       "minItems": 3,
                       "maxItems": 3,
@@ -2117,6 +2174,7 @@
                     "deck",
                     "cards",
                     "range",
+                    "suggestions",
                     "modes",
                     "coverage",
                     "elixir",

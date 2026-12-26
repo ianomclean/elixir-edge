@@ -1,8 +1,10 @@
 // Reads what the deck doctor needs from D1 (specs/004-deck-doctor research.md R1). Stored data only:
 // never the game API (FR-027).
+import { z } from "zod";
 import type { Env } from "../env";
 import { normaliseTag } from "../ingest/client";
 import { parseBattles, type Battles } from "./records";
+import type { OwnedCard } from "./swap";
 import type { StoredCards, TopDeckSample } from "./views";
 
 export type DoctorEnv = Pick<Env, "DB" | "CR_PLAYER_TAG">;
@@ -79,4 +81,17 @@ export async function loadSample(db: D1Database): Promise<TopDeckSample | null> 
   const [first] = results;
   if (!first) return null;
   return { sampledAt: first.sampledAt, counts: results.filter((r) => r.cardId !== null) };
+}
+
+/** profile_snapshot.cards: only what a swap needs. */
+const OwnedCardsSchema = z.array(z.object({ id: z.int(), level: z.int(), maxLevel: z.int() }));
+
+/** The cards in the owner's latest profile snapshot (FR-016), or none before the first. */
+export async function loadOwned(env: DoctorEnv): Promise<OwnedCard[]> {
+  const row = await env.DB.prepare(
+    "SELECT cards FROM profile_snapshot WHERE player_tag = ? ORDER BY taken_at DESC LIMIT 1",
+  )
+    .bind(normaliseTag(env.CR_PLAYER_TAG))
+    .first<{ cards: string }>();
+  return row ? OwnedCardsSchema.parse(JSON.parse(row.cards)) : [];
 }

@@ -1,7 +1,7 @@
 // When the owner wins and loses: by UK hour, by length of session, and straight after a losing run
 // (specs/004-deck-doctor FR-012). Pure. Every battle the owner played counts (FR-004).
 import { winRate, type WinRate } from "./decks";
-import type { LossRate } from "./loss-rates";
+import { lossRate, type LossRate } from "./loss-rates";
 import type { PlayedBattle } from "./records";
 import { MIN_TIME_BATTLES, MIN_TIME_RATE_BATTLES, tooFew, type TooFew } from "./samples";
 
@@ -96,11 +96,6 @@ function rateOf<T extends { battles: number }>(rate: T): Rate<T> {
     ? { status: "ok", rate }
     : tooFew(rate.battles, MIN_TIME_RATE_BATTLES);
 }
-
-const lossRate = (battles: readonly PlayedBattle[]): LossRate => ({
-  battles: battles.length,
-  losses: battles.filter((b) => b.result === "loss").length,
-});
 
 export function findTimePattern(played: readonly PlayedBattle[]): TimePattern {
   if (played.length < MIN_TIME_BATTLES) return tooFew(played.length, MIN_TIME_BATTLES);

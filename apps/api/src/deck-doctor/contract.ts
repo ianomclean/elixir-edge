@@ -219,10 +219,37 @@ export const ElixirComparisonSchema = ElixirSchema.extend({
   ),
 });
 
+/** Fixed sentences filled with figures from the other panels, never written by an AI (FR-013). */
+export const SuggestionsSchema = z.strictObject({
+  /** The battles checked, all with this deck. */
+  battles: count,
+  claim,
+  items: z
+    .array(
+      z.strictObject({
+        text: z.string(),
+        /** The battles behind each figure in the text. */
+        evidence: z
+          .array(
+            z.strictObject({
+              label: z.string(),
+              claim,
+              /** `all`: with any deck, as a losing run has none of its own. */
+              scope: z.enum(["deck", "all"]),
+              battles: count,
+            }),
+          )
+          .min(1),
+      }),
+    )
+    .max(3),
+});
+
 export const DeckViewSchema = z.strictObject({
   deck: z.string(),
   cards: Deck,
   range: RangeSchema,
+  suggestions: SuggestionsSchema,
   modes: z.array(ModeSchema).length(3),
   coverage: CoverageSchema,
   elixir: ElixirComparisonSchema,
@@ -272,6 +299,7 @@ export type Coverage = z.infer<typeof CoverageSchema>;
 export type ElixirComparison = z.infer<typeof ElixirComparisonSchema>;
 export type Levels = z.infer<typeof LevelsSchema>;
 export type TimePattern = z.infer<typeof TimePatternSchema>;
+export type Suggestions = z.infer<typeof SuggestionsSchema>;
 export type CardsPanel = z.infer<typeof CardsPanelSchema>;
 export type Archetype = z.infer<typeof ArchetypeSchema>;
 export type EvidenceCard = z.infer<typeof EvidenceCardSchema>;

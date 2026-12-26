@@ -32,13 +32,18 @@ export const someBattles = (
   );
 
 /** What a deck's view is worked out from: these battles, and nothing else stored. */
-export const doctorData = (
+export function doctorData(
   battles: CountedBattle[],
   overrides: Partial<DoctorData> = {},
-): DoctorData => ({
-  battles: { played: battles, counted: battles },
-  cards: new Map(),
-  sample: null,
-  now: new Date("2026-12-10T12:00:00.000Z"),
-  ...overrides,
-});
+): DoctorData {
+  // As stored battles are read: newest first.
+  const counted = battles.toSorted((a, b) => (a.time < b.time ? 1 : -1));
+  return {
+    battles: { played: counted, counted },
+    cards: new Map(),
+    sample: null,
+    owned: [],
+    now: new Date("2026-12-10T12:00:00.000Z"),
+    ...overrides,
+  };
+}

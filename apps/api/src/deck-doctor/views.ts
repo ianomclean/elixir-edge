@@ -16,6 +16,7 @@ import type {
   Mode,
   Overview,
   Range,
+  Suggestions,
   TimePattern,
 } from "./contract";
 import { checkCoverage, unclassified } from "./coverage";
@@ -25,6 +26,8 @@ import { averageGap, compareLevels } from "./levels";
 import { cardsAboveOverall, lossPercent, rateCards, type LossRate } from "./loss-rates";
 import { deckCards, type Battles, type CountedBattle, type PlayedBattle } from "./records";
 import { MIN_ARCHETYPE_BATTLES, MIN_CARD_BATTLES, tooFew } from "./samples";
+import { suggest } from "./suggestions";
+import type { OwnedCard } from "./swap";
 import { findTimePattern } from "./time-pattern";
 import { SAMPLE_FRESH_MS, type WinConditionCount } from "./top-decks";
 
@@ -42,6 +45,8 @@ export interface DoctorData {
   battles: Battles;
   cards: StoredCards;
   sample: TopDeckSample | null;
+  /** The cards in the owner's latest profile snapshot. */
+  owned: readonly OwnedCard[];
   now: Date;
 }
 
@@ -217,6 +222,31 @@ function elixirComparison(
   };
 }
 
+function suggestionsFor(
+  { battles: { played }, cards, owned }: DoctorData,
+  battles: readonly CountedBattle[],
+  deck: readonly number[],
+  elixir: ElixirComparison,
+): Suggestions {
+  const items = suggest({
+    deck,
+    battles,
+    coverage: checkCoverage(deck),
+    elixir: elixir.average,
+    topDecks: elixir.topPlayers.flatMap((top) =>
+      "average" in top
+        ? [{ cardId: top.card.id, decks: top.decks, averageElixir: top.average }]
+        : [],
+    ),
+    topDecksOutOfDate: elixir.sample?.outOfDate ?? false,
+    time: findTimePattern(played),
+    owned,
+    nameOf: (id) => cards.get(id)?.name ?? "unknown card",
+    costOf: (id) => cards.get(id)?.elixirCost ?? null,
+  });
+  return { battles: battles.length, claim: "battles", items };
+}
+
 /** One deck's view (FR-003), or null if the owner never played it in a counted battle. */
 export function deckView(data: DoctorData, deck: string): DeckView | null {
   const { cards } = data;
@@ -224,17 +254,16 @@ export function deckView(data: DoctorData, deck: string): DeckView | null {
   const range = rangeOf(battles);
   if (!range) return null;
   const own = namedDeck(cards, deck);
+  const ids = own.map((c) => c.id);
+  const elixir = elixirComparison(battles.length, data, own);
   return {
     deck,
     cards: own,
     range,
+    suggestions: suggestionsFor(data, battles, ids, elixir),
     modes: modesOf(battles),
-    coverage: coverageOf(
-      battles.length,
-      cards,
-      own.map((c) => c.id),
-    ),
-    elixir: elixirComparison(battles.length, data, own),
+    coverage: coverageOf(battles.length, cards, ids),
+    elixir,
     ...bothViews(battles, cards),
   };
 }
