@@ -28,3 +28,12 @@ INSERT OR IGNORE INTO `race_clan` (`snapshot_id`, `clan_tag`, `name`, `fame`, `d
 INSERT OR IGNORE INTO `race_participant` (`snapshot_id`, `tag`, `fame`, `decks_used_today`, `decks_used`) VALUES (1, '#PQL0002L', 0, 0, 0);
 INSERT OR IGNORE INTO `finished_race` (`id`, `season_id`, `section_index`, `finished_at`, `trophy_change`) VALUES (1, 130, 0, '2026-11-30T09:44:10.000Z', 20);
 INSERT OR IGNORE INTO `finished_race_clan` (`race_id`, `rank`, `clan_tag`, `name`, `fame`) VALUES (1, 1, '#PQL00002', 'Test Clan 01', 10000);
+
+-- Today screen (F3): ranking records either side of midnight UK time, the names of cards used in the
+-- battle above, a made-up headline and the runs the screen takes its fetch times from.
+INSERT OR IGNORE INTO `clan_ranking` (`clan_tag`, `fetched_at`, `rank`, `clans_listed`) VALUES ('#PQL00002', '2026-12-03T23:45:02.000Z', 121, 999);
+INSERT OR IGNORE INTO `clan_ranking` (`clan_tag`, `fetched_at`, `rank`, `clans_listed`) VALUES ('#PQL00002', '2026-12-04T09:45:02.000Z', 119, 999);
+INSERT OR IGNORE INTO `card` (`id`, `name`) VALUES (26000000, 'Knight'), (26000014, 'Musketeer'), (26000021, 'Hog Rider'), (27000000, 'Cannon'), (28000000, 'Fireball');
+INSERT OR IGNORE INTO `headline` (`id`, `title`, `published_on`, `link`) VALUES (1, 'Test headline: season update', '2026-12-01', 'https://supercell.com/en/games/clashroyale/blog/');
+INSERT OR IGNORE INTO `sync_run` (`id`, `kind`, `scheduled_time`, `started_at`, `finished_at`, `outcome`, `include_profile`, `battles_fetched`, `battles_new`) VALUES (1, 'battle-sync', '2026-12-04T10:00:00.000Z', '2026-12-04T10:00:01.000Z', '2026-12-04T10:00:02.000Z', 'success', 1, 1, 1);
+INSERT OR IGNORE INTO `sync_run` (`id`, `kind`, `scheduled_time`, `started_at`, `finished_at`, `outcome`, `include_profile`) VALUES (2, 'news-sync', '2026-12-04T09:15:00.000Z', '2026-12-04T09:15:01.000Z', '2026-12-04T09:15:02.000Z', 'success', 0);

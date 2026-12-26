@@ -1,6 +1,7 @@
 // Raw and quarantined responses (FR-009, FR-018, constitution IV). Only this module writes them
 // and only replay.ts reads them (test/architecture/raw-access.test.ts). Bodies are stored gzip and
 // are never logged, returned by a route or attached to an Error.
+import type { ENDPOINTS } from "../db/schema";
 import { MAX_RESPONSE_BYTES, type ValidationIssue } from "./client";
 
 /** Bump in a fix PR to make replay re-parse kept raw responses (research.md R6). */
@@ -20,9 +21,8 @@ export class RawResponseTooLargeError extends Error {
   }
 }
 
-/** Endpoints kept raw or quarantined: F1's two and F2's four (db/schema.ts ENDPOINTS). */
-export type Endpoint =
-  "battlelog" | "player" | "clan" | "members" | "currentriverrace" | "riverracelog";
+/** Endpoints kept raw or quarantined (db/schema.ts ENDPOINTS). */
+export type Endpoint = (typeof ENDPOINTS)[number];
 
 /** What was fetched: the endpoint and the normalised tag. */
 export interface ResponseRef {

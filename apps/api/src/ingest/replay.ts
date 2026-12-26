@@ -136,6 +136,10 @@ async function storeResponse(
       await storeFinishedRaces(db, normaliseRaceLog(result.data, row.tag));
       return none;
     }
+    // Nothing keeps these yet: their jobs add the replay (specs/003-today-screen T013, T015).
+    case "clanrankings":
+    case "cards":
+      return null;
   }
 }
 
