@@ -52,6 +52,15 @@ export function deckViewBody(changes: Partial<DeckView> = {}): DeckView {
       { mode: "war", ...needs },
       { mode: "other", ...needs },
     ],
+    coverage: {
+      battles: 9,
+      claim: "battles",
+      unclassified: [],
+      items: (
+        ["hitsAir", "smallSpell", "secondSpell", "winCondition", "tankKiller", "building"] as const
+      ).map((item) => ({ item, status: "met", have: 1, need: 1, cards: [] })),
+    },
+    elixir: { average: 3, leftOut: [], battles: 9, claim: "battles", sample: null, topPlayers: [] },
     ...EMPTY,
     ...changes,
   };

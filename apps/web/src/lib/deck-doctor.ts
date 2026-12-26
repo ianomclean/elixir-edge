@@ -42,7 +42,7 @@ export const isOverview = (body: unknown): body is Overview =>
 export const deckUrl = (deck: string) => `${OVERVIEW_URL}/decks/${encodeURIComponent(deck)}`;
 
 export const isDeckView = (body: unknown): body is DeckView =>
-  hasFields(body, ["cards", "range", "modes", ...BOTH]);
+  hasFields(body, ["cards", "range", "modes", "coverage", "elixir", ...BOTH]);
 
 export const MODES: Record<Mode["mode"], string> = {
   ladder_pol: "Ladder or Path of Legends",

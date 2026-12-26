@@ -18,6 +18,8 @@ import { useApi, type ApiState } from "@/lib/use-api";
 import { LoadFailed } from "../LoadFailed";
 import { ArchetypesPanel } from "./ArchetypesPanel";
 import { CardsPanel } from "./CardsPanel";
+import { CoveragePanel } from "./CoveragePanel";
+import { ElixirPanel } from "./ElixirPanel";
 import { ModesPanel } from "./ModesPanel";
 import { DeckContext, Sample } from "./Sample";
 
@@ -95,11 +97,13 @@ function OneDeck({ deck }: { deck: string }) {
   const { state, retry } = useApi(deckUrl(deck), isDeckView);
   return (
     <Loading state={state} retry={retry}>
-      {({ cards, range, modes, cardsYouLoseTo, archetypes }) => (
+      {({ cards, range, modes, coverage, elixir, cardsYouLoseTo, archetypes }) => (
         <>
           <p className="font-semibold">{cardNames(cards)}</p>
           <RangeText range={range} />
           <ModesPanel modes={modes} />
+          <CoveragePanel coverage={coverage} />
+          <ElixirPanel elixir={elixir} />
           <CardsPanel cards={cardsYouLoseTo} />
           <ArchetypesPanel archetypes={archetypes} />
         </>
