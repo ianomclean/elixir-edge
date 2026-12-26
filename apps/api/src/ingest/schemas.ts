@@ -9,7 +9,7 @@ const CardSchema = z.looseObject({
   name: z.string(),
   id: z.number().int(),
   rarity: z.string(),
-  elixirCost: z.number().int().optional(),
+  elixirCost: z.number().int().min(0).optional(),
 });
 
 const PlayerCardSchema = CardSchema.extend({
