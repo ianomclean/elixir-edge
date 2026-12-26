@@ -63,6 +63,8 @@ describe("what beats the owner, over stored battles", () => {
       { type: "boatBattle", result: "loss", opponents },
       { type: "2v2", result: "loss", teammate: true, opponents: [deck(HOG), deck(HOG)] },
     ]);
-    expect(await overview()).toEqual(before);
+    // Only the time pattern counts every battle (FR-004).
+    const time = { status: "too_few", battles: 7, needed: 20 };
+    expect(await overview()).toEqual({ ...before, time });
   });
 });

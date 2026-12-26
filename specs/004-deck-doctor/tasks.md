@@ -98,7 +98,7 @@ means `apps/web/`.
 ## Phase 9: Polish & Cross-Cutting Concerns
 
 - [x] T024 [P] Write `docs/runbooks/deck-doctor.md` (the job, its check and secret, the card-role list) and update `docs/architecture/threat-model.md` and the Cron row of `docs/architecture/README.md`. Test first: none (docs)
-- [ ] T025 Add `e2e/deck-doctor.spec.ts` (axe, 360 px, load time, links to evidence), the F4 budget in `api/test/ingest/budget.test.ts`, and `api/test/deck-doctor/scale.test.ts` and `privacy.test.ts` (rows read and time at 5,000 battles, no name or tag stored or sent); run quickstart.md §1. Test first: these are the tests (FR-026; SC-002, SC-005, SC-006, SC-007, SC-009)
+- [x] T025 Add `e2e/deck-doctor.spec.ts` (axe, 360 px, load time, links to evidence), the F4 budget in `api/test/ingest/budget.test.ts`, and `api/test/deck-doctor/scale.test.ts` and `privacy.test.ts` (rows read and time at 5,000 battles, no name or tag stored or sent); run quickstart.md §1. Test first: these are the tests (FR-026; SC-002, SC-005, SC-006, SC-007, SC-009)
 
 ---
 
