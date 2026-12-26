@@ -6,6 +6,7 @@ import {
   type TodayState,
 } from "@/lib/use-today";
 import { DayRecord, Trophies } from "./DayPanel";
+import { HeadlinePanel } from "./HeadlinePanel";
 import { LastBattlesPanel } from "./LastBattlesPanel";
 import { NemesisPanel } from "./NemesisPanel";
 import { Panel, PanelBody, type PanelData } from "./Panel";
@@ -23,7 +24,6 @@ function panelData<P extends PanelName>(state: TodayState, name: P): PanelData<T
 export function TodayScreen() {
   const { state, retry } = useToday();
   const now = useServerNow(state);
-  const nothing = () => null;
 
   return (
     <div className="flex flex-col gap-4">
@@ -74,7 +74,7 @@ export function TodayScreen() {
       </Panel>
       <Panel title="Latest news">
         <PanelBody data={panelData(state, "headline")} now={now} empty="No headline yet.">
-          {nothing}
+          {(headline) => <HeadlinePanel headline={headline} />}
         </PanelBody>
       </Panel>
     </div>

@@ -11,7 +11,7 @@ import {
 import type { Env } from "../env";
 import { normaliseTag } from "../ingest/client";
 import { TodaySchema, type PanelName, type Today } from "./contract";
-import { isStale, SYNC_WINDOW_MS } from "./freshness";
+import { isStale, NEWS_WINDOW_MS, SYNC_WINDOW_MS } from "./freshness";
 import { racePosition, type RacingClan } from "./race-position";
 import { rankMovement } from "./rank-movement";
 import { isBaseline, ukMidnight } from "./uk-time";
@@ -32,8 +32,6 @@ export interface TodayContext {
 export type PanelLoaders = {
   [P in PanelName]: (ctx: TodayContext) => Promise<Today[P]>;
 };
-
-const noData = () => Promise.resolve({ status: "no_data" as const });
 
 /** Fetch time and out-of-date mark for data from the game API's jobs. */
 const synced = (ctx: TodayContext, fetchedAt: string) => ({
@@ -280,6 +278,28 @@ async function ukRank(ctx: TodayContext): Promise<Today["ukRank"]> {
   return { status: "ok", rank, clansListed, movement, ...fetched };
 }
 
+/**
+ * The newest official headline (FR-017). It is as fresh as the last news run that read one; a post
+ * itself may be weeks old.
+ */
+async function headline(ctx: TodayContext): Promise<Today["headline"]> {
+  const [post, run] = await Promise.all([
+    ctx.db
+      .prepare("SELECT title, published_on AS publishedOn, link FROM headline")
+      .first<{ title: string; publishedOn: string; link: string }>(),
+    ctx.db
+      .prepare(
+        `SELECT 1 AS found FROM sync_run
+         WHERE kind = 'news-sync' AND outcome = 'success' AND started_at >= ?
+         ORDER BY started_at DESC LIMIT 1`,
+      )
+      .bind(new Date(ctx.now.getTime() - NEWS_WINDOW_MS).toISOString())
+      .first<{ found: number }>(),
+  ]);
+  if (!post) return { status: "no_data" };
+  return { status: "ok", ...post, stale: run === null };
+}
+
 const LOADERS: PanelLoaders = {
   war,
   race,
@@ -288,7 +308,7 @@ const LOADERS: PanelLoaders = {
   lastBattles,
   nemesis,
   ukRank,
-  headline: noData,
+  headline,
 };
 
 /** Every panel at `now`. Tests replace single loaders. */
