@@ -25,7 +25,7 @@ means `apps/web/`.
 ## Phase 1: Setup (Shared Infrastructure)
 
 - [x] T001 [P] Add the optional secrets `HC_CLAN_RANKING_SYNC_URL`, `HC_CARD_LIST_SYNC_URL` and `HC_NEWS_SYNC_URL` and the F3 message interfaces (contracts/sync-jobs.md) to `api/src/env.ts`; name the secrets in `docs/architecture/README.md`. Test first: `api/test/env.test.ts`: none of the three is set in tests (FR-019)
-- [ ] T002 [P] Add the synthetic fixture `api/test/fixtures/clanrankings.json`, built by `api/test/fixtures/build-f3-fixtures.ts`, and `api/test/support/f3.ts` with helpers for ranking lists of any length and for storing owner battles, profile and race snapshots. Test first: `api/test/fixtures/fixtures.test.ts` lists it and finds only synthetic tags and names (FR-018)
+- [x] T002 [P] Add the synthetic fixture `api/test/fixtures/clanrankings.json`, built by `api/test/fixtures/build-f3-fixtures.ts`, and `api/test/support/f3.ts` with helpers for ranking lists of any length and for storing owner battles, profile and race snapshots. Test first: `api/test/fixtures/fixtures.test.ts` lists it and finds only synthetic tags and names (FR-018)
 
 ## Phase 2: Foundational (Blocking Prerequisites)
 

@@ -1,0 +1,82 @@
+{
+  "items": [
+    {
+      "tag": "#PQLR00",
+      "name": "Test Clan 60",
+      "rank": 1,
+      "previousRank": 1,
+      "location": {
+        "id": 57000248,
+        "name": "United Kingdom",
+        "isCountry": true,
+        "countryCode": "GB"
+      },
+      "clanScore": 152000,
+      "members": 50,
+      "badgeId": 16000043
+    },
+    {
+      "tag": "#PQLR02",
+      "name": "Test Clan 61",
+      "rank": 2,
+      "previousRank": 2,
+      "location": {
+        "id": 57000248,
+        "name": "United Kingdom",
+        "isCountry": true,
+        "countryCode": "GB"
+      },
+      "clanScore": 149500,
+      "members": 49,
+      "badgeId": 16000044
+    },
+    {
+      "tag": "#PQL00002",
+      "name": "Test Clan 01",
+      "rank": 3,
+      "previousRank": 3,
+      "location": {
+        "id": 57000248,
+        "name": "United Kingdom",
+        "isCountry": true,
+        "countryCode": "GB"
+      },
+      "clanScore": 138419,
+      "members": 48,
+      "badgeId": 16000045
+    },
+    {
+      "tag": "#PQLR08",
+      "name": "Test Clan 63",
+      "rank": 4,
+      "previousRank": 4,
+      "location": {
+        "id": 57000248,
+        "name": "United Kingdom",
+        "isCountry": true,
+        "countryCode": "GB"
+      },
+      "clanScore": 121300,
+      "members": 47,
+      "badgeId": 16000046
+    },
+    {
+      "tag": "#PQLR09",
+      "name": "Test Clan 64",
+      "rank": 5,
+      "previousRank": 5,
+      "location": {
+        "id": 57000248,
+        "name": "United Kingdom",
+        "isCountry": true,
+        "countryCode": "GB"
+      },
+      "clanScore": 98750,
+      "members": 46,
+      "badgeId": 16000047
+    }
+  ],
+  "paging": {
+    "cursors": {}
+  }
+}
