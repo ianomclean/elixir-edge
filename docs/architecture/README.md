@@ -85,7 +85,7 @@ The seed is data only (INSERT, INSERT OR REPLACE/IGNORE, DELETE FROM), and every
 | `top_deck_sample` | `sampled_at` + `batch` PK, `players_read` | How many top players' logs a sample read (F4). Batch 0 is the latest complete sample; batches from 1 are of one being collected |
 | `top_deck_win_condition` | `sampled_at` + `batch` + `card_id` PK, `decks`, `average_elixir` | Sampled decks using each win condition and their average elixir (F4). No player's tag, name or deck |
 
-Full rules: [specs/001-battle-sync/data-model.md](../../specs/001-battle-sync/data-model.md), [specs/002-clan-river-race-sync/data-model.md](../../specs/002-clan-river-race-sync/data-model.md) and [specs/003-today-screen/data-model.md](../../specs/003-today-screen/data-model.md).
+Full rules: [specs/001-battle-sync/data-model.md](../../specs/001-battle-sync/data-model.md), [specs/002-clan-river-race-sync/data-model.md](../../specs/002-clan-river-race-sync/data-model.md), [specs/003-today-screen/data-model.md](../../specs/003-today-screen/data-model.md) and [specs/004-deck-doctor/data-model.md](../../specs/004-deck-doctor/data-model.md).
 
 ## API
 
@@ -95,6 +95,7 @@ Full rules: [specs/001-battle-sync/data-model.md](../../specs/001-battle-sync/da
 | `GET /api/monitoring/config` | `200 {"enabled": true\|false}`: whether `SENTRY_DSN` is set. Never the DSN |
 | `POST /api/monitoring/tunnel` | The web app's Sentry envelopes. Keeps only error events, scrubs them (`src/monitoring/sentry.ts`: no user, IP, request, breadcrumbs or tags), sets the Worker's DSN and forwards them. `404` without `SENTRY_DSN`; `403 {"error":"forbidden"}` from another site (see step 3 below) |
 | `GET /api/today` | `200` with every panel of the Today screen, each with its own `status` (`no_data` and `error` included), so one failing panel never hides the others. Reads D1 only. Holds no player's name or tag. [Contract](../../specs/003-today-screen/contracts/today-api.md); schema in `apps/api/src/today/contract.ts`, from which `apps/api/openapi.json` is generated (`pnpm --filter @elixir-edge/api openapi`) |
+| `GET /api/deck-doctor` | `200` with the deck doctor over every deck the owner has played. A figure below its minimum sample is sent only as how many battles there are and are needed. Reads D1 only. Holds no player's name or tag. [Contract](../../specs/004-deck-doctor/contracts/deck-doctor-api.md); schemas in `apps/api/src/deck-doctor/contract.ts`, also in `openapi.json` |
 | Any other `/api/*` | `404 {"error": "not_found"}` |
 
 ## Request pipeline

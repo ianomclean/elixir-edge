@@ -1,0 +1,61 @@
+// Reads what the deck doctor needs from D1 (specs/004-deck-doctor research.md R1). Stored data only:
+// never the game API (FR-027).
+import type { Env } from "../env";
+import { normaliseTag } from "../ingest/client";
+import { parseBattles, type Battles } from "./records";
+import type { StoredCards } from "./views";
+
+export type DoctorEnv = Pick<Env, "DB" | "CR_PLAYER_TAG">;
+
+const EIGHT = [0, 1, 2, 3, 4, 5, 6, 7];
+const each = (sql: (path: string) => string, join: string) =>
+  EIGHT.map((i) => sql(`$[${String(i)}]`)).join(join);
+/** How far a deck's 8 cards are below their maximum levels, in total. */
+const belowMax = (side: string) =>
+  each(
+    (card) =>
+      `json_extract(${side}.cards, '${card}.maxLevel') - json_extract(${side}.cards, '${card}.level')`,
+    " + ",
+  );
+const cardIds = (side: string) => each((card) => `json_extract(${side}.cards, '${card}.id')`, ", ");
+
+/** Whether the battle has this other player: 1 or 0. */
+const has = (role: string, position: number) =>
+  `EXISTS (SELECT 1 FROM battle_player t WHERE t.battle_id = me.battle_id
+     AND t.role = '${role}' AND t.position = ${String(position)})`;
+
+/** One battle, as records.ts reads it (BattleRecord). */
+const RECORD = `json_array(
+  me.rowid, b.battle_time, b.mode_class, b.result, b.type,
+  ${cardIds("me").replaceAll(", json", " || ',' || json")} || ' ' ||
+    ${each((card) => `coalesce(substr(json_extract(me.cards, '${card}.slot'), 1, 1), '-')`, " || ")},
+  json_array_length(me.cards), ${has("teammate", 0)},
+  json_array(${cardIds("o")}), json_array_length(o.cards), ${has("opponent", 1)},
+  (${belowMax("o")}) - (${belowMax("me")}))`;
+
+/**
+ * Every battle of the owner's, a month to a row, so no value nears D1's 2 MB limit. Cards are read by
+ * fixed path: D1 counts each element json_each unpacks as a row read, ten times as many. CROSS JOIN
+ * starts from the owner's rows, as in the Today screen.
+ */
+const BATTLES = `SELECT '[' || group_concat(${RECORD}) || ']' AS records
+  FROM battle_player me
+  CROSS JOIN battle b ON b.battle_id = me.battle_id
+  CROSS JOIN battle_player o
+    ON o.battle_id = me.battle_id AND o.role = 'opponent' AND o.position = 0
+  WHERE me.role = 'owner' AND me.tag = ?
+  GROUP BY substr(b.battle_time, 1, 7)`;
+
+export async function loadBattles(env: DoctorEnv): Promise<Battles> {
+  const { results } = await env.DB.prepare(BATTLES)
+    .bind(normaliseTag(env.CR_PLAYER_TAG))
+    .all<{ records: string }>();
+  return parseBattles(results.map((r) => r.records));
+}
+
+export async function loadCards(db: D1Database): Promise<StoredCards> {
+  const { results } = await db
+    .prepare("SELECT id, name, elixir_cost AS elixirCost FROM card")
+    .all<{ id: number; name: string; elixirCost: number | null }>();
+  return new Map(results.map(({ id, name, elixirCost }) => [id, { name, elixirCost }]));
+}

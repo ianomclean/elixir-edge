@@ -77,9 +77,10 @@ export function rateCards(battles: readonly OneDeckBattle[]): CardRates {
   for (const { result, opponentCards } of battles) {
     const lost = result === "loss";
     count(overall, lost);
-    for (const id of new Set(opponentCards)) {
-      const rate = cards.get(id) ?? { battles: 0, losses: 0 };
-      cards.set(id, rate);
+    for (const [i, id] of opponentCards.entries()) {
+      if (opponentCards.indexOf(id) !== i) continue;
+      let rate = cards.get(id);
+      if (!rate) cards.set(id, (rate = { battles: 0, losses: 0 }));
       count(rate, lost);
     }
   }

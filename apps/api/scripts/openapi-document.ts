@@ -2,7 +2,17 @@
 // scripts/openapi.ts writes it to apps/api/openapi.json, which CI compares for breaking changes.
 import { z } from "zod";
 
-export function openApiDocument(today: z.ZodType) {
+export interface Contracts {
+  today: z.ZodType;
+  overview: z.ZodType;
+}
+
+const json = (schema: z.ZodType) => ({
+  "application/json": { schema: z.toJSONSchema(schema, { target: "openapi-3.0" }) },
+});
+const forbidden = { "403": { description: "No valid Access token" } };
+
+export function openApiDocument({ today, overview }: Contracts) {
   return {
     openapi: "3.0.3",
     info: { title: "Elixir Edge API", version: "0.1.0" },
@@ -14,13 +24,19 @@ export function openApiDocument(today: z.ZodType) {
           description:
             "Needs a Cloudflare Access token. Always 200: each panel's status says whether it has data.",
           responses: {
-            "200": {
-              description: "Every panel",
-              content: {
-                "application/json": { schema: z.toJSONSchema(today, { target: "openapi-3.0" }) },
-              },
-            },
-            "403": { description: "No valid Access token" },
+            "200": { description: "Every panel", content: json(today) },
+            ...forbidden,
+          },
+        },
+      },
+      "/api/deck-doctor": {
+        get: {
+          operationId: "getDeckDoctor",
+          summary: "The deck doctor over every deck the owner has played",
+          description: "Needs a Cloudflare Access token.",
+          responses: {
+            "200": { description: "All decks", content: json(overview) },
+            ...forbidden,
           },
         },
       },

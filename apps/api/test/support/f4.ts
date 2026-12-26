@@ -1,8 +1,17 @@
 // Helpers for F4 tests: owner battles with chosen decks, slots, levels, modes and times. Every tag
 // is synthetic. Nothing here calls the real API.
+import { createExecutionContext, waitOnExecutionContext } from "cloudflare:test";
 import { env } from "cloudflare:workers";
+import type { Env } from "../../src/env";
+import worker from "../../src/index";
+import { HEADER, mintToken } from "./access";
 import { OWNER_TAG } from "./f2";
 import { deck } from "./f3";
+import { syncEnv } from "./sync";
+
+interface Fetcher {
+  fetch: (request: Request, env: Env, ctx: ExecutionContext) => Promise<Response>;
+}
 
 /** A card ID, or one with a slot or a level below its maximum (default 0). */
 export type TestCard =
@@ -89,3 +98,18 @@ export async function storeDoctorBattles(battles: DoctorBattle[]): Promise<void>
 /** `n` copies of a battle. */
 export const times = (n: number, battle: DoctorBattle): DoctorBattle[] =>
   Array.from({ length: n }, () => battle);
+
+/**
+ * A deck doctor response's body, through the whole Worker with a valid Access token (mock the certs
+ * first) and the synthetic owner.
+ */
+export async function getDoctor(path: string, status = 200): Promise<unknown> {
+  const ctx = createExecutionContext();
+  const request = new Request(`https://example.com/api/deck-doctor${path}`, {
+    headers: { [HEADER]: await mintToken() },
+  });
+  const res = await (worker as unknown as Fetcher).fetch(request, syncEnv(), ctx);
+  await waitOnExecutionContext(ctx);
+  if (res.status !== status) throw new Error(`${path}: ${String(res.status)}`);
+  return res.json();
+}

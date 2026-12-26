@@ -4,18 +4,20 @@ Phase 0 of [plan.md](./plan.md).
 
 ## R1. Working the figures out on request (SC-005, SC-009, "Notes for the plan")
 
-- **Decision**: One query returns each of the owner's battles as a short text record (row number, time, mode, result, both
+- **Decision**: One query returns each of the owner's battles as a short JSON record (row number, time, mode, result, both
   decks' card IDs, level gap), joined per month into one string. The Worker parses it and pure functions do the rest.
   Nothing is stored, so FR-025 stands.
-- **Measured** in local workerd with 5,000 battles, one opponent each (a prototype query; T025 repeats it on the real code):
+- **Measured** in local workerd with 5,000 battles, one opponent each (the second on T006's code; T025's test guards it):
 
   | Approach                                  | Time    | D1 rows read |
   | ----------------------------------------- | ------- | ------------ |
   | Group and count in SQL with `json_each`   | ~200 ms | 280,000      |
-  | Compact records, cards read by fixed path | ~80 ms  | 25,000       |
+  | Compact records, cards read by fixed path | ~100 ms | 20,000       |
 
   D1 counts every element `json_each` unpacks as a row read, so counting in SQL would pass 50% of the 5 million a day at
-  about 9 loads. Parsing the stored JSON decks in the Worker (about 8 MB) would pass the 10 ms CPU limit.
+  about 9 loads. Reading the records takes the Worker about 5 ms of
+  processor time once warm, and up to about 15 ms on a first run; parsing the stored decks themselves (about 8 MB) would
+  take far more. The free plan allows 10 ms. The owner has far fewer battles than 5,000 today.
 
 - **Alternatives**: summary tables (need a change to FR-025, and are not needed).
 
@@ -89,7 +91,7 @@ Phase 0 of [plan.md](./plan.md).
 | Game API calls            | 2 + up to 150                                            | ≈ 1,110       |
 | Queue operations (10,000) | (1 + 15 + 1) × 3 = 51                                    | ≈ 10%         |
 | D1 rows written (100,000) | < 1,000                                                  | < 11%         |
-| D1 rows read (5,000,000)  | 25,000 a request at 5,000 battles: 20 requests = 500,000 | < 50%         |
+| D1 rows read (5,000,000)  | 20,000 a request at 5,000 battles: 25 requests = 500,000 | < 50%         |
 | Outbound calls (50)       | ≤ 10 API + Sentry in a batch                             | —             |
 
 The owner plays a few battles a day, so 5,000 is years away; reads fall in proportion.
