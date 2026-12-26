@@ -158,8 +158,8 @@ export async function storeRun(
   options: { outcome?: "success" | "failed"; battlesFetched?: number | null } = {},
 ): Promise<void> {
   await env.DB.prepare(
-    `INSERT INTO sync_run (kind, scheduled_time, started_at, finished_at, outcome, include_profile, battles_fetched)
-     VALUES (?1, ?2, ?2, ?2, ?3, 0, ?4)`,
+    `INSERT INTO sync_run (kind, scheduled_time, started_at, finished_at, outcome, include_profile, battles_fetched, battles_new)
+     VALUES (?1, ?2, ?2, ?2, ?3, 0, ?4, ?4)`,
   )
     .bind(kind, startedAt, options.outcome ?? "success", options.battlesFetched ?? null)
     .run();
@@ -184,5 +184,29 @@ export async function clearTodayTables(): Promise<void> {
 }
 
 /** The Today screen's panels at `now`, for the synthetic owner and clan. */
-export const todayAt = (now: string) =>
-  loadToday(syncEnv({ CR_CLAN_TAG: CLAN_TAG }), new Date(now));
+export const todayAt = (now: string, db: D1Database = env.DB) =>
+  loadToday(syncEnv({ CR_CLAN_TAG: CLAN_TAG, DB: db }), new Date(now));
+
+/** The test database, counting the rows D1 reads for `first` and `all`. */
+export function countingDb() {
+  let rows = 0;
+  const counted = (statement: D1PreparedStatement): D1PreparedStatement =>
+    new Proxy(statement, {
+      get(target, key) {
+        if (key === "bind") return (...values: unknown[]) => counted(target.bind(...values));
+        if (key !== "all" && key !== "first") return Reflect.get(target, key) as unknown;
+        return async () => {
+          const result = await target.all();
+          rows += result.meta.rows_read;
+          return key === "all" ? result : (result.results[0] ?? null);
+        };
+      },
+    });
+  const db = new Proxy(env.DB, {
+    get(target, key) {
+      if (key === "prepare") return (sql: string) => counted(target.prepare(sql));
+      return Reflect.get(target, key) as unknown;
+    },
+  });
+  return { db, rowsRead: () => rows };
+}

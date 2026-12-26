@@ -45,8 +45,8 @@ Phase 0 of [plan.md](./plan.md). F1's and F2's decisions still apply.
   partial index `battle_player_role_tag_idx`) and joins outwards with `CROSS JOIN`, which fixes SQLite's join order.
 - **Rationale**: Clanmates' battles are about 1,500 a day. Scanning 30 days of them by time would read about 90,000 rows
   per screen load; starting from the owner's rows reads a few hundred.
-- **Fetch time**: the start of the latest `battle-sync` run that read a valid battle log
-  (`battles_fetched IS NOT NULL`). `battle.stored_at` would look old whenever the owner hasn't played.
+- **Fetch time**: the start of the latest `battle-sync` run that read and stored a valid battle log
+  (`battles_new IS NOT NULL`). `battle.stored_at` would look old whenever the owner hasn't played.
 
 ## R6. Nemesis (FR-010)
 

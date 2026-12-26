@@ -7,7 +7,7 @@ import { normaliseTag } from "../ingest/client";
 import { TodaySchema, type PanelName, type Today } from "./contract";
 import { isStale, SYNC_WINDOW_MS } from "./freshness";
 import { racePosition, type RacingClan } from "./race-position";
-import { ukMidnight } from "./uk-time";
+import { isBaseline, ukMidnight } from "./uk-time";
 import { decksLeft, isWarPeriod, warDayEnd, type PeriodSnapshot } from "./war-day";
 
 export type TodayEnv = Pick<Env, "DB" | "CR_CLAN_TAG" | "CR_PLAYER_TAG">;
@@ -105,12 +105,93 @@ async function race(ctx: TodayContext): Promise<Today["race"]> {
   return { status: "ok", ...place, ...fetched };
 }
 
+/**
+ * The latest profile snapshot, and trophies compared with the last one at or before midnight UK
+ * time (FR-007). Nothing fetched since midnight means no change yet.
+ */
+async function trophies(ctx: TodayContext): Promise<Today["trophies"]> {
+  const upTo = (time: Date) =>
+    ctx.db
+      .prepare(
+        `SELECT taken_at AS takenAt, trophies FROM profile_snapshot
+         WHERE player_tag = ? AND taken_at <= ? ORDER BY taken_at DESC LIMIT 1`,
+      )
+      .bind(ctx.ownerTag(), time.toISOString())
+      .first<{ takenAt: string; trophies: number }>();
+  const [latest, before] = await Promise.all([upTo(ctx.now), upTo(ctx.midnight)]);
+  if (!latest) return { status: "no_data" };
+  const baseline = before && isBaseline(before.takenAt, ctx.midnight) ? before : null;
+  return {
+    status: "ok",
+    trophies: latest.trophies,
+    change: baseline ? latest.trophies - baseline.trophies : null,
+    ...synced(ctx, latest.takenAt),
+  };
+}
+
+/**
+ * The owner's battles. Starts from the owner's rows (battle_player_role_tag_idx) and CROSS JOIN
+ * keeps SQLite to that order: starting from battle would read every clanmate's battle (R5).
+ */
+const OWNER_BATTLES = `battle_player me CROSS JOIN battle b ON b.battle_id = me.battle_id
+  WHERE me.role = 'owner' AND me.tag = ?`;
+
+/**
+ * Fetch time of the owner's battles: the latest battle sync that stored a battle log. A battle's
+ * own time would look old whenever the owner hasn't played. Null before the first one.
+ */
+async function battlesFetched(ctx: TodayContext) {
+  const run = await ctx.db
+    .prepare(
+      `SELECT started_at AS startedAt FROM sync_run
+       WHERE kind = 'battle-sync' AND battles_new IS NOT NULL ORDER BY started_at DESC LIMIT 1`,
+    )
+    .first<{ startedAt: string }>();
+  return run && synced(ctx, run.startedAt);
+}
+
+type Result = "win" | "loss" | "draw";
+
+/** Wins, losses and draws since midnight UK time, over every type of battle (FR-008). */
+async function record(ctx: TodayContext): Promise<Today["record"]> {
+  const query = ctx.db
+    .prepare(
+      `SELECT b.result AS result, count(*) AS n FROM ${OWNER_BATTLES} AND b.battle_time >= ?
+       GROUP BY b.result`,
+    )
+    .bind(ctx.ownerTag(), ctx.midnight.toISOString());
+  const [fetched, { results }] = await Promise.all([
+    battlesFetched(ctx),
+    query.all<{ result: Result; n: number }>(),
+  ]);
+  if (!fetched) return { status: "no_data" };
+  const count = (result: Result) => results.find((r) => r.result === result)?.n ?? 0;
+  const [wins, losses, draws] = [count("win"), count("loss"), count("draw")];
+  return { status: "ok", wins, losses, draws, battles: wins + losses + draws, ...fetched };
+}
+
+/** The owner's 5 most recent battles, whatever day they were played (FR-009). */
+async function lastBattles(ctx: TodayContext): Promise<Today["lastBattles"]> {
+  const query = ctx.db
+    .prepare(
+      `SELECT b.result AS result FROM ${OWNER_BATTLES}
+       ORDER BY b.battle_time DESC, b.battle_id LIMIT 5`,
+    )
+    .bind(ctx.ownerTag());
+  const [fetched, { results }] = await Promise.all([
+    battlesFetched(ctx),
+    query.all<{ result: Result }>(),
+  ]);
+  if (!fetched) return { status: "no_data" };
+  return { status: "ok", results: results.map((r) => r.result), ...fetched };
+}
+
 const LOADERS: PanelLoaders = {
   war,
   race,
-  trophies: noData,
-  record: noData,
-  lastBattles: noData,
+  trophies,
+  record,
+  lastBattles,
   nemesis: noData,
   ukRank: noData,
   headline: noData,
