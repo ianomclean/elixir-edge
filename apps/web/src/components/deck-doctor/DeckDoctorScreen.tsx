@@ -20,8 +20,10 @@ import { ArchetypesPanel } from "./ArchetypesPanel";
 import { CardsPanel } from "./CardsPanel";
 import { CoveragePanel } from "./CoveragePanel";
 import { ElixirPanel } from "./ElixirPanel";
+import { LevelsPanel } from "./LevelsPanel";
 import { ModesPanel } from "./ModesPanel";
 import { DeckContext, Sample } from "./Sample";
+import { TimePanel } from "./TimePanel";
 
 /** A screen's data once loaded, or why there is none (FR-028: the footer is outside this). */
 export function Loading<T>({
@@ -81,12 +83,14 @@ function AllDecks() {
   const { state, retry } = useApi(OVERVIEW_URL, isOverview);
   return (
     <Loading state={state} retry={retry}>
-      {({ range, decks, cardsYouLoseTo, archetypes }) => (
+      {({ range, decks, cardsYouLoseTo, archetypes, levels, time }) => (
         <>
           <RangeText range={range} />
           <DeckList decks={decks} />
           <CardsPanel cards={cardsYouLoseTo} />
           <ArchetypesPanel archetypes={archetypes} />
+          <LevelsPanel levels={levels} />
+          <TimePanel time={time} />
         </>
       )}
     </Loading>
@@ -97,7 +101,7 @@ function OneDeck({ deck }: { deck: string }) {
   const { state, retry } = useApi(deckUrl(deck), isDeckView);
   return (
     <Loading state={state} retry={retry}>
-      {({ cards, range, modes, coverage, elixir, cardsYouLoseTo, archetypes }) => (
+      {({ cards, range, modes, coverage, elixir, cardsYouLoseTo, archetypes, levels }) => (
         <>
           <p className="font-semibold">{cardNames(cards)}</p>
           <RangeText range={range} />
@@ -106,6 +110,7 @@ function OneDeck({ deck }: { deck: string }) {
           <ElixirPanel elixir={elixir} />
           <CardsPanel cards={cardsYouLoseTo} />
           <ArchetypesPanel archetypes={archetypes} />
+          <LevelsPanel levels={levels} />
         </>
       )}
     </Loading>

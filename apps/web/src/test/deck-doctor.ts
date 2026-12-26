@@ -19,7 +19,8 @@ export const deckOf = (...first: DeckCard[]): DeckCard[] => [
 const EMPTY = {
   cardsYouLoseTo: { status: "too_few", battles: 0, needed: 6 },
   archetypes: [],
-} satisfies Partial<Overview>;
+  levels: { status: "too_few", battles: 0, needed: 10 },
+} satisfies Partial<Overview & DeckView>;
 
 export function overviewBody(changes: Partial<Overview> = {}): Overview {
   return {
@@ -37,6 +38,7 @@ export function overviewBody(changes: Partial<Overview> = {}): Overview {
       },
     ],
     ...EMPTY,
+    time: { status: "too_few", battles: 0, needed: 20 },
     ...changes,
   };
 }

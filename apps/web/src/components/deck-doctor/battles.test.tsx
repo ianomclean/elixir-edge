@@ -84,6 +84,10 @@ describe("the battles behind a claim (FR-023)", () => {
 
   it.each([
     ["mode:war", "War"],
+    ["level:under", "Your cards lower"],
+    ["hour:23", "Played 23:00 to 00:00, UK time"],
+    ["session:long", "In a sitting of 7 or more battles"],
+    ["tilt", "Straight after 3 or more losses in a row"],
     ["archetype:none", "Against decks with no listed win condition"],
   ])("titles %s", async (claim, title) => {
     await openApp(`/deck-doctor/battles?claim=${claim}`, evidence({ claim, card: null }));
