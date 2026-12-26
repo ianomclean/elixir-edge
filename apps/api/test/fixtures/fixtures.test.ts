@@ -25,6 +25,13 @@ const F2_FIXTURES = [
 // F3 (specs/003-today-screen tasks.md T002), built by build-f3-fixtures.ts.
 const F3_FIXTURES = ["clanrankings.json"];
 
+// F4 (specs/004-deck-doctor tasks.md T002), built by build-f4-fixtures.ts.
+const F4_FIXTURES = [
+  "pathoflegend-uk.json",
+  "pathoflegend-global.json",
+  "battlelog-top-player.json",
+];
+
 const TAG_LIKE = /(?:#|%23)[0-9A-Z]{3,}/gi;
 const SYNTHETIC_TAG = /^(?:#|%23)PQL[0289PYLQGRJCUV]+$/;
 const SYNTHETIC_NAME = /^Test (?:Player \d{3}|Clan \d{2})$/;
@@ -64,6 +71,11 @@ describe("recorded fixtures (apps/api/test/fixtures)", () => {
   it("include the F3 fixtures", () => {
     const names = Object.keys(files).map((path) => path.replace("./", ""));
     expect(names).toEqual(expect.arrayContaining(F3_FIXTURES));
+  });
+
+  it("include the F4 fixtures", () => {
+    const names = Object.keys(files).map((path) => path.replace("./", ""));
+    expect(names).toEqual(expect.arrayContaining(F4_FIXTURES));
   });
 
   it.each(Object.entries(files))("%s holds only synthetic tags and names", (_path, text) => {
@@ -147,6 +159,17 @@ describe("the F3 clan ranking fixture", () => {
     };
     expect(items.map((c) => c.rank)).toEqual([1, 2, 3, 4, 5]);
     expect(items[2]?.tag).toBe("#PQL00002");
+  });
+});
+
+describe("the F4 ranking fixtures", () => {
+  it("share two players, so a sample must read each once", () => {
+    const tags = (name: string) =>
+      (JSON.parse(files[`./${name}`] ?? "null") as { items: { tag: string }[] }).items.map(
+        (p) => p.tag,
+      );
+    const uk = tags("pathoflegend-uk.json");
+    expect(tags("pathoflegend-global.json").filter((t) => uk.includes(t))).toHaveLength(2);
   });
 });
 

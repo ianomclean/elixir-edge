@@ -25,7 +25,7 @@ means `apps/web/`.
 ## Phase 1: Setup (Shared Infrastructure)
 
 - [x] T001 [P] Add the optional secret `HC_TOP_DECK_SAMPLE_URL` and the three message interfaces (contracts/top-deck-job.md) to `api/src/env.ts`; name the secret in `docs/architecture/README.md`. Test first: `api/test/env.test.ts`: it is not set in tests (FR-022)
-- [ ] T002 [P] Add synthetic UK and global ranking fixtures and top players' battle logs to `api/test/fixtures/`, built by `api/test/fixtures/build-f4-fixtures.ts`, and `api/test/support/f4.ts` with helpers for storing battles with chosen decks, slots, levels, modes and times. Test first: `api/test/fixtures/fixtures.test.ts` lists them and finds only synthetic tags and names (FR-024)
+- [x] T002 [P] Add synthetic UK and global ranking fixtures and top players' battle logs to `api/test/fixtures/`, built by `api/test/fixtures/build-f4-fixtures.ts`, and `api/test/support/f4.ts` with helpers for storing battles with chosen decks, slots, levels, modes and times. Test first: `api/test/fixtures/fixtures.test.ts` lists them and finds only synthetic tags and names (FR-024)
 
 ## Phase 2: Foundational (Blocking Prerequisites)
 

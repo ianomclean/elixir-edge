@@ -1,0 +1,35 @@
+{
+  "items": [
+    {
+      "tag": "#PQL0008C",
+      "name": "Test Player 300",
+      "expLevel": 60,
+      "eloRating": 3400,
+      "rank": 1
+    },
+    {
+      "tag": "#PQL0008Q",
+      "name": "Test Player 301",
+      "expLevel": 61,
+      "eloRating": 3399,
+      "rank": 2
+    },
+    {
+      "tag": "#PQL0008U",
+      "name": "Test Player 302",
+      "expLevel": 62,
+      "eloRating": 3398,
+      "rank": 3
+    },
+    {
+      "tag": "#PQL0008R",
+      "name": "Test Player 303",
+      "expLevel": 63,
+      "eloRating": 3397,
+      "rank": 4
+    }
+  ],
+  "paging": {
+    "cursors": {}
+  }
+}

@@ -1,0 +1,459 @@
+[
+  {
+    "type": "PvP",
+    "battleTime": "20261209T120000.000Z",
+    "gameMode": {
+      "id": 72000464,
+      "name": "Ranked1v1_NewArena2"
+    },
+    "team": [
+      {
+        "tag": "#PQL0008Q",
+        "name": "Test Player 300",
+        "crowns": 1,
+        "cards": [
+          {
+            "name": "Balloon",
+            "id": 26000006,
+            "level": 14,
+            "maxLevel": 16,
+            "rarity": "common",
+            "elixirCost": 5
+          },
+          {
+            "name": "Lava Hound",
+            "id": 26000029,
+            "level": 14,
+            "maxLevel": 16,
+            "rarity": "common",
+            "elixirCost": 7
+          },
+          {
+            "name": "Mega Minion",
+            "id": 26000039,
+            "level": 14,
+            "maxLevel": 16,
+            "rarity": "common",
+            "elixirCost": 3
+          },
+          {
+            "name": "Baby Dragon",
+            "id": 26000015,
+            "level": 14,
+            "maxLevel": 16,
+            "rarity": "common",
+            "elixirCost": 4
+          },
+          {
+            "name": "Guards",
+            "id": 26000025,
+            "level": 14,
+            "maxLevel": 16,
+            "rarity": "common",
+            "elixirCost": 3
+          },
+          {
+            "name": "Tombstone",
+            "id": 27000009,
+            "level": 14,
+            "maxLevel": 16,
+            "rarity": "common",
+            "elixirCost": 3
+          },
+          {
+            "name": "Arrows",
+            "id": 28000001,
+            "level": 14,
+            "maxLevel": 16,
+            "rarity": "common",
+            "elixirCost": 3
+          },
+          {
+            "name": "Mirror",
+            "id": 28000006,
+            "level": 14,
+            "maxLevel": 16,
+            "rarity": "common"
+          }
+        ]
+      }
+    ],
+    "opponent": [
+      {
+        "tag": "#PQL0008U",
+        "name": "Test Player 302",
+        "crowns": 0,
+        "cards": [
+          {
+            "name": "Balloon",
+            "id": 26000006,
+            "level": 14,
+            "maxLevel": 16,
+            "rarity": "common",
+            "elixirCost": 5
+          },
+          {
+            "name": "Lava Hound",
+            "id": 26000029,
+            "level": 14,
+            "maxLevel": 16,
+            "rarity": "common",
+            "elixirCost": 7
+          },
+          {
+            "name": "Mega Minion",
+            "id": 26000039,
+            "level": 14,
+            "maxLevel": 16,
+            "rarity": "common",
+            "elixirCost": 3
+          },
+          {
+            "name": "Baby Dragon",
+            "id": 26000015,
+            "level": 14,
+            "maxLevel": 16,
+            "rarity": "common",
+            "elixirCost": 4
+          },
+          {
+            "name": "Guards",
+            "id": 26000025,
+            "level": 14,
+            "maxLevel": 16,
+            "rarity": "common",
+            "elixirCost": 3
+          },
+          {
+            "name": "Tombstone",
+            "id": 27000009,
+            "level": 14,
+            "maxLevel": 16,
+            "rarity": "common",
+            "elixirCost": 3
+          },
+          {
+            "name": "Arrows",
+            "id": 28000001,
+            "level": 14,
+            "maxLevel": 16,
+            "rarity": "common",
+            "elixirCost": 3
+          },
+          {
+            "name": "Mirror",
+            "id": 28000006,
+            "level": 14,
+            "maxLevel": 16,
+            "rarity": "common"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "type": "pathOfLegend",
+    "battleTime": "20261209T110000.000Z",
+    "gameMode": {
+      "id": 72000464,
+      "name": "Ranked1v1_NewArena2"
+    },
+    "team": [
+      {
+        "tag": "#PQL0008Q",
+        "name": "Test Player 300",
+        "crowns": 1,
+        "cards": [
+          {
+            "name": "Hog Rider",
+            "id": 26000021,
+            "level": 14,
+            "maxLevel": 16,
+            "rarity": "common",
+            "elixirCost": 4
+          },
+          {
+            "name": "Musketeer",
+            "id": 26000014,
+            "level": 14,
+            "maxLevel": 16,
+            "rarity": "common",
+            "elixirCost": 4
+          },
+          {
+            "name": "Skeletons",
+            "id": 26000010,
+            "level": 14,
+            "maxLevel": 16,
+            "rarity": "common",
+            "elixirCost": 1
+          },
+          {
+            "name": "Ice Spirit",
+            "id": 26000030,
+            "level": 14,
+            "maxLevel": 16,
+            "rarity": "common",
+            "elixirCost": 1
+          },
+          {
+            "name": "Ice Golem",
+            "id": 26000038,
+            "level": 14,
+            "maxLevel": 16,
+            "rarity": "common",
+            "elixirCost": 2
+          },
+          {
+            "name": "Cannon",
+            "id": 27000000,
+            "level": 14,
+            "maxLevel": 16,
+            "rarity": "common",
+            "elixirCost": 3
+          },
+          {
+            "name": "Fireball",
+            "id": 28000000,
+            "level": 14,
+            "maxLevel": 16,
+            "rarity": "common",
+            "elixirCost": 4
+          },
+          {
+            "name": "The Log",
+            "id": 28000011,
+            "level": 14,
+            "maxLevel": 16,
+            "rarity": "common",
+            "elixirCost": 2
+          }
+        ]
+      }
+    ],
+    "opponent": [
+      {
+        "tag": "#PQL0008U",
+        "name": "Test Player 302",
+        "crowns": 0,
+        "cards": [
+          {
+            "name": "Balloon",
+            "id": 26000006,
+            "level": 14,
+            "maxLevel": 16,
+            "rarity": "common",
+            "elixirCost": 5
+          },
+          {
+            "name": "Lava Hound",
+            "id": 26000029,
+            "level": 14,
+            "maxLevel": 16,
+            "rarity": "common",
+            "elixirCost": 7
+          },
+          {
+            "name": "Mega Minion",
+            "id": 26000039,
+            "level": 14,
+            "maxLevel": 16,
+            "rarity": "common",
+            "elixirCost": 3
+          },
+          {
+            "name": "Baby Dragon",
+            "id": 26000015,
+            "level": 14,
+            "maxLevel": 16,
+            "rarity": "common",
+            "elixirCost": 4
+          },
+          {
+            "name": "Guards",
+            "id": 26000025,
+            "level": 14,
+            "maxLevel": 16,
+            "rarity": "common",
+            "elixirCost": 3
+          },
+          {
+            "name": "Tombstone",
+            "id": 27000009,
+            "level": 14,
+            "maxLevel": 16,
+            "rarity": "common",
+            "elixirCost": 3
+          },
+          {
+            "name": "Arrows",
+            "id": 28000001,
+            "level": 14,
+            "maxLevel": 16,
+            "rarity": "common",
+            "elixirCost": 3
+          },
+          {
+            "name": "Mirror",
+            "id": 28000006,
+            "level": 14,
+            "maxLevel": 16,
+            "rarity": "common"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "type": "pathOfLegend",
+    "battleTime": "20261209T100000.000Z",
+    "gameMode": {
+      "id": 72000464,
+      "name": "Ranked1v1_NewArena2"
+    },
+    "team": [
+      {
+        "tag": "#PQL0008Q",
+        "name": "Test Player 300",
+        "crowns": 1,
+        "cards": [
+          {
+            "name": "Balloon",
+            "id": 26000006,
+            "level": 14,
+            "maxLevel": 16,
+            "rarity": "common",
+            "elixirCost": 5
+          },
+          {
+            "name": "Lava Hound",
+            "id": 26000029,
+            "level": 14,
+            "maxLevel": 16,
+            "rarity": "common",
+            "elixirCost": 7
+          },
+          {
+            "name": "Mega Minion",
+            "id": 26000039,
+            "level": 14,
+            "maxLevel": 16,
+            "rarity": "common",
+            "elixirCost": 3
+          },
+          {
+            "name": "Baby Dragon",
+            "id": 26000015,
+            "level": 14,
+            "maxLevel": 16,
+            "rarity": "common",
+            "elixirCost": 4
+          },
+          {
+            "name": "Guards",
+            "id": 26000025,
+            "level": 14,
+            "maxLevel": 16,
+            "rarity": "common",
+            "elixirCost": 3
+          },
+          {
+            "name": "Tombstone",
+            "id": 27000009,
+            "level": 14,
+            "maxLevel": 16,
+            "rarity": "common",
+            "elixirCost": 3
+          },
+          {
+            "name": "Arrows",
+            "id": 28000001,
+            "level": 14,
+            "maxLevel": 16,
+            "rarity": "common",
+            "elixirCost": 3
+          },
+          {
+            "name": "Mirror",
+            "id": 28000006,
+            "level": 14,
+            "maxLevel": 16,
+            "rarity": "common"
+          }
+        ]
+      }
+    ],
+    "opponent": [
+      {
+        "tag": "#PQL0008U",
+        "name": "Test Player 302",
+        "crowns": 0,
+        "cards": [
+          {
+            "name": "Balloon",
+            "id": 26000006,
+            "level": 14,
+            "maxLevel": 16,
+            "rarity": "common",
+            "elixirCost": 5
+          },
+          {
+            "name": "Lava Hound",
+            "id": 26000029,
+            "level": 14,
+            "maxLevel": 16,
+            "rarity": "common",
+            "elixirCost": 7
+          },
+          {
+            "name": "Mega Minion",
+            "id": 26000039,
+            "level": 14,
+            "maxLevel": 16,
+            "rarity": "common",
+            "elixirCost": 3
+          },
+          {
+            "name": "Baby Dragon",
+            "id": 26000015,
+            "level": 14,
+            "maxLevel": 16,
+            "rarity": "common",
+            "elixirCost": 4
+          },
+          {
+            "name": "Guards",
+            "id": 26000025,
+            "level": 14,
+            "maxLevel": 16,
+            "rarity": "common",
+            "elixirCost": 3
+          },
+          {
+            "name": "Tombstone",
+            "id": 27000009,
+            "level": 14,
+            "maxLevel": 16,
+            "rarity": "common",
+            "elixirCost": 3
+          },
+          {
+            "name": "Arrows",
+            "id": 28000001,
+            "level": 14,
+            "maxLevel": 16,
+            "rarity": "common",
+            "elixirCost": 3
+          },
+          {
+            "name": "Mirror",
+            "id": 28000006,
+            "level": 14,
+            "maxLevel": 16,
+            "rarity": "common"
+          }
+        ]
+      }
+    ]
+  }
+]
