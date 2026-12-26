@@ -63,7 +63,8 @@ describe("the Deck doctor screen", () => {
   it("shows no figure before the first battle", async () => {
     await openApp("/deck-doctor", overviewBody({ range: null, decks: [] }));
     expect(screen.getByText("No battles to work from yet.")).toBeTruthy();
-    expect(screen.getByRole("main").textContent).not.toMatch(/\d/);
+    expect(panel("Your decks").text()).toContain("No decks yet");
+    expect(screen.getByRole("main").textContent).not.toMatch(/%|n=/);
   });
 
   it("has a page title of its own, without trademarks (FR-028)", async () => {

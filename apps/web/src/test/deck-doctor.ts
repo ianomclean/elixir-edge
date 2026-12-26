@@ -15,6 +15,12 @@ export const deckOf = (...first: DeckCard[]): DeckCard[] => [
   })),
 ];
 
+/** The panels of both views, with nothing to show. */
+const EMPTY = {
+  cardsYouLoseTo: { status: "too_few", battles: 0, needed: 6 },
+  archetypes: [],
+} satisfies Partial<Overview>;
+
 export function overviewBody(changes: Partial<Overview> = {}): Overview {
   return {
     range: { battles: 12, from: "2026-06-30T23:30:00.000Z", to: "2026-12-09T12:00:00.000Z" },
@@ -30,6 +36,7 @@ export function overviewBody(changes: Partial<Overview> = {}): Overview {
         elixir: { average: 3.125, leftOut: [] },
       },
     ],
+    ...EMPTY,
     ...changes,
   };
 }
@@ -45,6 +52,7 @@ export function deckViewBody(changes: Partial<DeckView> = {}): DeckView {
       { mode: "war", ...needs },
       { mode: "other", ...needs },
     ],
+    ...EMPTY,
     ...changes,
   };
 }

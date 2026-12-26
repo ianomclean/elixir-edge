@@ -18,12 +18,16 @@ export const OVERVIEW_URL = "/api/deck-doctor";
 
 export const deckHref = (deck: string) => `${DECK_DOCTOR_PATH}?deck=${encodeURIComponent(deck)}`;
 
-export const isOverview = (body: unknown): body is Overview => hasFields(body, ["range", "decks"]);
+/** In both views. */
+const BOTH = ["cardsYouLoseTo", "archetypes"];
+
+export const isOverview = (body: unknown): body is Overview =>
+  hasFields(body, ["range", "decks", ...BOTH]);
 
 export const deckUrl = (deck: string) => `${OVERVIEW_URL}/decks/${encodeURIComponent(deck)}`;
 
 export const isDeckView = (body: unknown): body is DeckView =>
-  hasFields(body, ["cards", "range", "modes"]);
+  hasFields(body, ["cards", "range", "modes", ...BOTH]);
 
 export const MODES: Record<Mode["mode"], string> = {
   ladder_pol: "Ladder or Path of Legends",

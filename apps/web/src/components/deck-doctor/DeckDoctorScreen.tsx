@@ -16,6 +16,8 @@ import {
 import { ukLongDate } from "@/lib/format";
 import { useApi, type ApiState } from "@/lib/use-api";
 import { LoadFailed } from "../LoadFailed";
+import { ArchetypesPanel } from "./ArchetypesPanel";
+import { CardsPanel } from "./CardsPanel";
 import { ModesPanel } from "./ModesPanel";
 
 /** A screen's data once loaded, or why there is none (FR-028: the footer is outside this). */
@@ -73,10 +75,12 @@ function AllDecks() {
   const { state, retry } = useApi(OVERVIEW_URL, isOverview);
   return (
     <Loading state={state} retry={retry}>
-      {({ range, decks }) => (
+      {({ range, decks, cardsYouLoseTo, archetypes }) => (
         <>
           <RangeText range={range} />
           <DeckList decks={decks} />
+          <CardsPanel cards={cardsYouLoseTo} />
+          <ArchetypesPanel archetypes={archetypes} />
         </>
       )}
     </Loading>
@@ -87,11 +91,13 @@ function OneDeck({ deck }: { deck: string }) {
   const { state, retry } = useApi(deckUrl(deck), isDeckView);
   return (
     <Loading state={state} retry={retry}>
-      {({ cards, range, modes }) => (
+      {({ cards, range, modes, cardsYouLoseTo, archetypes }) => (
         <>
           <p className="font-semibold">{cardNames(cards)}</p>
           <RangeText range={range} />
           <ModesPanel modes={modes} />
+          <CardsPanel cards={cardsYouLoseTo} />
+          <ArchetypesPanel archetypes={archetypes} />
         </>
       )}
     </Loading>
