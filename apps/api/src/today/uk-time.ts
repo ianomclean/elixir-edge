@@ -20,6 +20,12 @@ function londonClock(at: Date): { year: number; month: number; day: number; hour
   return { year: part("year"), month: part("month"), day: part("day"), hour: part("hour") };
 }
 
+/** The UK date of a moment, as YYYY-MM-DD. */
+export function ukDay(at: Date): string {
+  const { year, month, day } = londonClock(at);
+  return new Date(Date.UTC(year, month - 1, day)).toISOString().slice(0, 10);
+}
+
 /** Midnight at the start of the UK day that `now` falls in. */
 export function ukMidnight(now: Date): Date {
   const { year, month, day } = londonClock(now);
