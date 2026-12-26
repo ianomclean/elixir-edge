@@ -36,11 +36,13 @@ describe("the Deck doctor screen", () => {
 
   it("lists each deck with its cards, battles and elixir, linked to its own view (FR-002)", async () => {
     await openApp("/deck-doctor", overviewBody());
-    const deck = panel("Your decks").getByRole("link");
+    const [deck, battles] = panel("Your decks").getAllByRole("link");
+    if (!deck || !battles) throw new Error("no links");
+    expect(battles.getAttribute("href")).toBe(`/deck-doctor/battles?claim=battles&deck=${DECK}`);
     expect(deck.textContent).toMatch(/^Knight \(Evolution\), unknown card, Card 1, /);
     expect(deck.getAttribute("href")).toBe(`/deck-doctor?deck=${DECK}`);
-    expect(panel("Your decks").text()).toContain("12 battles, last played 9 December 2026");
-    expect(panel("Your decks").text()).toContain("Average elixir 3.1");
+    expect(panel("Your decks").text()).toContain("Average elixir 3.1, n=12");
+    expect(panel("Your decks").text()).toContain("Last played 9 December 2026");
   });
 
   it("says which cards an average leaves out", async () => {

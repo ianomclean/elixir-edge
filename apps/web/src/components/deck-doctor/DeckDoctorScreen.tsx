@@ -19,6 +19,7 @@ import { LoadFailed } from "../LoadFailed";
 import { ArchetypesPanel } from "./ArchetypesPanel";
 import { CardsPanel } from "./CardsPanel";
 import { ModesPanel } from "./ModesPanel";
+import { DeckContext, Sample } from "./Sample";
 
 /** A screen's data once loaded, or why there is none (FR-028: the footer is outside this). */
 export function Loading<T>({
@@ -60,8 +61,11 @@ function DeckList({ decks }: { decks: Overview["decks"] }) {
                 <a href={deckHref(deck)} className="font-semibold underline">
                   {cardNames(cards)}
                 </a>
-                <span>{`${battlesText(battles)}, last played ${ukLongDate(lastPlayed)}`}</span>
-                <span>{elixirText(elixir)}</span>
+                <span>
+                  {`${elixirText(elixir)}, `}
+                  <Sample battles={battles} claim="battles" deck={deck} />
+                </span>
+                <span>{`Last played ${ukLongDate(lastPlayed)}`}</span>
               </li>
             ))}
           </ul>
@@ -120,7 +124,9 @@ export function DeckDoctorScreen({ deck }: { deck: string | null }) {
       <a href={DECK_DOCTOR_PATH} className="flex min-h-11 items-center text-sm underline">
         Back to all decks
       </a>
-      <OneDeck deck={deck} />
+      <DeckContext value={deck}>
+        <OneDeck deck={deck} />
+      </DeckContext>
     </>
   );
 }

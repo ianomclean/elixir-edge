@@ -14,8 +14,7 @@ export function ModesPanel({ modes }: { modes: DeckView["modes"] }) {
               {`${MODES[mode.mode]}: `}
               {mode.status === "ok" ? (
                 <>
-                  <strong>{`${String(mode.winPercent)}%`}</strong>,{" "}
-                  <Sample battles={mode.battles} />
+                  <strong>{`${String(mode.winPercent)}%`}</strong>, <Sample {...mode} />
                 </>
               ) : (
                 <TooFew {...mode} />

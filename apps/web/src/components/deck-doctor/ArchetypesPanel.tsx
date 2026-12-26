@@ -21,8 +21,7 @@ export function ArchetypesPanel({ archetypes }: { archetypes: Archetype[] }) {
                 {`${entry.archetype ? cardName(entry.archetype) : "No listed win condition"}: `}
                 {entry.status === "ok" ? (
                   <>
-                    <strong>{`${String(entry.winPercent)}% won`}</strong>,{" "}
-                    <Sample battles={entry.battles} />
+                    <strong>{`${String(entry.winPercent)}% won`}</strong>, <Sample {...entry} />
                   </>
                 ) : (
                   <TooFew {...entry} />

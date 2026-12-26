@@ -28,16 +28,17 @@ function Judged({ overall, cards, unjudged }: Extract<Cards, { status: "ok" }>) 
       {cards.length === 0 ? (
         <p>
           No card is above your loss rate of {overallText} (
-          <Sample battles={overall.battles} />
+          <Sample {...overall} />
           ).
         </p>
       ) : (
         <ul className="flex flex-col gap-2">
-          {cards.map(({ card, lossPercent, battles }) => (
+          {cards.map(({ card, lossPercent, battles, claim }) => (
             <li key={card.id}>
               You lose <strong>{`${String(lossPercent)}%`}</strong> when they have{" "}
-              <strong>{cardName(card)}</strong> (<Sample battles={battles} />) vs {overallText} (
-              <Sample battles={overall.battles} />)
+              <strong>{cardName(card)}</strong> (<Sample battles={battles} claim={claim} />) vs{" "}
+              {overallText} (
+              <Sample {...overall} />)
             </li>
           ))}
         </ul>

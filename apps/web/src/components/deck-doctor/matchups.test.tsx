@@ -1,7 +1,14 @@
 import { cleanup } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Overview } from "@/lib/deck-doctor";
-import { DECK_PATH, deckViewBody, openApp, overviewBody, panel } from "@/test/deck-doctor";
+import {
+  DECK_PATH,
+  deckViewBody,
+  openApp,
+  overviewBody,
+  panel,
+  shownText,
+} from "@/test/deck-doctor";
 
 afterEach(() => {
   cleanup();
@@ -23,7 +30,7 @@ const cards: Overview["cardsYouLoseTo"] = {
 describe("cards you lose to (FR-008)", () => {
   it("US2 AS1: shows both rates, each with its n", async () => {
     await openApp("/deck-doctor", overviewBody({ cardsYouLoseTo: cards }));
-    expect(panel(CARDS).getByRole("listitem").textContent).toBe(
+    expect(shownText(panel(CARDS).getByRole("listitem"))).toBe(
       "You lose 71% when they have Mega Knight (n=14) vs 48% overall (n=50)",
     );
   });
@@ -68,9 +75,7 @@ describe("archetypes (FR-009)", () => {
         ],
       }),
     );
-    const items = panel(ARCHETYPES)
-      .getAllByRole("listitem")
-      .map((li) => li.textContent);
+    const items = panel(ARCHETYPES).getAllByRole("listitem").map(shownText);
     expect(items).toEqual([
       "Hog Rider: 25% won, n=4",
       "No listed win condition: 60% won, n=5",

@@ -71,9 +71,13 @@ export async function openApp(path: string, body: unknown, status = 200) {
   return fetched;
 }
 
+/** What an element says, without the words only a screen reader gets. */
+export const shownText = (element: Element): string =>
+  element.textContent.replaceAll(": see these battles", "");
+
 /** Queries within the panel with this title. */
 export function panel(title: string) {
   const element = screen.getByRole("heading", { name: title }).closest("section");
   if (!element) throw new Error(`no ${title} panel`);
-  return { ...within(element), text: () => element.textContent };
+  return { ...within(element), text: () => shownText(element) };
 }

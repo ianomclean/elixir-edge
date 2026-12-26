@@ -1,9 +1,10 @@
 import { useEffect, type ReactNode } from "react";
+import { BattlesScreen } from "./components/deck-doctor/BattlesScreen";
 import { DeckDoctorScreen } from "./components/deck-doctor/DeckDoctorScreen";
 import { Layout } from "./components/Layout";
 import { SystemStatus } from "./components/SystemStatus";
 import { TodayScreen } from "./components/today/TodayScreen";
-import { DECK_DOCTOR_PATH } from "./lib/deck-doctor";
+import { BATTLES_PATH, DECK_DOCTOR_PATH } from "./lib/deck-doctor";
 
 interface Screen {
   /** Of the page. Never the game's or its maker's trademarks (constitution II). */
@@ -18,6 +19,15 @@ function screenAt({ pathname, search }: Location): Screen {
     return {
       title: "Deck doctor · Elixir Edge",
       content: <DeckDoctorScreen deck={query.get("deck")} />,
+    };
+  }
+  if (pathname === BATTLES_PATH) {
+    const page = Number(query.get("page") ?? 1);
+    return {
+      title: "Battles · Deck doctor · Elixir Edge",
+      content: (
+        <BattlesScreen claim={query.get("claim") ?? ""} deck={query.get("deck")} page={page} />
+      ),
     };
   }
   return {

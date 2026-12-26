@@ -1,6 +1,6 @@
 import { cleanup, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { DECK, DECK_PATH, deckViewBody, openApp, panel } from "@/test/deck-doctor";
+import { DECK, DECK_PATH, deckViewBody, openApp, panel, shownText } from "@/test/deck-doctor";
 
 afterEach(() => {
   cleanup();
@@ -8,10 +8,7 @@ afterEach(() => {
   window.history.replaceState(null, "", "/");
 });
 
-const items = () =>
-  panel("Win rate by mode")
-    .getAllByRole("listitem")
-    .map((li) => li.textContent);
+const items = () => panel("Win rate by mode").getAllByRole("listitem").map(shownText);
 
 describe("one deck's view", () => {
   it("loads the deck in the address, with its cards and dates (FR-003)", async () => {

@@ -5,6 +5,7 @@ import type {
   DeckCard,
   DeckView,
   Elixir,
+  Evidence,
   Mode,
   Overview,
 } from "../../../api/src/deck-doctor/contract";
@@ -14,9 +15,23 @@ import { hasFields } from "./use-api";
 export type * from "../../../api/src/deck-doctor/contract";
 
 export const DECK_DOCTOR_PATH = "/deck-doctor";
+export const BATTLES_PATH = `${DECK_DOCTOR_PATH}/battles`;
 export const OVERVIEW_URL = "/api/deck-doctor";
 
 export const deckHref = (deck: string) => `${DECK_DOCTOR_PATH}?deck=${encodeURIComponent(deck)}`;
+
+/** The query naming a claim's battles, for the page and the API alike. */
+function battlesQuery(claim: string, deck: string | null, page: number): string {
+  const query = new URLSearchParams({ claim });
+  if (deck !== null) query.set("deck", deck);
+  if (page > 1) query.set("page", String(page));
+  return query.toString();
+}
+
+export const battlesHref = (claim: string, deck: string | null, page = 1) =>
+  `${BATTLES_PATH}?${battlesQuery(claim, deck, page)}`;
+export const battlesUrl = (claim: string, deck: string | null, page: number) =>
+  `${OVERVIEW_URL}/battles?${battlesQuery(claim, deck, page)}`;
 
 /** In both views. */
 const BOTH = ["cardsYouLoseTo", "archetypes"];
@@ -51,3 +66,19 @@ export function elixirText({ average, leftOut }: Elixir): string {
 }
 
 export const battlesText = (n: number) => plural(n, "battle", "battles");
+
+export const isEvidence = (body: unknown): body is Evidence =>
+  hasFields(body, ["claim", "total", "battles"]);
+
+const CLAIMS: Record<string, string> = {
+  battles: "Every battle counted",
+  "archetype:none": "Against decks with no listed win condition",
+};
+
+/** What a claim's battles have in common. */
+export function claimTitle({ claim, card }: Pick<Evidence, "claim" | "card">): string {
+  const [kind, value = ""] = claim.split(":");
+  if (card) return `Against ${cardName(card)}`;
+  if (kind === "mode") return MODES[value as Mode["mode"]];
+  return CLAIMS[claim] ?? "Battles";
+}
