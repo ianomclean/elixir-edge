@@ -31,6 +31,10 @@ export interface Env {
   HC_RIVER_RACE_SYNC_URL?: string;
   HC_RACE_LOG_SYNC_URL?: string;
   HC_MEMBER_BATTLE_SYNC_URL?: string;
+  /** F3 checks (specs/003-today-screen FR-019). The news job sends success signals only. */
+  HC_CLAN_RANKING_SYNC_URL?: string;
+  HC_CARD_LIST_SYNC_URL?: string;
+  HC_NEWS_SYNC_URL?: string;
   /**
    * Wrangler secret, production only: the HMAC key for battle IDs (contracts/battle-id.md).
    * Never logged, stored or sent to error tracking. Tests and previews use a synthetic key.
@@ -69,6 +73,24 @@ export interface MemberBattleSyncMessage {
   kind: "member-battle-sync";
   scheduledTime: string;
   tags: string[];
+}
+
+/** F3 (specs/003-today-screen/contracts/sync-jobs.md): the UK clan ranking. */
+export interface ClanRankingSyncMessage {
+  kind: "clan-ranking-sync";
+  scheduledTime: string;
+}
+
+/** F3: the game's card list. */
+export interface CardListSyncMessage {
+  kind: "card-list-sync";
+  scheduledTime: string;
+}
+
+/** F3: the newest headline on the official blog. */
+export interface NewsSyncMessage {
+  kind: "news-sync";
+  scheduledTime: string;
 }
 
 /** Messages on the elixir-edge-jobs queue. */
