@@ -103,6 +103,16 @@ describe("the nemesis panel", () => {
     expect((await todayAt(NOW)).nemesis).toMatchObject({ card: "Knight", overallBattles: 10 });
   });
 
+  it("counts every battle when there are more than one page of them", async () => {
+    await nameCards();
+    await against(450, 0, []);
+    await against(8, 8, [MEGA_KNIGHT]);
+    expect((await todayAt(NOW)).nemesis).toMatchObject({
+      card: "Mega Knight",
+      overallBattles: 458,
+    });
+  });
+
   it("has no data before the first battle sync", async () => {
     await clearTodayTables();
     expect((await todayAt(NOW)).nemesis).toEqual({ status: "no_data" });

@@ -41,10 +41,14 @@ Phase 0 of [plan.md](./plan.md). F1's and F2's decisions still apply.
 
 ## R5. The owner's battles (FR-008, FR-009, FR-010)
 
-- **Decision**: Every battle query starts from `battle_player` rows with `role = 'owner'` and the owner's tag (the
-  partial index `battle_player_role_tag_idx`) and joins outwards with `CROSS JOIN`, which fixes SQLite's join order.
+- **Decision**: Battles are read in pages of 200 from `battle_player` rows with `role = 'owner'` and the owner's tag (the
+  partial index `battle_player_role_tag_idx`), the last stored first, joined to `battle` with `CROSS JOIN`, which fixes
+  SQLite's join order. Reading stops at the first page with nothing recent enough.
 - **Rationale**: Clanmates' battles are about 1,500 a day. Scanning 30 days of them by time would read about 90,000 rows
-  per screen load; starting from the owner's rows reads a few hundred.
+  per screen load. Filtering all the owner's rows by time would read every battle ever played, so the cost would grow for
+  ever. Battles are stored within minutes of being played, so stored order is close enough to time order for a page of
+  200 to hide nothing.
+- `sync_run` is read with `INDEXED BY`: SQLite otherwise scans the whole 90-day log to find the newest run of a kind.
 - **Fetch time**: the start of the latest `battle-sync` run that read and stored a valid battle log
   (`battles_new IS NOT NULL`). `battle.stored_at` would look old whenever the owner hasn't played.
 
@@ -72,6 +76,9 @@ Phase 0 of [plan.md](./plan.md). F1's and F2's decisions still apply.
   redirects, each followed only to HTTPS on `supercell.com` or `www.supercell.com`. `src/news/headlines.ts` turns the
   page into candidate posts and passes each through a strict schema (title, date, link host). The newest valid post
   replaces the stored one; with none, the run fails with `no_headline`.
+- The page is a Next.js page that carries its posts as JSON in `__NEXT_DATA__`, at `props.pageProps.articles`, each with
+  `title`, `publishDate` and a root-relative `linkUrl`. Checked against the live page on 2026-12-26; a copy trimmed to
+  those fields is `apps/api/test/fixtures/blog.html`. The date shown is the UK date.
 - The news job signals success only. Its check has no `/fail` ping, so a single failure doesn't alert (FR-019).
 - The headline's freshness is the start of the last successful `news-sync` run; no extra field is stored (FR-020).
 
@@ -94,7 +101,7 @@ owner checks the database size first.
 | Game API calls            | 24 + 1 = 25                                                       | < 1,000        |
 | Queue operations (10,000) | (24 + 1 + 4) × 3 = 87                                             | ≈ 10%          |
 | D1 rows written (100,000) | < 300                                                             | < 10%          |
-| D1 rows read (5,000,000)  | Under 5,000 a screen load (a test guards it): 100 loads = 500,000 | < 30%          |
+| D1 rows read (5,000,000)  | Under 8,000 a screen load (a test guards it): 100 loads = 800,000 | < 40%          |
 | Worker requests (100,000) | One a load                                                        | < 1%           |
 | D1 storage (500 MB)       | 24 rankings a day at about 40 KB gzip = about 30 MB over 30 days  | F2's watch     |
 

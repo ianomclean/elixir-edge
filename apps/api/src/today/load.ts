@@ -134,12 +134,60 @@ async function trophies(ctx: TodayContext): Promise<Today["trophies"]> {
   };
 }
 
+type Result = "win" | "loss" | "draw";
+
+interface OwnerBattle {
+  row: number;
+  id: string;
+  time: string;
+  type: string;
+  result: Result;
+}
+
+const BATTLE_PAGE = 200;
+
 /**
- * The owner's battles. Starts from the owner's rows (battle_player_role_tag_idx) and CROSS JOIN
- * keeps SQLite to that order: starting from battle would read every clanmate's battle (R5).
+ * One page of the owner's battles, the last stored first. Starts from the owner's rows
+ * (battle_player_role_tag_idx, which SQLite also keeps in rowid order) and CROSS JOIN keeps it to
+ * that: starting from battle would read every clanmate's battle, and sorting by time would read
+ * every battle the owner ever played (research.md R5).
  */
-const OWNER_BATTLES = `battle_player me CROSS JOIN battle b ON b.battle_id = me.battle_id
-  WHERE me.role = 'owner' AND me.tag = ?`;
+async function ownerBattlePage(ctx: TodayContext, beforeRow: number): Promise<OwnerBattle[]> {
+  const { results } = await ctx.db
+    .prepare(
+      `SELECT me.rowid AS row, b.battle_id AS id, b.battle_time AS time, b.type AS type,
+         b.result AS result
+       FROM battle_player me CROSS JOIN battle b ON b.battle_id = me.battle_id
+       WHERE me.role = 'owner' AND me.tag = ? AND me.rowid < ?
+       ORDER BY me.rowid DESC LIMIT ${String(BATTLE_PAGE)}`,
+    )
+    .bind(ctx.ownerTag(), beforeRow)
+    .all<OwnerBattle>();
+  return results;
+}
+
+/**
+ * The owner's battles since `from`. Battles are stored within minutes of being played, give or take
+ * a replay, so a whole page of older ones means there are no more to find.
+ */
+async function ownerBattlesSince(ctx: TodayContext, from: Date): Promise<OwnerBattle[]> {
+  const found: OwnerBattle[] = [];
+  let beforeRow = Number.MAX_SAFE_INTEGER;
+  for (;;) {
+    const page = await ownerBattlePage(ctx, beforeRow);
+    const recent = page.filter((battle) => battle.time >= from.toISOString());
+    found.push(...recent);
+    const last = page.at(-1);
+    if (!last || page.length < BATTLE_PAGE || recent.length === 0) return found;
+    beforeRow = last.row;
+  }
+}
+
+/**
+ * The run log by start time. Without the hint SQLite scans and sorts all of it (about 30,000 rows
+ * over 90 days) to find the newest run of a kind.
+ */
+const RUNS = "sync_run INDEXED BY sync_run_started_at_idx";
 
 /**
  * Fetch time of the owner's battles: the latest battle sync that stored a battle log. A battle's
@@ -148,47 +196,36 @@ const OWNER_BATTLES = `battle_player me CROSS JOIN battle b ON b.battle_id = me.
 async function battlesFetched(ctx: TodayContext) {
   const run = await ctx.db
     .prepare(
-      `SELECT started_at AS startedAt FROM sync_run
+      `SELECT started_at AS startedAt FROM ${RUNS}
        WHERE kind = 'battle-sync' AND battles_new IS NOT NULL ORDER BY started_at DESC LIMIT 1`,
     )
     .first<{ startedAt: string }>();
   return run && synced(ctx, run.startedAt);
 }
 
-type Result = "win" | "loss" | "draw";
-
 /** Wins, losses and draws since midnight UK time, over every type of battle (FR-008). */
 async function record(ctx: TodayContext): Promise<Today["record"]> {
-  const query = ctx.db
-    .prepare(
-      `SELECT b.result AS result, count(*) AS n FROM ${OWNER_BATTLES} AND b.battle_time >= ?
-       GROUP BY b.result`,
-    )
-    .bind(ctx.ownerTag(), ctx.midnight.toISOString());
-  const [fetched, { results }] = await Promise.all([
-    battlesFetched(ctx),
-    query.all<{ result: Result; n: number }>(),
-  ]);
+  const fetched = await battlesFetched(ctx);
   if (!fetched) return { status: "no_data" };
-  const count = (result: Result) => results.find((r) => r.result === result)?.n ?? 0;
-  const [wins, losses, draws] = [count("win"), count("loss"), count("draw")];
-  return { status: "ok", wins, losses, draws, battles: wins + losses + draws, ...fetched };
+  const battles = await ownerBattlesSince(ctx, ctx.midnight);
+  const count = (result: Result) => battles.filter((b) => b.result === result).length;
+  return {
+    status: "ok",
+    wins: count("win"),
+    losses: count("loss"),
+    draws: count("draw"),
+    battles: battles.length,
+    ...fetched,
+  };
 }
 
 /** The owner's 5 most recent battles, whatever day they were played (FR-009). */
 async function lastBattles(ctx: TodayContext): Promise<Today["lastBattles"]> {
-  const query = ctx.db
-    .prepare(
-      `SELECT b.result AS result FROM ${OWNER_BATTLES}
-       ORDER BY b.battle_time DESC, b.battle_id LIMIT 5`,
-    )
-    .bind(ctx.ownerTag());
-  const [fetched, { results }] = await Promise.all([
-    battlesFetched(ctx),
-    query.all<{ result: Result }>(),
-  ]);
+  const fetched = await battlesFetched(ctx);
   if (!fetched) return { status: "no_data" };
-  return { status: "ok", results: results.map((r) => r.result), ...fetched };
+  const battles = await ownerBattlePage(ctx, Number.MAX_SAFE_INTEGER);
+  battles.sort((a, b) => b.time.localeCompare(a.time) || a.id.localeCompare(b.id));
+  return { status: "ok", results: battles.slice(0, 5).map((b) => b.result), ...fetched };
 }
 
 const NEMESIS_WINDOW_MS = 30 * 86_400_000;
@@ -196,35 +233,33 @@ const CardIdsSchema = z.array(z.object({ id: z.int() }));
 
 interface DeckRow {
   id: string;
-  type: string;
-  result: Result;
   role: "owner" | "teammate" | "opponent";
   cards: string;
 }
 
 /** The owner's battles since `from` in which each side had one player with one deck. */
 async function oneDeckBattles(ctx: TodayContext, from: Date): Promise<OneDeckBattle[]> {
+  const battles = await ownerBattlesSince(ctx, from);
   const { results } = await ctx.db
     .prepare(
-      `SELECT b.battle_id AS id, b.type AS type, b.result AS result, p.role AS role, p.cards AS cards
-       FROM battle_player me
-         CROSS JOIN battle b ON b.battle_id = me.battle_id
-         CROSS JOIN battle_player p ON p.battle_id = me.battle_id
-       WHERE me.role = 'owner' AND me.tag = ? AND b.battle_time >= ?`,
+      `SELECT battle_id AS id, role, cards FROM battle_player
+       WHERE battle_id IN (SELECT value FROM json_each(?))`,
     )
-    .bind(ctx.ownerTag(), from.toISOString())
+    .bind(JSON.stringify(battles.map((b) => b.id)))
     .all<DeckRow>();
-  const battles = new Map<
-    string,
-    { type: string; result: Result; ownerDecks: number[][]; opponentDecks: number[][] }
-  >();
-  for (const { id, type, result, role, cards } of results) {
-    const battle = battles.get(id) ?? { type, result, ownerDecks: [], opponentDecks: [] };
-    battles.set(id, battle);
+  const decks = new Map(
+    battles.map((b) => [b.id, { ownerDecks: [] as number[][], opponentDecks: [] as number[][] }]),
+  );
+  for (const { id, role, cards } of results) {
     const deck = CardIdsSchema.parse(JSON.parse(cards)).map((c) => c.id);
-    (role === "opponent" ? battle.opponentDecks : battle.ownerDecks).push(deck);
+    decks.get(id)?.[role === "opponent" ? "opponentDecks" : "ownerDecks"].push(deck);
   }
-  return [...battles.values()]
+  return battles
+    .map(({ id, type, result }) => ({
+      type,
+      result,
+      ...(decks.get(id) ?? { ownerDecks: [], opponentDecks: [] }),
+    }))
     .filter(isOneDeckBattle)
     .map(({ result, opponentDecks }) => ({ result, opponentCards: opponentDecks[0] ?? [] }));
 }
@@ -289,7 +324,7 @@ async function headline(ctx: TodayContext): Promise<Today["headline"]> {
       .first<{ title: string; publishedOn: string; link: string }>(),
     ctx.db
       .prepare(
-        `SELECT 1 AS found FROM sync_run
+        `SELECT 1 AS found FROM ${RUNS}
          WHERE kind = 'news-sync' AND outcome = 'success' AND started_at >= ?
          ORDER BY started_at DESC LIMIT 1`,
       )

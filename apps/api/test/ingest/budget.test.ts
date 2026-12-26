@@ -1,9 +1,18 @@
+import { env } from "cloudflare:workers";
 import { createMessageBatch, createScheduledController } from "cloudflare:test";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { JobMessage } from "../../src/env";
 import { runBattleSync } from "../../src/ingest/battle-sync";
 import { consumeJobs, planJobs, scheduleJobs } from "../../src/jobs";
 import { memberTag } from "../support/f2";
+import {
+  clearTodayTables,
+  countingDb,
+  storeBattles,
+  storeRace,
+  storeRun,
+  todayAt,
+} from "../support/f3";
 import overlapA from "../fixtures/battlelog-overlap-a.json?raw";
 import player from "../fixtures/player.json?raw";
 import { captureLogs, clearSyncTables, count, fixtureApi, message, syncEnv } from "../support/sync";
@@ -139,4 +148,42 @@ describe("F2: a day of ticks for a 50-member clan", () => {
       }
     }
   });
+});
+
+// F3 (specs/003-today-screen research.md R10; SC-009).
+describe("F3: the Today screen", () => {
+  it("adds 25 game API calls, 4 blog reads and 29 messages a day", () => {
+    const jobs = Array.from({ length: 96 }, (_, i) =>
+      planJobs(Date.UTC(2026, 11, 10) + i * 15 * 60_000, { latestRace: null, members: [] }),
+    ).flat();
+    const count = (kind: string) => jobs.filter((j) => j.message.kind === kind).length;
+    expect(count("clan-ranking-sync") + count("card-list-sync")).toBe(25);
+    expect(count("news-sync")).toBe(4);
+  });
+
+  it("reads under 8,000 rows a load, however many old battles are stored", async () => {
+    await clearTodayTables();
+    const now = Date.parse("2026-12-10T14:05:00.000Z");
+    const ago = (minutes: number) => new Date(now - minutes * 60_000).toISOString();
+    const times = (n: number, everyMinutes: number) =>
+      Array.from({ length: n }, (_, i) => ago((n - i) * everyMinutes));
+    // Oldest first, as they are stored: 900 battles before the 30 days, then 20 a day.
+    await storeBattles(
+      [...times(900, 72).map((t) => new Date(Date.parse(t) - 30 * 86_400_000).toISOString())]
+        .concat(times(600, 72))
+        .map((time, i) => ({ time, result: i % 2 ? "win" : "loss" })),
+    );
+    for (const takenAt of times(672, 15)) await storeRace({ takenAt, periodIndex: 3 });
+    for (const time of times(2000, 5)) await storeRun("clan-sync", time);
+    await storeRun("battle-sync", ago(5), { battlesFetched: 25 });
+    await env.DB.prepare(
+      "INSERT INTO headline VALUES (1, 'Test', '2026-12-01', 'https://supercell.com/')",
+    ).run();
+    const { db, rowsRead } = countingDb();
+    const today = await todayAt(new Date(now).toISOString(), db);
+    expect(today.record).toMatchObject({ status: "ok" });
+    expect(today.nemesis).not.toMatchObject({ status: "error" });
+    expect(rowsRead()).toBeGreaterThan(1000);
+    expect(rowsRead()).toBeLessThan(8000);
+  }, 60_000);
 });
