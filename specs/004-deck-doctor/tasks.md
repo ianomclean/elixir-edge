@@ -61,7 +61,7 @@ means `apps/web/`.
 
 **Independent Test**: Open every kind of claim and compare its battles with those counted.
 
-- [ ] T012 [US3] Add `api/src/deck-doctor/claims.ts` and `evidence.ts` and the battles route (contracts/deck-doctor-api.md, claims for modes, cards and archetypes). Test first: `api/test/deck-doctor/evidence.test.ts`: each claim lists exactly n battles, newest first, across pages; no name or tag; the same after the 90-day deletion; bad input is 400 (US3 AS 1–3; FR-023, FR-026; SC-003)
+- [x] T012 [US3] Add `api/src/deck-doctor/claims.ts` and `evidence.ts` and the battles route (contracts/deck-doctor-api.md, claims for modes, cards and archetypes). Test first: `api/test/deck-doctor/evidence.test.ts`: each claim lists exactly n battles, newest first, across pages; no name or tag; the same after the 90-day deletion; bad input is 400 (US3 AS 1–3; FR-023, FR-026; SC-003)
 - [ ] T013 [US3] Add `web/src/components/deck-doctor/BattlesScreen.tsx` and link every claim to it. Test first: `web/src/components/deck-doctor/battles.test.tsx`: UK time, mode, result, crowns, both decks with levels, paging, every claim linked (US3 AS 1, 2; FR-023)
 
 ## Phase 6: User Story 4 - Check my deck's make-up (Priority: P2)

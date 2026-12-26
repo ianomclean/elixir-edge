@@ -114,6 +114,38 @@ export const DeckViewSchema = z.strictObject({
   ...matchups,
 });
 
+export const EvidenceCardSchema = DeckCardSchema.extend({
+  level: z.int(),
+  /** The card's own maximum level: it differs by rarity. */
+  maxLevel: z.int(),
+});
+
+/** One page of the battles behind a claim (FR-023). */
+export const EvidenceSchema = z.strictObject({
+  claim,
+  /** The card the claim is about, if any. */
+  card: CardSchema.nullable(),
+  /** The deck the claim is about, or null for all decks. */
+  deck: Deck.nullable(),
+  /** The claim's n. */
+  total: z.int().min(0),
+  page: z.int().min(1),
+  pages: z.int().min(0),
+  /** Newest first. */
+  battles: z.array(
+    z.strictObject({
+      time: z.iso.datetime(),
+      mode,
+      result: z.enum(["win", "loss", "draw"]),
+      ownCrowns: z.int().min(0),
+      opponentCrowns: z.int().min(0),
+      own: z.array(EvidenceCardSchema),
+      /** One deck for each opponent: two in 2v2, which only the time pattern counts. */
+      opponents: z.array(z.array(EvidenceCardSchema)),
+    }),
+  ),
+});
+
 export type Card = z.infer<typeof CardSchema>;
 export type DeckCard = z.infer<typeof DeckCardSchema>;
 export type Elixir = z.infer<typeof ElixirSchema>;
@@ -123,3 +155,5 @@ export type Mode = z.infer<typeof ModeSchema>;
 export type DeckView = z.infer<typeof DeckViewSchema>;
 export type CardsPanel = z.infer<typeof CardsPanelSchema>;
 export type Archetype = z.infer<typeof ArchetypeSchema>;
+export type EvidenceCard = z.infer<typeof EvidenceCardSchema>;
+export type Evidence = z.infer<typeof EvidenceSchema>;

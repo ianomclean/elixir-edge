@@ -2,6 +2,7 @@
 // is synthetic. Nothing here calls the real API.
 import { createExecutionContext, waitOnExecutionContext } from "cloudflare:test";
 import { env } from "cloudflare:workers";
+import { EvidenceSchema, type Evidence } from "../../src/deck-doctor/contract";
 import type { Env } from "../../src/env";
 import worker from "../../src/index";
 import { HEADER, mintToken } from "./access";
@@ -112,4 +113,15 @@ export async function getDoctor(path: string, status = 200): Promise<unknown> {
   await waitOnExecutionContext(ctx);
   if (res.status !== status) throw new Error(`${path}: ${String(res.status)}`);
   return res.json();
+}
+
+/** Every page of the battles behind a claim. */
+export async function getEvidence(claim: string, deckId?: string): Promise<Evidence> {
+  const query = new URLSearchParams({ claim, ...(deckId === undefined ? {} : { deck: deckId }) });
+  const get = async (page: number) =>
+    EvidenceSchema.parse(await getDoctor(`/battles?${query.toString()}&page=${String(page)}`));
+  const first = await get(1);
+  const battles = [...first.battles];
+  for (let page = 2; page <= first.pages; page++) battles.push(...(await get(page)).battles);
+  return { ...first, battles };
 }

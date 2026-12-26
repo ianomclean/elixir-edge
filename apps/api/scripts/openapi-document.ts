@@ -6,14 +6,21 @@ export interface Contracts {
   today: z.ZodType;
   overview: z.ZodType;
   deckView: z.ZodType;
+  evidence: z.ZodType;
 }
 
 const json = (schema: z.ZodType) => ({
   "application/json": { schema: z.toJSONSchema(schema, { target: "openapi-3.0" }) },
 });
+const query = (name: string, type: "string" | "integer", required = false) => ({
+  name,
+  in: "query",
+  required,
+  schema: { type },
+});
 const forbidden = { "403": { description: "No valid Access token" } };
 
-export function openApiDocument({ today, overview, deckView }: Contracts) {
+export function openApiDocument({ today, overview, deckView, evidence }: Contracts) {
   return {
     openapi: "3.0.3",
     info: { title: "Elixir Edge API", version: "0.1.0" },
@@ -52,6 +59,24 @@ export function openApiDocument({ today, overview, deckView }: Contracts) {
             "200": { description: "One deck", content: json(deckView) },
             ...forbidden,
             "404": { description: "The owner has not played this deck" },
+          },
+        },
+      },
+      "/api/deck-doctor/battles": {
+        get: {
+          operationId: "getDeckDoctorBattles",
+          summary: "The battles behind a claim, newest first, 25 to a page",
+          description:
+            "Needs a Cloudflare Access token. Claims are listed in specs/004-deck-doctor/contracts/deck-doctor-api.md.",
+          parameters: [
+            query("claim", "string", true),
+            query("deck", "string"),
+            query("page", "integer"),
+          ],
+          responses: {
+            "200": { description: "One page of battles", content: json(evidence) },
+            "400": { description: "No such claim, deck or page" },
+            ...forbidden,
           },
         },
       },
