@@ -1,6 +1,7 @@
 // Pure helpers for the deck doctor's rules: counted battles made by hand. No D1, so the mutation
 // tests can use them too.
 import type { CountedBattle } from "../../src/deck-doctor/records";
+import type { DoctorData } from "../../src/deck-doctor/views";
 
 let row = 0;
 
@@ -29,3 +30,15 @@ export const someBattles = (
   Array.from({ length: n }, (_, i) =>
     counted({ result: i < losses ? "loss" : i < losses + draws ? "draw" : "win", ...overrides }),
   );
+
+/** What a deck's view is worked out from: these battles, and nothing else stored. */
+export const doctorData = (
+  battles: CountedBattle[],
+  overrides: Partial<DoctorData> = {},
+): DoctorData => ({
+  battles: { played: battles, counted: battles },
+  cards: new Map(),
+  sample: null,
+  now: new Date("2026-12-10T12:00:00.000Z"),
+  ...overrides,
+});

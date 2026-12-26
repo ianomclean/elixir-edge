@@ -5,7 +5,7 @@ import type { Env } from "../env";
 import { parseClaim } from "./claims";
 import { DeckViewSchema, EvidenceSchema, OverviewSchema } from "./contract";
 import { loadEvidence } from "./evidence";
-import { loadBattles, loadCards } from "./load";
+import { loadBattles, loadCards, loadSample } from "./load";
 import { deckView, overview } from "./views";
 
 export const deckDoctorRoutes = new Hono<{ Bindings: Env }>()
@@ -14,8 +14,13 @@ export const deckDoctorRoutes = new Hono<{ Bindings: Env }>()
     return c.json(OverviewSchema.parse(overview(battles, cards)));
   })
   .get("/decks/:deck", async (c) => {
-    const [battles, cards] = await Promise.all([loadBattles(c.env), loadCards(c.env.DB)]);
-    const view = deckView(battles, cards, c.req.param("deck"));
+    const [battles, cards, sample] = await Promise.all([
+      loadBattles(c.env),
+      loadCards(c.env.DB),
+      loadSample(c.env.DB),
+    ]);
+    const data = { battles, cards, sample, now: new Date() };
+    const view = deckView(data, c.req.param("deck"));
     return view ? c.json(DeckViewSchema.parse(view)) : c.json({ error: "not_found" }, 404);
   })
   .get("/battles", async (c) => {

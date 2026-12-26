@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { modeRates, winPercent, winRate } from "../../src/deck-doctor/decks";
 import { deckView } from "../../src/deck-doctor/views";
-import { someBattles } from "../support/doctor";
+import { doctorData, someBattles } from "../support/doctor";
 
 const cards = new Map([[1, { name: "Knight", elixirCost: 3 }]]);
 
@@ -36,10 +36,10 @@ describe("win rate by mode (FR-007)", () => {
 describe("deckView", () => {
   const mine = someBattles(5, 1, { deck: "1-2-3-4-5-6-7-8" });
   const others = someBattles(5, 5, { deck: "1e-2-3-4-5-6-7-8" });
-  const battles = { played: [...others, ...mine], counted: [...others, ...mine] };
+  const data = doctorData([...others, ...mine], { cards });
 
   it("counts only the deck's own battles, each rate naming its claim", () => {
-    const view = deckView(battles, cards, "1-2-3-4-5-6-7-8");
+    const view = deckView(data, "1-2-3-4-5-6-7-8");
     expect(view?.range.battles).toBe(5);
     expect(view?.cards[0]).toEqual({ id: 1, name: "Knight", slot: null });
     expect(view?.modes[0]).toEqual({
@@ -53,7 +53,7 @@ describe("deckView", () => {
   });
 
   it("is null for a deck the owner never played", () => {
-    expect(deckView(battles, cards, "1h-2-3-4-5-6-7-8")).toBeNull();
-    expect(deckView(battles, cards, "x")).toBeNull();
+    expect(deckView(data, "1h-2-3-4-5-6-7-8")).toBeNull();
+    expect(deckView(data, "x")).toBeNull();
   });
 });

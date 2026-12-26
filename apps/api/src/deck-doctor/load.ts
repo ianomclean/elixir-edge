@@ -3,7 +3,7 @@
 import type { Env } from "../env";
 import { normaliseTag } from "../ingest/client";
 import { parseBattles, type Battles } from "./records";
-import type { StoredCards } from "./views";
+import type { StoredCards, TopDeckSample } from "./views";
 
 export type DoctorEnv = Pick<Env, "DB" | "CR_PLAYER_TAG">;
 
@@ -58,4 +58,25 @@ export async function loadCards(db: D1Database): Promise<StoredCards> {
     .prepare("SELECT id, name, elixir_cost AS elixirCost FROM card")
     .all<{ id: number; name: string; elixirCost: number | null }>();
   return new Map(results.map(({ id, name, elixirCost }) => [id, { name, elixirCost }]));
+}
+
+/** The latest complete sample (FR-021): batch 0 of the one row left when a sample finishes. */
+export async function loadSample(db: D1Database): Promise<TopDeckSample | null> {
+  const { results } = await db
+    .prepare(
+      `SELECT s.sampled_at AS sampledAt, w.card_id AS cardId, w.decks, w.average_elixir AS averageElixir
+       FROM (SELECT sampled_at FROM top_deck_sample WHERE batch = 0
+             ORDER BY sampled_at DESC LIMIT 1) s
+       LEFT JOIN top_deck_win_condition w ON w.sampled_at = s.sampled_at AND w.batch = 0`,
+    )
+    .all<
+      { sampledAt: string } & (
+        | { cardId: number; decks: number; averageElixir: number }
+        // A sample in which no deck had a win condition on the list.
+        | { cardId: null }
+      )
+    >();
+  const [first] = results;
+  if (!first) return null;
+  return { sampledAt: first.sampledAt, counts: results.filter((r) => r.cardId !== null) };
 }

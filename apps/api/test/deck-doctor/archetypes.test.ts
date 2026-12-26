@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { isAgainst, rateArchetypes } from "../../src/deck-doctor/archetypes";
 import { deckView, overview } from "../../src/deck-doctor/views";
-import { someBattles } from "../support/doctor";
+import { doctorData, someBattles } from "../support/doctor";
 
 const [HOG, GOLEM, MINER, KNIGHT] = [26000021, 26000009, 26000032, 26000000];
 const against = (n: number, losses: number, ...opponentCards: number[]) =>
@@ -131,7 +131,7 @@ describe("the matchup panels", () => {
   it("cover only the deck's battles in its own view (FR-003)", () => {
     const deck = "1-2-3-4-5-6-7-9";
     const counted = [...against(6, 6, HOG), ...someBattles(5, 5, { deck, opponentCards: [HOG] })];
-    const one = deckView({ played: counted, counted }, cards, deck);
+    const one = deckView(doctorData(counted, { cards }), deck);
     expect(one?.cardsYouLoseTo).toEqual({ status: "too_few", battles: 5, needed: 6 });
     expect(one?.archetypes[0]).toMatchObject({ battles: 5, winPercent: 0 });
   });

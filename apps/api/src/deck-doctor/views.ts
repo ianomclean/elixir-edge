@@ -1,25 +1,45 @@
 // Builds the deck doctor's responses from the owner's battles and the stored cards (specs/004-deck-
 // doctor/contracts/deck-doctor-api.md). Pure: load.ts reads D1.
+import { isStale } from "../today/freshness";
 import { rateArchetypes } from "./archetypes";
+import { hasRole } from "./card-roles";
 import type {
   Archetype,
   Card,
   CardsPanel,
+  Coverage,
   DeckCard,
   DeckView,
   Elixir,
+  ElixirComparison,
   Mode,
   Overview,
   Range,
 } from "./contract";
+import { checkCoverage, unclassified } from "./coverage";
 import { listDecks, modeRates, winPercent } from "./decks";
 import { averageElixir } from "./elixir";
 import { cardsAboveOverall, lossPercent, rateCards } from "./loss-rates";
 import { deckCards, type Battles, type CountedBattle } from "./records";
 import { MIN_ARCHETYPE_BATTLES, MIN_CARD_BATTLES, tooFew } from "./samples";
+import { SAMPLE_FRESH_MS, type WinConditionCount } from "./top-decks";
 
 /** The stored cards by ID (F3's list, with F4's elixir cost). */
 export type StoredCards = ReadonlyMap<number, { name: string; elixirCost: number | null }>;
+
+/** The latest complete top-deck sample. */
+export interface TopDeckSample {
+  sampledAt: string;
+  counts: readonly WinConditionCount[];
+}
+
+/** What one deck's view is worked out from. */
+export interface DoctorData {
+  battles: Battles;
+  cards: StoredCards;
+  sample: TopDeckSample | null;
+  now: Date;
+}
 
 export const cardOf = (cards: StoredCards, id: number): Card => ({
   id,
@@ -114,16 +134,59 @@ const modesOf = (battles: readonly CountedBattle[]): Mode[] =>
     return { mode, status, winPercent: winPercent(rate), battles: rate.battles, claim };
   });
 
+function coverageOf(battles: number, cards: StoredCards, deck: readonly number[]): Coverage {
+  const named = (ids: readonly number[]) => ids.map((id) => cardOf(cards, id));
+  return {
+    battles,
+    claim: "battles",
+    unclassified: named(unclassified(deck)),
+    items: checkCoverage(deck).map((item) => ({ ...item, cards: named(item.cards) })),
+  };
+}
+
+function elixirComparison(
+  battles: number,
+  { cards, sample, now }: DoctorData,
+  deck: readonly DeckCard[],
+): ElixirComparison {
+  return {
+    ...elixirOf(cards, deck),
+    battles,
+    claim: "battles",
+    sample: sample && {
+      sampledAt: sample.sampledAt,
+      outOfDate: isStale(sample.sampledAt, now, SAMPLE_FRESH_MS),
+    },
+    topPlayers: deck
+      .filter(({ id }) => hasRole(id, "winCondition"))
+      .map(({ id }) => {
+        const count = sample?.counts.find((c) => c.cardId === id);
+        const card = cardOf(cards, id);
+        return count
+          ? { card, decks: count.decks, average: count.averageElixir }
+          : { card, decks: 0 as const };
+      }),
+  };
+}
+
 /** One deck's view (FR-003), or null if the owner never played it in a counted battle. */
-export function deckView({ counted }: Battles, cards: StoredCards, deck: string): DeckView | null {
-  const battles = counted.filter((b) => b.deck === deck);
+export function deckView(data: DoctorData, deck: string): DeckView | null {
+  const { cards } = data;
+  const battles = data.battles.counted.filter((b) => b.deck === deck);
   const range = rangeOf(battles);
   if (!range) return null;
+  const own = namedDeck(cards, deck);
   return {
     deck,
-    cards: namedDeck(cards, deck),
+    cards: own,
     range,
     modes: modesOf(battles),
+    coverage: coverageOf(
+      battles.length,
+      cards,
+      own.map((c) => c.id),
+    ),
+    elixir: elixirComparison(battles.length, data, own),
     ...bothViews(battles, cards),
   };
 }

@@ -106,11 +106,55 @@ export const OverviewSchema = z.strictObject({
   ...matchups,
 });
 
+export const CoverageSchema = z.strictObject({
+  /** The battles with this deck: a coverage gap needs no minimum (FR-006). */
+  battles: count,
+  claim,
+  /** The deck's cards that are not on the role list (FR-015). */
+  unclassified: z.array(CardSchema),
+  /** In FR-010's order. */
+  items: z
+    .array(
+      z.strictObject({
+        item: z.enum([
+          "hitsAir",
+          "smallSpell",
+          "secondSpell",
+          "winCondition",
+          "tankKiller",
+          "building",
+        ]),
+        status: z.enum(["met", "gap", "optional", "unknown"]),
+        have: z.int().min(0),
+        need: z.int().min(1),
+        cards: z.array(CardSchema),
+      }),
+    )
+    .length(6),
+});
+
+/** The deck's average elixir beside top players' (FR-019, FR-021). */
+export const ElixirComparisonSchema = ElixirSchema.extend({
+  battles: count,
+  claim,
+  /** The latest complete sample, or null before the first. */
+  sample: z.strictObject({ sampledAt: z.iso.datetime(), outOfDate: z.boolean() }).nullable(),
+  /** One for each of the deck's win conditions: the sampled decks that use it too. */
+  topPlayers: z.array(
+    z.union([
+      z.strictObject({ card: CardSchema, decks: count, average: z.number().positive() }),
+      z.strictObject({ card: CardSchema, decks: z.literal(0) }),
+    ]),
+  ),
+});
+
 export const DeckViewSchema = z.strictObject({
   deck: z.string(),
   cards: Deck,
   range: RangeSchema,
   modes: z.array(ModeSchema).length(3),
+  coverage: CoverageSchema,
+  elixir: ElixirComparisonSchema,
   ...matchups,
 });
 
@@ -153,6 +197,8 @@ export type Range = z.infer<typeof RangeSchema>;
 export type Overview = z.infer<typeof OverviewSchema>;
 export type Mode = z.infer<typeof ModeSchema>;
 export type DeckView = z.infer<typeof DeckViewSchema>;
+export type Coverage = z.infer<typeof CoverageSchema>;
+export type ElixirComparison = z.infer<typeof ElixirComparisonSchema>;
 export type CardsPanel = z.infer<typeof CardsPanelSchema>;
 export type Archetype = z.infer<typeof ArchetypeSchema>;
 export type EvidenceCard = z.infer<typeof EvidenceCardSchema>;
