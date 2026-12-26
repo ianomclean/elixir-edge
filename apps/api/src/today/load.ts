@@ -5,7 +5,10 @@ import type { z } from "zod";
 import type { Env } from "../env";
 import { normaliseTag } from "../ingest/client";
 import { TodaySchema, type PanelName, type Today } from "./contract";
+import { isStale, SYNC_WINDOW_MS } from "./freshness";
+import { racePosition, type RacingClan } from "./race-position";
 import { ukMidnight } from "./uk-time";
+import { decksLeft, isWarPeriod, warDayEnd, type PeriodSnapshot } from "./war-day";
 
 export type TodayEnv = Pick<Env, "DB" | "CR_CLAN_TAG" | "CR_PLAYER_TAG">;
 
@@ -25,9 +28,86 @@ export type PanelLoaders = {
 
 const noData = () => Promise.resolve({ status: "no_data" as const });
 
+/** Fetch time and out-of-date mark for data from the game API's jobs. */
+const synced = (ctx: TodayContext, fetchedAt: string) => ({
+  fetchedAt,
+  stale: isStale(fetchedAt, ctx.now, SYNC_WINDOW_MS),
+});
+
+interface RaceSnapshotRow extends PeriodSnapshot {
+  id: number;
+  periodType: string;
+}
+
+/** The configured clan's latest race snapshot. */
+function latestRace(ctx: TodayContext): Promise<RaceSnapshotRow | null> {
+  return ctx.db
+    .prepare(
+      `SELECT id, taken_at AS takenAt, period_type AS periodType, period_index AS periodIndex
+       FROM race_snapshot WHERE clan_tag = ? ORDER BY taken_at DESC LIMIT 1`,
+    )
+    .bind(ctx.clanTag())
+    .first<RaceSnapshotRow>();
+}
+
+const RACE_HISTORY_MS = 7 * 86_400_000;
+
+/** War decks left and when the war day ends (FR-003 to FR-005). */
+async function war(ctx: TodayContext): Promise<Today["war"]> {
+  const latest = await latestRace(ctx);
+  if (!latest) return { status: "no_data" };
+  const fetched = synced(ctx, latest.takenAt);
+  if (latest.periodType === "none") return { status: "no_race", ...fetched };
+  if (!isWarPeriod(latest.periodType)) return { status: "training", ...fetched };
+
+  const [mine, history] = await Promise.all([
+    ctx.db
+      .prepare(
+        `SELECT decks_used_today AS used FROM race_participant WHERE snapshot_id = ? AND tag = ?`,
+      )
+      .bind(latest.id, ctx.ownerTag())
+      .first<{ used: number }>(),
+    ctx.db
+      .prepare(
+        `SELECT taken_at AS takenAt, period_index AS periodIndex FROM race_snapshot
+         WHERE clan_tag = ? AND taken_at >= ? ORDER BY taken_at`,
+      )
+      .bind(ctx.clanTag(), new Date(ctx.now.getTime() - RACE_HISTORY_MS).toISOString())
+      .all<PeriodSnapshot>(),
+  ]);
+  if (!mine) return { status: "not_in_race", ...fetched };
+  const endsAt = warDayEnd(history.results.length > 0 ? history.results : [latest]);
+  if (endsAt <= ctx.now) return { status: "waiting", ...fetched };
+  return {
+    status: "war_day",
+    decksLeft: decksLeft(mine.used),
+    endsAt: endsAt.toISOString(),
+    ...fetched,
+  };
+}
+
+/** The clan's position in the race (FR-006). */
+async function race(ctx: TodayContext): Promise<Today["race"]> {
+  const latest = await latestRace(ctx);
+  if (!latest) return { status: "no_data" };
+  const fetched = synced(ctx, latest.takenAt);
+  if (latest.periodType === "none") return { status: "no_race", ...fetched };
+  const { results } = await ctx.db
+    .prepare(
+      `SELECT clan_tag AS clanTag, fame, finish_time AS finishTime FROM race_clan
+       WHERE snapshot_id = ?`,
+    )
+    .bind(latest.id)
+    .all<RacingClan>();
+  const place = racePosition(results, ctx.clanTag());
+  if (!place) throw new Error("The clan is not in its own race snapshot");
+  if (place.position === null) return { status: "not_moving", clans: place.clans, ...fetched };
+  return { status: "ok", ...place, ...fetched };
+}
+
 const LOADERS: PanelLoaders = {
-  war: noData,
-  race: noData,
+  war,
+  race,
   trophies: noData,
   record: noData,
   lastBattles: noData,

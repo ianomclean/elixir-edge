@@ -1,7 +1,9 @@
 // Helpers for F3 tests: UK ranking lists of any length, and stored owner battles, profile and race
 // snapshots. Every tag and name is synthetic. Nothing here calls the real API.
 import { env } from "cloudflare:workers";
+import { loadToday } from "../../src/today/load";
 import { CLAN_TAG, OWNER_TAG } from "./f2";
+import { syncEnv } from "./sync";
 
 const TAG_ALPHABET = "0289PYLQGRJCUV";
 
@@ -162,3 +164,25 @@ export async function storeRun(
     .bind(kind, startedAt, options.outcome ?? "success", options.battlesFetched ?? null)
     .run();
 }
+
+/** Deletes everything the Today screen reads. */
+export async function clearTodayTables(): Promise<void> {
+  await env.DB.batch(
+    [
+      "battle_player",
+      "battle",
+      "profile_snapshot",
+      "race_participant",
+      "race_clan",
+      "race_snapshot",
+      "clan_ranking",
+      "card",
+      "headline",
+      "sync_run",
+    ].map((t) => env.DB.prepare(`DELETE FROM ${t}`)),
+  );
+}
+
+/** The Today screen's panels at `now`, for the synthetic owner and clan. */
+export const todayAt = (now: string) =>
+  loadToday(syncEnv({ CR_CLAN_TAG: CLAN_TAG }), new Date(now));
