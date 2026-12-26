@@ -3,6 +3,7 @@
 import { isAgainst } from "./archetypes";
 import { levelGroup } from "./levels";
 import { deckCards, type Battles, type CountedBattle, type PlayedBattle } from "./records";
+import { SESSION_LENGTHS, timeBattles, type TimedBattle } from "./time-pattern";
 
 /** The battles a claim counts, newest first. */
 type Select = (battles: Battles) => readonly PlayedBattle[];
@@ -42,11 +43,36 @@ function countedFilter(
   }
 }
 
+/** The filter of a claim about the time pattern, which counts every battle of every deck. */
+function timeFilter(
+  kind: string,
+  value: string | undefined,
+): ((battle: TimedBattle) => boolean) | null {
+  if (value === undefined) {
+    if (kind === "time") return () => true;
+    return kind === "tilt" ? (t) => t.tilt : null;
+  }
+  if (kind === "hour" && /^(?:1?\d|2[0-3])$/.test(value)) return (t) => t.hour === Number(value);
+  if (kind === "session" && SESSION_LENGTHS.some((s) => s === value)) {
+    return (t) => t.session === value;
+  }
+  return null;
+}
+
 /** A claim by name, for one deck or, with `deck` null, for all. Null when there is no such claim. */
 export function parseClaim(name: string, deck: string | null): Claim | null {
   if (deck !== null && deckCards(deck) === null) return null;
   const [kind = "", value, ...rest] = name.split(":");
   if (rest.length > 0) return null;
+  const inTime = timeFilter(kind, value);
+  if (inTime) {
+    if (deck !== null) return null;
+    const select: Select = ({ played }) =>
+      timeBattles(played)
+        .filter(inTime)
+        .map((t) => t.battle);
+    return { cardId: null, select };
+  }
   const filter = countedFilter(kind, value);
   if (!filter) return null;
   return {

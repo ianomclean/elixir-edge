@@ -16,14 +16,16 @@ import type {
   Mode,
   Overview,
   Range,
+  TimePattern,
 } from "./contract";
 import { checkCoverage, unclassified } from "./coverage";
-import { listDecks, modeRates, winPercent } from "./decks";
+import { listDecks, modeRates, winPercent, type WinRate } from "./decks";
 import { averageElixir } from "./elixir";
 import { averageGap, compareLevels } from "./levels";
-import { cardsAboveOverall, lossPercent, rateCards } from "./loss-rates";
-import { deckCards, type Battles, type CountedBattle } from "./records";
+import { cardsAboveOverall, lossPercent, rateCards, type LossRate } from "./loss-rates";
+import { deckCards, type Battles, type CountedBattle, type PlayedBattle } from "./records";
 import { MIN_ARCHETYPE_BATTLES, MIN_CARD_BATTLES, tooFew } from "./samples";
+import { findTimePattern } from "./time-pattern";
 import { SAMPLE_FRESH_MS, type WinConditionCount } from "./top-decks";
 
 /** The stored cards by ID (F3's list, with F4's elixir cost). */
@@ -129,8 +131,38 @@ const bothViews = (battles: readonly CountedBattle[], cards: StoredCards) => ({
   levels: levelsOf(battles),
 });
 
+function timeOf(played: readonly PlayedBattle[]): TimePattern {
+  const pattern = findTimePattern(played);
+  if (pattern.status === "too_few") return pattern;
+  const { battles, hours, sessions, overall, tilt } = pattern;
+  const lost = (rate: LossRate, claim: string) => ({
+    lossPercent: lossPercent(rate),
+    battles: rate.battles,
+    claim,
+  });
+  const won = (rate: WinRate, claim: string) => ({
+    status: "ok" as const,
+    winPercent: winPercent(rate),
+    battles: rate.battles,
+    claim,
+  });
+  return {
+    status: "ok",
+    battles,
+    claim: "time",
+    hours: hours.map((h) =>
+      h.status === "ok" ? { hour: h.hour, ...won(h.rate, `hour:${String(h.hour)}`) } : h,
+    ),
+    sessions: sessions.map((s) =>
+      s.status === "ok" ? { session: s.session, ...won(s.rate, `session:${s.session}`) } : s,
+    ),
+    overall: lost(overall, "time"),
+    tilt: tilt.status === "ok" ? { status: "ok", ...lost(tilt.rate, "tilt") } : tilt,
+  };
+}
+
 /** The "All decks" view (FR-003). */
-export function overview({ counted }: Battles, cards: StoredCards): Overview {
+export function overview({ played, counted }: Battles, cards: StoredCards): Overview {
   return {
     range: rangeOf(counted),
     decks: listDecks(counted).map((played) => {
@@ -138,6 +170,7 @@ export function overview({ counted }: Battles, cards: StoredCards): Overview {
       return { ...played, cards: deck, elixir: elixirOf(cards, deck) };
     }),
     ...bothViews(counted, cards),
+    time: timeOf(played),
   };
 }
 

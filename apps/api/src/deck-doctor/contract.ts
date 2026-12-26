@@ -116,6 +116,49 @@ const matchups = {
   levels: LevelsSchema,
 };
 
+const timeRate = { status: z.literal("ok"), winPercent: percent, battles: z.int().min(5), claim };
+const hour = z.int().min(0).max(23);
+const session = z.enum(["short", "medium", "long"]);
+
+/** When the owner wins and loses, over every battle they played (FR-012). */
+export const TimePatternSchema = z.discriminatedUnion("status", [
+  z.strictObject({
+    status: z.literal("ok"),
+    battles: z.int().min(20),
+    claim,
+    /** UK hours with at least one battle, in the order of the day. */
+    hours: z
+      .array(
+        z.discriminatedUnion("status", [
+          z.strictObject({ hour, ...timeRate }),
+          z.strictObject({ hour, ...tooFew }),
+        ]),
+      )
+      .max(24),
+    /** Sessions of 1 to 3, 4 to 6, and 7 or more battles. */
+    sessions: z
+      .array(
+        z.discriminatedUnion("status", [
+          z.strictObject({ session, ...timeRate }),
+          z.strictObject({ session, ...tooFew }),
+        ]),
+      )
+      .length(3),
+    overall,
+    /** Battles straight after 3 or more losses in a row in a session. */
+    tilt: z.discriminatedUnion("status", [
+      z.strictObject({
+        status: z.literal("ok"),
+        lossPercent: percent,
+        battles: z.int().min(5),
+        claim,
+      }),
+      z.strictObject(tooFew),
+    ]),
+  }),
+  z.strictObject(tooFew),
+]);
+
 export const OverviewSchema = z.strictObject({
   /** Null before the first counted battle. */
   range: RangeSchema.nullable(),
@@ -130,6 +173,8 @@ export const OverviewSchema = z.strictObject({
     }),
   ),
   ...matchups,
+  /** For all decks only (FR-003). */
+  time: TimePatternSchema,
 });
 
 export const CoverageSchema = z.strictObject({
@@ -226,6 +271,7 @@ export type DeckView = z.infer<typeof DeckViewSchema>;
 export type Coverage = z.infer<typeof CoverageSchema>;
 export type ElixirComparison = z.infer<typeof ElixirComparisonSchema>;
 export type Levels = z.infer<typeof LevelsSchema>;
+export type TimePattern = z.infer<typeof TimePatternSchema>;
 export type CardsPanel = z.infer<typeof CardsPanelSchema>;
 export type Archetype = z.infer<typeof ArchetypeSchema>;
 export type EvidenceCard = z.infer<typeof EvidenceCardSchema>;

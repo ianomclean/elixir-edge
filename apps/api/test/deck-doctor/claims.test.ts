@@ -33,6 +33,23 @@ describe("parseClaim (FR-023)", () => {
     expect(select("mode:other", DECK)).toEqual([]);
   });
 
+  it.each([
+    ["time", [other, war, uncounted]],
+    ["hour:0", [uncounted]],
+    ["hour:23", []],
+    ["session:long", []],
+    ["tilt", []],
+  ])("%s covers every battle played", (name, expected) => {
+    expect(select(name)).toEqual(expected);
+  });
+
+  it("has no time pattern for one deck (FR-003)", () => {
+    for (const name of ["time", "hour:0", "session:short", "tilt"]) {
+      expect(parseClaim(name, null), name).not.toBeNull();
+      expect(parseClaim(name, DECK), name).toBeNull();
+    }
+  });
+
   it("knows the card a claim is about", () => {
     expect(parseClaim(`card:${String(HOG)}`, null)?.cardId).toBe(HOG);
     expect(parseClaim(`archetype:${String(HOG)}`, null)?.cardId).toBe(HOG);
@@ -56,6 +73,14 @@ describe("parseClaim (FR-023)", () => {
     "archetype:x",
     "archetype",
     "nemesis:1",
+    "time:1",
+    "tilt:3",
+    "hour",
+    "hour:24",
+    "hour:07",
+    "hour:-1",
+    "session",
+    "session:x",
     "level:x",
     "level",
     "constructor:1",

@@ -83,7 +83,7 @@ means `apps/web/`.
 **Independent Test**: Load the views over hand-made battles with known levels and times.
 
 - [x] T019 [US5] Add `api/src/deck-doctor/levels.ts` and the `levels` panel and claims. Test first: `api/test/deck-doctor/levels.test.ts` and `level-gap.test.ts`: AS 1–3, mixed rarities, draws, evidence equals n (US5 AS 1–3; FR-011, FR-023)
-- [ ] T020 [US5] Add `api/src/deck-doctor/time-pattern.ts` and the `time` panel and claims. Test first: `api/test/deck-doctor/time-pattern.test.ts` and `timing.test.ts`: AS 4–6, exactly 30 minutes, a draw ends a losing run, both clock changes, UK hours against `Intl`, duels counted, evidence equals n (US5 AS 4–6; FR-004, FR-012, FR-023)
+- [x] T020 [US5] Add `api/src/deck-doctor/time-pattern.ts` and the `time` panel and claims. Test first: `api/test/deck-doctor/time-pattern.test.ts` and `timing.test.ts`: AS 4–6, exactly 30 minutes, a draw ends a losing run, both clock changes, UK hours against `Intl`, duels counted, evidence equals n (US5 AS 4–6; FR-004, FR-012, FR-023)
 - [ ] T021 [US5] Show them in `web/src/components/deck-doctor/LevelsPanel.tsx` and `TimePanel.tsx`. Test first: `web/src/components/deck-doctor/levels-time.test.tsx` (US5 AS 1–6; FR-006, FR-011, FR-012)
 
 ## Phase 8: User Story 6 - Get plain suggestions (Priority: P2)

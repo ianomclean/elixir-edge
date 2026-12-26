@@ -1166,9 +1166,272 @@
                           "additionalProperties": false
                         }
                       ]
+                    },
+                    "time": {
+                      "oneOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "status": {
+                              "type": "string",
+                              "enum": ["ok"]
+                            },
+                            "battles": {
+                              "type": "integer",
+                              "minimum": 20,
+                              "maximum": 9007199254740991
+                            },
+                            "claim": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "hours": {
+                              "maxItems": 24,
+                              "type": "array",
+                              "items": {
+                                "oneOf": [
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "hour": {
+                                        "type": "integer",
+                                        "minimum": 0,
+                                        "maximum": 23
+                                      },
+                                      "status": {
+                                        "type": "string",
+                                        "enum": ["ok"]
+                                      },
+                                      "winPercent": {
+                                        "type": "integer",
+                                        "minimum": 0,
+                                        "maximum": 100
+                                      },
+                                      "battles": {
+                                        "type": "integer",
+                                        "minimum": 5,
+                                        "maximum": 9007199254740991
+                                      },
+                                      "claim": {
+                                        "type": "string",
+                                        "minLength": 1
+                                      }
+                                    },
+                                    "required": [
+                                      "hour",
+                                      "status",
+                                      "winPercent",
+                                      "battles",
+                                      "claim"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "hour": {
+                                        "type": "integer",
+                                        "minimum": 0,
+                                        "maximum": 23
+                                      },
+                                      "status": {
+                                        "type": "string",
+                                        "enum": ["too_few"]
+                                      },
+                                      "battles": {
+                                        "type": "integer",
+                                        "minimum": 0,
+                                        "maximum": 9007199254740991
+                                      },
+                                      "needed": {
+                                        "type": "integer",
+                                        "minimum": 1,
+                                        "maximum": 9007199254740991
+                                      }
+                                    },
+                                    "required": ["hour", "status", "battles", "needed"],
+                                    "additionalProperties": false
+                                  }
+                                ]
+                              }
+                            },
+                            "sessions": {
+                              "minItems": 3,
+                              "maxItems": 3,
+                              "type": "array",
+                              "items": {
+                                "oneOf": [
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "session": {
+                                        "type": "string",
+                                        "enum": ["short", "medium", "long"]
+                                      },
+                                      "status": {
+                                        "type": "string",
+                                        "enum": ["ok"]
+                                      },
+                                      "winPercent": {
+                                        "type": "integer",
+                                        "minimum": 0,
+                                        "maximum": 100
+                                      },
+                                      "battles": {
+                                        "type": "integer",
+                                        "minimum": 5,
+                                        "maximum": 9007199254740991
+                                      },
+                                      "claim": {
+                                        "type": "string",
+                                        "minLength": 1
+                                      }
+                                    },
+                                    "required": [
+                                      "session",
+                                      "status",
+                                      "winPercent",
+                                      "battles",
+                                      "claim"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "session": {
+                                        "type": "string",
+                                        "enum": ["short", "medium", "long"]
+                                      },
+                                      "status": {
+                                        "type": "string",
+                                        "enum": ["too_few"]
+                                      },
+                                      "battles": {
+                                        "type": "integer",
+                                        "minimum": 0,
+                                        "maximum": 9007199254740991
+                                      },
+                                      "needed": {
+                                        "type": "integer",
+                                        "minimum": 1,
+                                        "maximum": 9007199254740991
+                                      }
+                                    },
+                                    "required": ["session", "status", "battles", "needed"],
+                                    "additionalProperties": false
+                                  }
+                                ]
+                              }
+                            },
+                            "overall": {
+                              "type": "object",
+                              "properties": {
+                                "lossPercent": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 100
+                                },
+                                "battles": {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 9007199254740991
+                                },
+                                "claim": {
+                                  "type": "string",
+                                  "minLength": 1
+                                }
+                              },
+                              "required": ["lossPercent", "battles", "claim"],
+                              "additionalProperties": false
+                            },
+                            "tilt": {
+                              "oneOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "status": {
+                                      "type": "string",
+                                      "enum": ["ok"]
+                                    },
+                                    "lossPercent": {
+                                      "type": "integer",
+                                      "minimum": 0,
+                                      "maximum": 100
+                                    },
+                                    "battles": {
+                                      "type": "integer",
+                                      "minimum": 5,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "claim": {
+                                      "type": "string",
+                                      "minLength": 1
+                                    }
+                                  },
+                                  "required": ["status", "lossPercent", "battles", "claim"],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "status": {
+                                      "type": "string",
+                                      "enum": ["too_few"]
+                                    },
+                                    "battles": {
+                                      "type": "integer",
+                                      "minimum": 0,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "needed": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 9007199254740991
+                                    }
+                                  },
+                                  "required": ["status", "battles", "needed"],
+                                  "additionalProperties": false
+                                }
+                              ]
+                            }
+                          },
+                          "required": [
+                            "status",
+                            "battles",
+                            "claim",
+                            "hours",
+                            "sessions",
+                            "overall",
+                            "tilt"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "status": {
+                              "type": "string",
+                              "enum": ["too_few"]
+                            },
+                            "battles": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            "needed": {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 9007199254740991
+                            }
+                          },
+                          "required": ["status", "battles", "needed"],
+                          "additionalProperties": false
+                        }
+                      ]
                     }
                   },
-                  "required": ["range", "decks", "cardsYouLoseTo", "archetypes", "levels"],
+                  "required": ["range", "decks", "cardsYouLoseTo", "archetypes", "levels", "time"],
                   "additionalProperties": false
                 }
               }
