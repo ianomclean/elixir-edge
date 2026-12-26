@@ -269,7 +269,8 @@ check what is stored and shown.
   after they are 48 hours old.
 - **FR-016**: The system MUST fetch the game's card list every day, from a scheduled background job only, and store for
   each card only its ID and name, updating a name that changed. A card missing from a later list MUST be kept, so that
-  older battles can still be named.
+  older battles can still be named. F4 adds one field, the card's elixir cost
+  ([F4 FR-017](../004-deck-doctor/spec.md#functional-requirements)).
 - **FR-017**: The system MUST read the official blog's headlines every 6 hours, from a scheduled background job only, and
   store only the newest post's title, date and link, replacing the previous one. A post MUST be stored only if its title is
   plain text of at most 200 characters, its date can be read, and its link uses HTTPS and its host is exactly
