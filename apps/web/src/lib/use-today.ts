@@ -89,3 +89,25 @@ export function useToday(): { state: TodayState; retry: () => void } {
 
   return { state, retry };
 }
+
+/** How often the time left is worked out again. */
+const TICK_MS = 15_000;
+
+/**
+ * The time now by the server's clock: its time when it answered plus the time since, so a wrong
+ * device clock doesn't matter. The device's own time until an answer arrives.
+ */
+export function useServerNow(state: TodayState): Date {
+  const [deviceNow, setDeviceNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setDeviceNow(Date.now());
+    }, TICK_MS);
+    return () => {
+      clearInterval(timer);
+    };
+  }, []);
+  if (state.status !== "loaded") return new Date(deviceNow);
+  const elapsed = Math.max(0, deviceNow - state.loadedAt);
+  return new Date(Date.parse(state.today.generatedAt) + elapsed);
+}

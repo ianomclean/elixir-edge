@@ -1,5 +1,13 @@
-import { useToday, type PanelName, type Today, type TodayState } from "@/lib/use-today";
+import {
+  useServerNow,
+  useToday,
+  type PanelName,
+  type Today,
+  type TodayState,
+} from "@/lib/use-today";
 import { Panel, PanelBody, type PanelData } from "./Panel";
+import { RacePanel } from "./RacePanel";
+import { WarPanel } from "./WarPanel";
 
 /** One panel's data, or the state of the whole load. */
 function panelData<P extends PanelName>(state: TodayState, name: P): PanelData<Today[P]> {
@@ -10,7 +18,7 @@ function panelData<P extends PanelName>(state: TodayState, name: P): PanelData<T
 /** The seven panels, in the order of specs/003-today-screen FR-001. */
 export function TodayScreen() {
   const { state, retry } = useToday();
-  const now = state.status === "loaded" ? new Date(state.today.generatedAt) : new Date();
+  const now = useServerNow(state);
   const nothing = () => null;
 
   return (
@@ -29,12 +37,12 @@ export function TodayScreen() {
       )}
       <Panel title="War decks today">
         <PanelBody data={panelData(state, "war")} now={now} empty="No race data yet.">
-          {nothing}
+          {(war) => <WarPanel war={war} now={now} />}
         </PanelBody>
       </Panel>
       <Panel title="River race position">
         <PanelBody data={panelData(state, "race")} now={now} empty="No race data yet.">
-          {nothing}
+          {(race) => <RacePanel race={race} />}
         </PanelBody>
       </Panel>
       <Panel title="Since midnight">
