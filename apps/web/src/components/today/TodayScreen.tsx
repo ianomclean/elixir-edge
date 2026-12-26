@@ -10,6 +10,7 @@ import { LastBattlesPanel } from "./LastBattlesPanel";
 import { NemesisPanel } from "./NemesisPanel";
 import { Panel, PanelBody, type PanelData } from "./Panel";
 import { RacePanel } from "./RacePanel";
+import { UkRankPanel } from "./UkRankPanel";
 import { WarPanel } from "./WarPanel";
 
 /** One panel's data, or the state of the whole load. */
@@ -68,7 +69,7 @@ export function TodayScreen() {
       </Panel>
       <Panel title="UK clan rank">
         <PanelBody data={panelData(state, "ukRank")} now={now} empty="No ranking data yet.">
-          {nothing}
+          {(ukRank) => <UkRankPanel ukRank={ukRank} />}
         </PanelBody>
       </Panel>
       <Panel title="Latest news">

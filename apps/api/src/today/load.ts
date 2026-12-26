@@ -13,6 +13,7 @@ import { normaliseTag } from "../ingest/client";
 import { TodaySchema, type PanelName, type Today } from "./contract";
 import { isStale, SYNC_WINDOW_MS } from "./freshness";
 import { racePosition, type RacingClan } from "./race-position";
+import { rankMovement } from "./rank-movement";
 import { isBaseline, ukMidnight } from "./uk-time";
 import { decksLeft, isWarPeriod, warDayEnd, type PeriodSnapshot } from "./war-day";
 
@@ -253,6 +254,32 @@ async function nemesis(ctx: TodayContext): Promise<Today["nemesis"]> {
   };
 }
 
+interface RankingRow {
+  fetchedAt: string;
+  rank: number | null;
+  clansListed: number;
+}
+
+/** The clan's UK rank, and the places moved since midnight UK time (FR-012). */
+async function ukRank(ctx: TodayContext): Promise<Today["ukRank"]> {
+  const upTo = (time: Date) =>
+    ctx.db
+      .prepare(
+        `SELECT fetched_at AS fetchedAt, rank, clans_listed AS clansListed FROM clan_ranking
+         WHERE clan_tag = ? AND fetched_at <= ? ORDER BY fetched_at DESC LIMIT 1`,
+      )
+      .bind(ctx.clanTag(), time.toISOString())
+      .first<RankingRow>();
+  const [latest, before] = await Promise.all([upTo(ctx.now), upTo(ctx.midnight)]);
+  if (!latest) return { status: "no_data" };
+  const { rank, clansListed } = latest;
+  const fetched = synced(ctx, latest.fetchedAt);
+  if (rank === null) return { status: "not_listed", clansListed, ...fetched };
+  const baseline = before && isBaseline(before.fetchedAt, ctx.midnight) ? before : null;
+  const movement = baseline && rankMovement(baseline.rank, rank);
+  return { status: "ok", rank, clansListed, movement, ...fetched };
+}
+
 const LOADERS: PanelLoaders = {
   war,
   race,
@@ -260,7 +287,7 @@ const LOADERS: PanelLoaders = {
   record,
   lastBattles,
   nemesis,
-  ukRank: noData,
+  ukRank,
   headline: noData,
 };
 

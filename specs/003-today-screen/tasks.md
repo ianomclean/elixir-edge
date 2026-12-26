@@ -72,7 +72,7 @@ means `apps/web/`.
 **Independent Test**: Run the job with the clan at different ranks and absent, then check the stored record and panel.
 
 - [x] T015 [US4] Add `fetchClanRankings` to `api/src/ingest/client.ts`, `api/src/ingest/clan-ranking-sync.ts` (`clan_ranking.fetched_at`, `clan_ranking.clan_tag`, `clan_ranking.rank`, `clan_ranking.clans_listed` in data-model.md), its schedule and check in `api/src/jobs.ts`, replay in `api/src/ingest/replay.ts` and the 48-hour rule in `api/src/ingest/retention.ts`. Test first: `api/test/ingest/clan-ranking-sync.test.ts`, `schedule.test.ts`, `f3-jobs.test.ts`: only FR-015's fields, unlisted → no rank, an empty list refused, replay never duplicates or stores an expired record, deleted once 48 hours old (US4 AS 5; FR-014, FR-015, FR-018, FR-019; SC-007)
-- [ ] T016 [US4] Add `api/src/today/rank-movement.ts`, load the `ukRank` panel in `api/src/today/load.ts` and show it in `web/src/components/today/UkRankPanel.tsx`. Test first: `api/test/today/rank.test.ts` and `web/src/components/today/rank.test.tsx`: AS 1–4, a changed clan (US4 AS 1–4; FR-012)
+- [x] T016 [US4] Add `api/src/today/rank-movement.ts`, load the `ukRank` panel in `api/src/today/load.ts` and show it in `web/src/components/today/UkRankPanel.tsx`. Test first: `api/test/today/rank.test.ts` and `web/src/components/today/rank.test.tsx`: AS 1–4, a changed clan (US4 AS 1–4; FR-012)
 
 ## Phase 7: User Story 5 - See the latest news headline (Priority: P3)
 
