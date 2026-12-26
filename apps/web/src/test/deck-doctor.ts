@@ -49,6 +49,7 @@ export function deckViewBody(changes: Partial<DeckView> = {}): DeckView {
     deck: DECK,
     cards: deckOf(),
     range: { battles: 9, from: "2026-12-01T12:00:00.000Z", to: "2026-12-09T12:00:00.000Z" },
+    suggestions: { battles: 9, claim: "battles", items: [] },
     modes: [
       { mode: "ladder_pol", ...needs },
       { mode: "war", ...needs },

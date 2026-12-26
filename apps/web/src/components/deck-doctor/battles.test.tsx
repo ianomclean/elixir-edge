@@ -128,8 +128,8 @@ describe("every figure's n (FR-006, FR-023)", () => {
 
   it("opens only the deck's battles from its own view", async () => {
     await openApp(DECK_PATH, deckViewBody(figures));
-    // With the coverage and elixir panels' n.
-    expect(links()).toHaveLength(5);
+    // With the suggestions, coverage and elixir panels' n.
+    expect(links()).toHaveLength(6);
     for (const href of links()) expect(href).toContain(`&deck=${DECK}`);
   });
 });

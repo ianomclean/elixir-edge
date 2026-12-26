@@ -93,7 +93,7 @@ means `apps/web/`.
 **Independent Test**: Give the rules results that fire each check and compare the text.
 
 - [x] T022 [US6] Add `api/src/deck-doctor/swap.ts` and `suggestions.ts` and the deck route's `suggestions` (research R6). Test first: `api/test/deck-doctor/swap.test.ts`, `suggestions.test.ts` and `advice.test.ts`: AS 1–5, each threshold exactly and just below, order, joining, each swap rule and tie, evidence for each figure (US6 AS 1–5; FR-013, FR-015, FR-016, FR-023)
-- [ ] T023 [US6] Show them in `web/src/components/deck-doctor/SuggestionsPanel.tsx`. Test first: `web/src/components/deck-doctor/suggestions.test.tsx`: text, links, none found (US6 AS 1, 5; FR-013, FR-023)
+- [x] T023 [US6] Show them in `web/src/components/deck-doctor/SuggestionsPanel.tsx`. Test first: `web/src/components/deck-doctor/suggestions.test.tsx`: text, links, none found (US6 AS 1, 5; FR-013, FR-023)
 
 ## Phase 9: Polish & Cross-Cutting Concerns
 

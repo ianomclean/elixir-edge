@@ -23,6 +23,7 @@ import { ElixirPanel } from "./ElixirPanel";
 import { LevelsPanel } from "./LevelsPanel";
 import { ModesPanel } from "./ModesPanel";
 import { DeckContext, Sample } from "./Sample";
+import { SuggestionsPanel } from "./SuggestionsPanel";
 import { TimePanel } from "./TimePanel";
 
 /** A screen's data once loaded, or why there is none (FR-028: the footer is outside this). */
@@ -101,10 +102,21 @@ function OneDeck({ deck }: { deck: string }) {
   const { state, retry } = useApi(deckUrl(deck), isDeckView);
   return (
     <Loading state={state} retry={retry}>
-      {({ cards, range, modes, coverage, elixir, cardsYouLoseTo, archetypes, levels }) => (
+      {({
+        cards,
+        range,
+        suggestions,
+        modes,
+        coverage,
+        elixir,
+        cardsYouLoseTo,
+        archetypes,
+        levels,
+      }) => (
         <>
           <p className="font-semibold">{cardNames(cards)}</p>
           <RangeText range={range} />
+          <SuggestionsPanel deck={deck} suggestions={suggestions} />
           <ModesPanel modes={modes} />
           <CoveragePanel coverage={coverage} />
           <ElixirPanel elixir={elixir} />
