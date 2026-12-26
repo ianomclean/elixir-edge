@@ -92,6 +92,7 @@ Full rules: [specs/001-battle-sync/data-model.md](../../specs/001-battle-sync/da
 | `GET /api/health` | `200 {"version": "0.1.0", "db": "ok"}`, or `503` with `"db": "error"` |
 | `GET /api/monitoring/config` | `200 {"enabled": true\|false}`: whether `SENTRY_DSN` is set. Never the DSN |
 | `POST /api/monitoring/tunnel` | The web app's Sentry envelopes. Keeps only error events, scrubs them (`src/monitoring/sentry.ts`: no user, IP, request, breadcrumbs or tags), sets the Worker's DSN and forwards them. `404` without `SENTRY_DSN`; `403 {"error":"forbidden"}` from another site (see step 3 below) |
+| `GET /api/today` | `200` with every panel of the Today screen, each with its own `status` (`no_data` and `error` included), so one failing panel never hides the others. Reads D1 only. Holds no player's name or tag. [Contract](../../specs/003-today-screen/contracts/today-api.md); schema in `apps/api/src/today/contract.ts`, from which `apps/api/openapi.json` is generated (`pnpm --filter @elixir-edge/api openapi`) |
 | Any other `/api/*` | `404 {"error": "not_found"}` |
 
 ## Request pipeline
