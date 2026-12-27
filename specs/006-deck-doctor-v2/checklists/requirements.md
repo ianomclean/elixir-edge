@@ -31,8 +31,9 @@
 
 ## Notes
 
-- Twelve questions could not be answered from issue #153, the F3 and F4 specs, docs/playbook.md or docs/product/. They are at the top
-  of the spec, each with a suggested default that the requirements follow, and wait for the owner. No requirement is left blank.
-- The mockups were not attached to the issue when the spec was written, so it has been checked against the issue's text only.
+- Twelve questions could not be answered from issue #153, the F3 and F4 specs, docs/playbook.md or docs/product/. The owner decided
+  them on the spec PR, accepting eleven suggested defaults; they are recorded under Clarifications.
+- The spec was checked against the owner's three mockups. Where they differ from a rule, the rule was kept; the differences are listed
+  under "The mockups".
 - The spec names colours, fonts, the copy link and the picture host because the issue or the API requires them; no stack, library or
   storage technology is named.
