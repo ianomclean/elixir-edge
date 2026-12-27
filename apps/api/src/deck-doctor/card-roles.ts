@@ -9,12 +9,13 @@
 // - hitsAir: it, or what it carries or keeps spawning, attacks flying troops. Spells are left out:
 //   they have their own two checks.
 // - flies: only cards that hit air can stop it.
-// - smallSpell: a spell of up to 3 elixir whose damage kills Skeletons, Goblins and Bats at
-//   tournament level. A spell that hits only the ground is judged by its damage alone.
+// - smallSpell: a spell of up to 3 elixir whose damage kills Skeletons and Bats (81 hitpoints
+//   at level 11). A spell that hits only the ground is judged by its damage alone.
 // - bigSpell: a spell of 4 or more elixir whose damage kills a Musketeer or Wizard, or finishes a
 //   low tower.
-// - A spell whose damage is only incidental, such as Freeze and Rage, has no spell role. The figures
-//   are in research.md R5. Check them when a balance change alters a cost, damage or hitpoints.
+// - Rage and Freeze have no spell role, by name: their damage is incidental.
+//   The figures are in research.md R5. Check them when a balance change alters a spell's cost or
+//   damage, or a troop's hitpoints.
 // - building: stays where it is placed.
 // - tankKiller: high damage to one target, or a cheap swarm that surrounds it.
 
@@ -141,16 +142,16 @@ export const CARD_ROLES: ReadonlyMap<number, ListedCard> = new Map([
   [28000005, card("Freeze")],
   [28000006, card("Mirror")],
   [28000007, card("Lightning", "bigSpell")],
-  [28000008, card("Zap")],
+  [28000008, card("Zap", "smallSpell")],
   [28000009, card("Poison", "bigSpell")],
   [28000010, card("Graveyard", "winCondition")],
   [28000011, card("The Log", "smallSpell")],
-  [28000012, card("Tornado")],
+  [28000012, card("Tornado", "smallSpell")],
   [28000013, card("Clone")],
   [28000014, card("Earthquake", "smallSpell")],
   [28000015, card("Barbarian Barrel", "smallSpell")],
   [28000016, card("Heal Spirit")],
-  [28000017, card("Giant Snowball")],
+  [28000017, card("Giant Snowball", "smallSpell")],
   [28000018, card("Royal Delivery", "smallSpell")],
   [28000023, card("Void", "bigSpell")],
   [28000024, card("Goblin Curse", "smallSpell")],

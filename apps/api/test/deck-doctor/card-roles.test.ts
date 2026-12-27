@@ -35,7 +35,7 @@ describe("the card-role list (FR-014)", () => {
     expect(byName("Musketeer").roles).toEqual(["hitsAir"]);
     expect(byName("Balloon").roles).toEqual(["winCondition", "flies"]);
     expect(byName("Valkyrie").roles).toEqual([]);
-    expect(byName("Arrows").roles).toEqual(["smallSpell"]);
+    expect(byName("Zap").roles).toEqual(["smallSpell"]);
     expect(byName("Fireball").roles).toEqual(["bigSpell"]);
     expect(byName("Cannon").roles).toEqual(["building"]);
     expect(byName("Inferno Tower").roles).toEqual(["hitsAir", "building", "tankKiller"]);
@@ -55,10 +55,13 @@ describe("the card-role list (FR-014)", () => {
       "Arrows",
       "Barbarian Barrel",
       "Earthquake",
+      "Giant Snowball",
       "Goblin Curse",
       "Royal Delivery",
       "The Log",
+      "Tornado",
       "Vines",
+      "Zap",
     ]);
     expect(spells("bigSpell").toSorted()).toEqual([
       "Fireball",
@@ -67,10 +70,6 @@ describe("the card-role list (FR-014)", () => {
       "Rocket",
       "Void",
     ]);
-    // Too weak to kill a Goblin.
-    for (const name of ["Zap", "Giant Snowball", "Tornado"]) {
-      expect(byName(name).roles, name).toEqual([]);
-    }
   });
 
   it("never gives one spell two sizes, or a spell a troop's role", () => {

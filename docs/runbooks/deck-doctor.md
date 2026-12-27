@@ -58,7 +58,7 @@ pnpm exec wrangler d1 execute elixir-edge --remote --command "SELECT id, name, e
 2. Add it to `apps/api/test/fixtures/production-cards.json`. A test now fails until the card is on the list.
 3. Add it to the list with its roles, by the rules at the top of the file. Check the roles in the game first.
 
-When a balance change alters a spell's elixir cost or damage, or the hitpoints of Goblins, Musketeer or Wizard, check the spell
+When a balance change alters a spell's elixir cost or damage, or the hitpoints of Skeletons, Bats, Musketeer or Wizard, check the spell
 roles too. The rules are at the top of the file, and the figures are in `specs/004-deck-doctor/research.md` R5.
 
 ## Storage

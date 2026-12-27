@@ -303,9 +303,9 @@ As the owner, I want two or three plain-English suggestions for a deck, so that 
 
 - **FR-014**: Card roles MUST come from one list kept in the repository and changed only by PR: win condition, hits air,
   flies, small spell, big spell, building and tank killer. A card may have several roles.
-  - A small spell costs up to 3 elixir, and its damage kills Skeletons, Goblins and Bats at tournament level.
+  - A small spell costs up to 3 elixir, and its damage kills Skeletons and Bats (81 hitpoints at level 11).
   - A big spell costs 4 or more elixir, and its damage kills a Musketeer or Wizard, or finishes a low tower.
-  - A spell whose damage is only incidental, such as Freeze or Rage, has neither role.
+  - Rage and Freeze have neither role, by name, because their damage is incidental.
 - **FR-015**: A card missing from the list MUST be shown as "not classified". A deck holding one MUST NOT have a missing
   coverage item reported as a gap; the item says it can't be checked. While any stored card is missing from the list:
   - each daily `card-list-sync` run (F3 FR-016) MUST, after storing the cards, send one error-tracking warning per missing

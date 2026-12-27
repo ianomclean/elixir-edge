@@ -54,13 +54,15 @@ Phase 0 of [plan.md](./plan.md).
     almost every deck would pass on spells alone, so the check would say nothing.
   - _Win condition_: cards that go for towers: those that attack only buildings (except Ice Golem, a support card), and Goblin Barrel,
     Graveyard, Miner, X-Bow, Mortar, Goblin Drill and Three Musketeers.
-  - _Small spell_: up to 3 elixir, and its damage kills Skeletons, Goblins and Bats at tournament level (11).
+  - _Small spell_: up to 3 elixir, and its damage kills Skeletons and Bats (81 hitpoints at level 11).
   - _Big spell_: 4 or more elixir, and its damage kills a Musketeer or Wizard, or finishes a low tower.
-  - _Neither_: spells that do no damage, or only incidental damage, such as Freeze and Rage.
+  - _Neither_: spells that do no damage; and Rage and Freeze, by name, because their damage is incidental.
   - _Tank killer_: high damage to one target, or a cheap swarm that surrounds it.
 
+- **Goblins are not in the small-spell test.** Zap and Giant Snowball leave a Goblin (202 hitpoints) alive, so asking for
+  that kill would leave out standard small spells.
 - **Spell damage at level 11**, from the Clash Royale wikis (December 2026, read through search results). Skeletons and
-  Bats have 81 hitpoints, Goblins 202, Musketeer 721, Wizard 755. Total damage to one troop that stays in the area:
+  Bats have 81 hitpoints, Musketeer 721, Wizard 755. Total damage to one troop that stays in the area:
 
   | Spell            | Damage | Role  | Note                                               |
   | ---------------- | ------ | ----- | -------------------------------------------------- |
@@ -70,11 +72,11 @@ Phase 0 of [plan.md](./plan.md).
   | The Log          | 268    | small | Ground only                                        |
   | Earthquake       | 252    | small | Ground only, over three ticks                      |
   | Barbarian Barrel | 215    | small | Ground only                                        |
-  | Goblin Curse     | 210    | small | Only over its full 6 seconds                       |
-  | Zap              | 192    | none  | Leaves a Goblin on 10 hitpoints                    |
-  | Giant Snowball   | 179    | none  |                                                    |
+  | Goblin Curse     | 210    | small | 35 a second for 6 seconds                          |
+  | Zap              | 192    | small |                                                    |
+  | Giant Snowball   | 179    | small |                                                    |
   | Rage             | 179    | none  | Incidental                                         |
-  | Tornado          | 168    | none  |                                                    |
+  | Tornado          | 168    | small |                                                    |
   | Freeze           | 115    | none  | Incidental                                         |
   | Void             | 2,088  | big   | To a single target                                 |
   | Rocket           | 1,484  | big   |                                                    |
