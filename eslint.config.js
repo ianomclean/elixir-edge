@@ -14,6 +14,8 @@ export default tseslint.config(
       "spike-output/**",
       ".specify/**",
       ".claude/**",
+      // Hidden acceptance tests: their imports only resolve once copied into the app they test.
+      "factory/evals/tasks/**",
       "eslint.config.js",
     ],
   },

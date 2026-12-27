@@ -1,0 +1,9 @@
+{
+  "title": "Add a column to the clan table",
+  "feature": "F5",
+  "commit": "c56af9fc120dc3cb4792ee307a3bfceb2ad3179f",
+  "tests": {
+    "acceptance.test.tsx": "apps/web/src/components/clan/acceptance.test.tsx"
+  },
+  "suites": []
+}
