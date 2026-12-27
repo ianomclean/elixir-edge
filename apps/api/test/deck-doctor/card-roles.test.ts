@@ -80,44 +80,40 @@ describe("the card-role list (FR-014)", () => {
     }
   });
 
-  // specs/006-deck-doctor-v2 FR-015. Names in the order of the alphabet.
-  it("calls a card a swarm when it deploys 3 or more units at once, or keeps spawning them", () => {
+  // The hitpoints behind each are in specs/004-deck-doctor/research.md R5.
+  it("calls a card a swarm when it deploys 3 or more units and a small spell kills them all (F4b FR-015)", () => {
     const swarms = [...CARD_ROLES.values()].filter(({ roles }) => roles.includes("swarm"));
     expect(swarms.map((c) => c.name).toSorted()).toEqual([
-      "Barbarian Hut",
-      "Barbarians",
       "Bats",
-      "Furnace",
       "Goblin Barrel",
-      "Goblin Drill",
       "Goblin Gang",
-      "Goblin Hut",
       "Goblins",
-      "Graveyard",
-      "Guards",
       "Minion Horde",
       "Minions",
-      "Night Witch",
-      "Rascals",
-      "Royal Hogs",
-      "Royal Recruits",
       "Skeleton Army",
       "Skeletons",
       "Spear Goblins",
-      "Three Musketeers",
-      "Tombstone",
-      "Witch",
-      "Zappies",
     ]);
   });
 
-  it("calls no card a swarm for 2 units, or for units made once on death or by an ability", () => {
-    for (const name of ["Archers", "Wall Breakers", "Skeleton Dragons", "Elite Barbarians"]) {
-      expect(byName(name).roles, name).not.toContain("swarm");
-    }
-    for (const name of ["Lava Hound", "Skeleton Barrel", "Goblin Cage", "Skeleton King"]) {
-      expect(byName(name).roles, name).not.toContain("swarm");
-    }
+  it.each([
+    [
+      "units no small spell kills",
+      [
+        "Barbarians",
+        "Guards",
+        "Rascals",
+        "Royal Hogs",
+        "Royal Recruits",
+        "Three Musketeers",
+        "Zappies",
+      ],
+    ],
+    ["spawners", ["Furnace", "Graveyard", "Night Witch", "Witch"]],
+    ["buildings", ["Barbarian Hut", "Goblin Drill", "Goblin Hut", "Tombstone"]],
+    ["1 or 2 units", ["Archers", "Goblinstein", "Skeleton Barrel", "Wall Breakers"]],
+  ])("calls no card a swarm for %s (F4b FR-015)", (_, names) => {
+    for (const name of names) expect(byName(name).roles, name).not.toContain("swarm");
   });
 
   it("makes only buildings buildings, and only troops fly", () => {

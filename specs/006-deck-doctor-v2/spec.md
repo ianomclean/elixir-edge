@@ -36,7 +36,7 @@ all but the first:
 - Q: What happens to the F4 checks the issue doesn't mention? → A: Archetype matchups, level gap, time pattern, win rate by
   mode and the list of all decks leave the screen. The elixir comparison moves behind a tap on the average elixir (FR-012).
 - Q: Which card answers a card I lose to? → A: The fixed table in FR-015. The owner later added its first row: a swarm is
-  answered by a small spell.
+  answered by a small spell, and is only a card whose every unit a small spell kills.
 - Q: What is one point on the 10-day trend line? → A: The win rate over the 10 UK days ending that day, or a gap when it has fewer
   than 5 battles (FR-009).
 - Q: How do the five chips fit F4's checks? → A: F4's checks decide. A second small spell meets "big spell", a missing building
@@ -167,18 +167,22 @@ link with those worked out by hand.
     a small spell not in the deck, and the one in the deck is not the card taken out. **Given** the owner has no other small
     spell, **Then** the swarm causes no swap.
 13. **Given** a swarm met in 5 battles, all lost, **When** the panel shows, **Then** it causes no swap.
-14. **Given** a Hog Rider deck with a gap that Tesla (level 13) and Musketeer (level 14) fill, and sampled Hog Rider decks that
+14. **Given** a deck that loses most to Barbarians, which are 5 units but survive every small spell, **When** the panel shows, **Then**
+    they are not a swarm, and the card in is a tank killer, as for any ground troop costing 5 or more elixir.
+15. **Given** a deck that loses most to Graveyard, which spawns Skeletons over time, **When** the panel shows, **Then** it is not a
+    swarm and causes no swap.
+16. **Given** a Hog Rider deck with a gap that Tesla (level 13) and Musketeer (level 14) fill, and sampled Hog Rider decks that
     won 58% of 60 battles with Tesla and 51% of 80 with Musketeer, **When** the panel shows, **Then** Tesla is suggested first,
     and a reason says "Top players: 58% win, n=60".
-15. **Given** the same, but Tesla has only 19 sampled battles, **When** the panel shows, **Then** Musketeer is suggested first,
+17. **Given** the same, but Tesla has only 19 sampled battles, **When** the panel shows, **Then** Musketeer is suggested first,
     and Tesla's idea shows no top-player reason. **Given** Tesla has exactly 20, **Then** Tesla is first again.
-16. **Given** Tesla has 60 sampled battles in Golem decks and none in Hog Rider decks, **When** a Hog Rider deck's panel shows,
+18. **Given** Tesla has 60 sampled battles in Golem decks and none in Hog Rider decks, **When** a Hog Rider deck's panel shows,
     **Then** Tesla counts as having no sampled battles.
-17. **Given** no complete sample, or a deck with no win condition, **When** the panel shows, **Then** cards are ranked by level
+19. **Given** no complete sample, or a deck with no win condition, **When** the panel shows, **Then** cards are ranked by level
     and then elixir, with no top-player reason.
-18. **Given** two cards with the same top-player win rate, **When** the panel shows, **Then** the one at the higher level is
+20. **Given** two cards with the same top-player win rate, **When** the panel shows, **Then** the one at the higher level is
     first.
-19. **Given** the last complete sample is more than 48 hours old, **When** a top-player reason shows, **Then** it is marked "out
+21. **Given** the last complete sample is more than 48 hours old, **When** a top-player reason shows, **Then** it is marked "out
     of date".
 
 ---
@@ -389,9 +393,10 @@ eye, by keyboard and with the automated accessibility check.
   | Any other ground troop that is a win condition | A building, if the deck has none   |
   | Anything else                                  | No swap; it only shows in the list |
 
-  A card is a swarm when it deploys 3 or more units at once, or keeps spawning units. Units made once, when it dies or by an
-  ability, don't count. The role is given in the card-role list, which the owner approves by PR (F4 FR-014). It adds no coverage
-  check and no chip.
+  A card is a swarm only when it deploys 3 or more units at once, and one small spell, by the card-role list's own rule, kills
+  every one of those units at equal level. A shield takes the whole of the hit that breaks it. Spawners, buildings and cards with
+  a unit that no small spell kills are not swarms. The role is given in the card-role list, which the owner approves by PR (F4
+  FR-014). It adds no coverage check and no chip.
 
 - **FR-016**: The two cards MUST be chosen by F4 FR-016, extended to give more than one choice:
   1. The card in fills the missing role, isn't in the deck, is in the owner's latest profile snapshot, and has a stored name and
