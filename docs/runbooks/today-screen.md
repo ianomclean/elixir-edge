@@ -61,6 +61,10 @@ pnpm exec wrangler d1 execute elixir-edge --remote --command "SELECT kind, start
 - `no_headline`: the page was read but no post passed the checks, most likely because its layout changed. The last
   headline stays on the screen. Fix `apps/api/src/news/headlines.ts`.
 
+A stored headline is never replaced by one with an older date, so an out-of-date copy of the page can't bring back an old
+post. Such a run still succeeds. It also means that if the official site removes its newest post, the headline stays until
+a post of the same or a later date appears.
+
 One failed `news-sync` sends no alert, on purpose; each failure is reported to Sentry.
 
 ## Checking the war figures against the game

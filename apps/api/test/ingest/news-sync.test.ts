@@ -44,6 +44,29 @@ describe("runNewsSync (FR-017)", () => {
     expect(await headlines()).toMatchObject([{ id: 1, published_on: "2026-12-09" }]);
   });
 
+  it("keeps the stored headline when the newest post on the page is older", async () => {
+    await run(page(blogPage([post("2026-12-09")])));
+    const older = await run(page(blogPage([post("2026-12-08"), post("2026-12-01")])));
+    // A headline was read, so the run still counts as a success (FR-019).
+    expect(older).toMatchObject({ outcome: "success", posts: 2 });
+    expect(await headlines()).toEqual([
+      {
+        id: 1,
+        title: "Test post of 2026-12-09",
+        published_on: "2026-12-09",
+        link: link("2026-12-09"),
+      },
+    ]);
+  });
+
+  it("replaces the stored headline with one of the same date, such as a corrected title", async () => {
+    await run(page(blogPage([post("2026-12-09")])));
+    await run(page(blogPage([post("2026-12-09", { title: "Corrected title" })])));
+    expect(await headlines()).toMatchObject([
+      { title: "Corrected title", published_on: "2026-12-09" },
+    ]);
+  });
+
   it("US5 AS2: a page without a headline leaves the stored one and fails the run", async () => {
     await run(page(blogPage([post("2026-12-01")])));
     await expect(run(page("<html>A new layout</html>"))).rejects.toMatchObject({
