@@ -173,7 +173,9 @@ check what is stored and shown.
 **Acceptance Scenarios**:
 
 1. **Given** a blog page with several posts, **When** the news job runs, **Then** the newest post's title, date and link
-   are stored in place of the previous ones, and the screen shows the title and date linking to the post.
+   are stored in place of the previous ones, and the screen shows the title and date linking to the post. The stored
+   headline is replaced only by one with the same or a later date: a run that finds only older posts keeps it and
+   succeeds.
 2. **Given** a page from which no headline can be read, **When** the job runs, **Then** the stored headline is unchanged,
    the run is recorded as failed and reported, and no success signal is sent.
 3. **Given** a title containing markup, or a link that leads anywhere but the official site, **When** it is processed,
@@ -271,11 +273,12 @@ check what is stored and shown.
   each card only its ID and name, updating a name that changed. A card missing from a later list MUST be kept, so that
   older battles can still be named. F4 adds one field, the card's elixir cost
   ([F4 FR-017](../004-deck-doctor/spec.md#functional-requirements)).
-- **FR-017**: The system MUST read the official blog's headlines every 6 hours, from a scheduled background job only, and
-  store only the newest post's title, date and link, replacing the previous one. A post MUST be stored only if its title is
-  plain text of at most 200 characters, its date can be read, and its link uses HTTPS and its host is exactly
-  `supercell.com` or `www.supercell.com`. The screen MUST show the title as text only, and the link MUST give the opened
-  page no access to the app and no referrer. The page itself MUST NOT be stored.
+- **FR-017**: The system MUST read the official blog's headlines every 6 hours, from a scheduled background job only,
+  and store only the newest post's title, date and link, replacing the previous one. The stored headline MUST be
+  replaced only by one with the same or a later date; a run that finds only older posts MUST keep it and succeed. A post
+  MUST be stored only if its title is plain text of at most 200 characters, its date can be read, and its link uses
+  HTTPS and its host is exactly `supercell.com` or `www.supercell.com`. The screen MUST show the title as text only, and
+  the link MUST give the opened page no access to the app and no referrer. The page itself MUST NOT be stored.
 - **FR-018**: Ranking and card-list fetches MUST follow F1's rules: through the single game API client (F1 FR-003),
   validated before anything is stored (F1 FR-004), raw responses kept 30 days for replay only (F1 FR-009, FR-010), and
   invalid responses quarantined for 30 days (F1 FR-018). Replay MUST NOT create duplicate records or replace a newer card

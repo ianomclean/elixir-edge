@@ -9,8 +9,12 @@ Queue messages are `{ kind, scheduledTime }`, validated with strict Zod objects.
 | `card-list-sync`    | `/cards`                                           | New cards and changed names; raw            | `HC_CARD_LIST_SYNC_URL`    | success, `/fail` |
 | `news-sync`         | The official blog page (bounded read, research R8) | The one `headline` row; never the page      | `HC_NEWS_SYNC_URL`         | success only     |
 
-New error causes: `news_error` (the page could not be read; `status` when there is one) and `no_headline` (nothing on it
-passed validation). Both failures reach error tracking with the cause only.
+`news-sync` replaces the stored headline only with one of the same or a later date. A run that finds only older ones keeps
+the stored headline and succeeds.
+
+New error causes: `news_error` (the page could not be read; `status` when there is one), `not_blog_page` (a page loaded
+but has no post list, such as a consent or challenge page) and `no_headline` (the page has a post list, but it is empty or
+nothing in it passed validation). All three reach error tracking with the cause only.
 
 Logs: `clan_ranking_sync.run` { `outcome`, `listed`, `clansListed`, `durationMs` }; `card_list_sync.run` { `outcome`,
 `cards`, `cardsChanged`, `durationMs` }; `news_sync.run` { `outcome`, `posts`, `durationMs` }. Never a tag, title, link

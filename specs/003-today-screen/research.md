@@ -75,7 +75,9 @@ Phase 0 of [plan.md](./plan.md). F1's and F2's decisions still apply.
 - **Decision**: `src/news/blog.ts` reads one fixed URL on `supercell.com` with a 10 s timeout, a 2 MB cap and at most 3
   redirects, each followed only to HTTPS on `supercell.com` or `www.supercell.com`. `src/news/headlines.ts` turns the
   page into candidate posts and passes each through a strict schema (title, date, link host). The newest valid post
-  replaces the stored one; with none, the run fails with `no_headline`.
+  replaces the stored one if its date is the same or later, so an out-of-date copy of the page can't bring back an old
+  post. With no valid post, the run fails: with `not_blog_page` if the page has no post list (a consent or challenge
+  page, or the list has moved), otherwise with `no_headline`.
 - The page is a Next.js page that carries its posts as JSON in `__NEXT_DATA__`, at `props.pageProps.articles`, each with
   `title`, `publishDate` and a root-relative `linkUrl`. Checked against the live page on 2026-12-26; a copy trimmed to
   those fields is `apps/api/test/fixtures/blog.html`. The date shown is the UK date.

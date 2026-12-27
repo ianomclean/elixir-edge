@@ -12,8 +12,11 @@ export const post = (day: string, more: SamplePost = {}) => ({
   ...more,
 });
 
-export function blogPage(posts: SamplePost[]): string {
-  const data = { props: { pageProps: { articles: posts } }, page: "/games/[game]/blog" };
+/** A page of the official site carrying the given page data. */
+export function nextPage(pageProps: unknown): string {
+  const data = { props: { pageProps }, page: "/games/[game]/blog" };
   return `<!DOCTYPE html><html><head><title>Blog</title></head><body><div id="__next"></div>
 <script id="__NEXT_DATA__" type="application/json">${JSON.stringify(data)}</script></body></html>`;
 }
+
+export const blogPage = (posts: SamplePost[]): string => nextPage({ articles: posts });

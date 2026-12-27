@@ -2,7 +2,7 @@ import { env } from "cloudflare:workers";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { runNewsSync } from "../../src/ingest/news-sync";
 import { BLOG_URL } from "../../src/news/blog";
-import { blogPage, post } from "../support/blog";
+import { blogPage, nextPage, post } from "../support/blog";
 import { clearTodayTables } from "../support/f3";
 import { captureLogs, clearSyncTables, count, syncEnv, syncRuns } from "../support/sync";
 
@@ -44,15 +44,42 @@ describe("runNewsSync (FR-017)", () => {
     expect(await headlines()).toMatchObject([{ id: 1, published_on: "2026-12-09" }]);
   });
 
-  it("US5 AS2: a page without a headline leaves the stored one and fails the run", async () => {
+  it("keeps the stored headline when the newest post on the page is older", async () => {
+    await run(page(blogPage([post("2026-12-09")])));
+    const older = await run(page(blogPage([post("2026-12-08"), post("2026-12-01")])));
+    // A headline was read, so the run still counts as a success (FR-019).
+    expect(older).toMatchObject({ outcome: "success", posts: 2 });
+    expect(await headlines()).toEqual([
+      {
+        id: 1,
+        title: "Test post of 2026-12-09",
+        published_on: "2026-12-09",
+        link: link("2026-12-09"),
+      },
+    ]);
+  });
+
+  it("replaces the stored headline with one of the same date, such as a corrected title", async () => {
+    await run(page(blogPage([post("2026-12-09")])));
+    await run(page(blogPage([post("2026-12-09", { title: "Corrected title" })])));
+    expect(await headlines()).toMatchObject([
+      { title: "Corrected title", published_on: "2026-12-09" },
+    ]);
+  });
+
+  it.each([
+    ["not_blog_page", "a consent or challenge page", "<html>Before you continue</html>"],
+    ["not_blog_page", "an empty page", ""],
+    ["not_blog_page", "another page of the site", nextPage({ statusCode: 404 })],
+    ["no_headline", "a post list with no posts", blogPage([])],
+    ["no_headline", "posts that all fail the checks", blogPage([post("soon")])],
+  ])("US5 AS2: records %s for %s, keeping the stored headline", async (kind, _name, html) => {
     await run(page(blogPage([post("2026-12-01")])));
-    await expect(run(page("<html>A new layout</html>"))).rejects.toMatchObject({
-      detail: { kind: "no_headline" },
-    });
+    await expect(run(page(html))).rejects.toMatchObject({ detail: { kind } });
     expect(await headlines()).toMatchObject([{ published_on: "2026-12-01" }]);
     expect((await syncRuns()).map((r) => [r.outcome, r.error_cause])).toEqual([
       ["success", null],
-      ["failed", '{"kind":"no_headline"}'],
+      ["failed", JSON.stringify({ kind })],
     ]);
   });
 
