@@ -58,8 +58,14 @@ pnpm exec wrangler d1 execute elixir-edge --remote --command "SELECT kind, start
 
 - `news_error`: the blog could not be read. `status` is the HTTP status; without one, the site didn't answer in 10
   seconds or the page passed 2 MB. A 3xx status is a redirect away from the official site, which is never followed.
-- `no_headline`: the page was read but no post passed the checks, most likely because its layout changed. The last
-  headline stays on the screen. Fix `apps/api/src/news/headlines.ts`.
+- `not_blog_page`: a page loaded, but without the blog's post list (`props.pageProps.articles` in its `__NEXT_DATA__`),
+  most likely a consent or challenge page shown instead of the blog. Wait for the next run. If it keeps happening, open
+  the blog in a browser: if it shows posts and its source has no such list, the site has moved the list, so fix
+  `apps/api/src/news/headlines.ts`. If the list is there, the site is sending the job a different page.
+- `no_headline`: the page has the post list, but it is empty or no post in it passed the checks, most likely because the
+  posts' fields changed. Fix `apps/api/src/news/headlines.ts`.
+
+After any of these, the last headline stays on the screen.
 
 A stored headline is never replaced by one with an older date, so an out-of-date copy of the page can't bring back an old
 post. Such a run still succeeds. It also means that if the official site removes its newest post, the headline stays until

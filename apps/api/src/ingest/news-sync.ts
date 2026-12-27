@@ -1,9 +1,10 @@
 // The news job (specs/003-today-screen FR-017, research.md R8): every 6 hours, reads the official
 // blog and stores the newest post's title, date and link in place of the last one, unless the stored
-// one is newer. The page itself is never stored. When nothing on it passes validation the stored headline stays and the run fails.
+// one is newer. The page itself is never stored. When nothing on it passes validation the stored
+// headline stays and the run fails, saying whether the page was the blog at all.
 import type { Env, NewsSyncMessage } from "../env";
 import { BlogError, readBlog } from "../news/blog";
-import { readHeadlines, type Headline } from "../news/headlines";
+import { hasPostList, readHeadlines, type Headline } from "../news/headlines";
 import { SAMPLE_BLOG_PAGE } from "../news/sample";
 import { runSyncJob } from "./sync-run";
 
@@ -66,7 +67,7 @@ export async function runNewsSync(
       summary.posts = headlines.length;
       const [newest] = headlines;
       if (!newest) {
-        run.fail({ kind: "no_headline" });
+        run.fail({ kind: hasPostList(page) ? "no_headline" : "not_blog_page" });
         return;
       }
       await storeHeadline(run.db, newest);
