@@ -37,3 +37,5 @@
   under "The mockups".
 - The spec names colours, fonts, the copy link and the picture host because the issue or the API requires them; no stack, library or
   storage technology is named.
+- After the mockups the owner added three rules: the swarm row (FR-015), the war deck selected on opening (FR-024) and the ranking by top
+  players' win rate (FR-016, FR-038). Every item was checked again and still passes.

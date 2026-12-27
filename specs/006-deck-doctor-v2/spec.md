@@ -35,7 +35,8 @@ all but the first:
   for the Ladder deck, single war battles for a war deck. The last 50 battles only choose the Ladder deck (FR-006, FR-008).
 - Q: What happens to the F4 checks the issue doesn't mention? → A: Archetype matchups, level gap, time pattern, win rate by
   mode and the list of all decks leave the screen. The elixir comparison moves behind a tap on the average elixir (FR-012).
-- Q: Which card answers a card I lose to? → A: The fixed table in FR-015.
+- Q: Which card answers a card I lose to? → A: The fixed table in FR-015. The owner later added its first row: a swarm is
+  answered by a small spell.
 - Q: What is one point on the 10-day trend line? → A: The win rate over the 10 UK days ending that day, or a gap when it has fewer
   than 5 battles (FR-009).
 - Q: How do the five chips fit F4's checks? → A: F4's checks decide. A second small spell meets "big spell", a missing building
@@ -51,6 +52,11 @@ all but the first:
 - Q: Where does the nemesis link go when the Ladder deck has no fix for that card? → A: To the Ladder deck tab, which says
   "No swap for this card" and shows the first suggestion (FR-030).
 - Q: What does the Clan tab do before F5 is built? → A: It doesn't show until F5's Clan screen exists (FR-002).
+- Q: Which war deck's fix shows when the tab opens? → A: Decided by the owner after the mockups: the deck with the lowest win
+  rate among those with at least 5 battles or, if none has 5, the first deck that has a swap (FR-024).
+- Q: Which of several owned cards that fill a gap comes first? → A: Decided by the owner after the mockups: the one with the
+  best win rate among sampled top players' decks with the same win condition, from at least 20 battles, then level, then elixir
+  (FR-016). F4's sample holds no win rates, so its daily job also counts them (FR-038).
 
 ## The mockups
 
@@ -60,17 +66,18 @@ as pictures.
 
 Where a mockup shows something the rules don't allow, the rule wins, as the owner decided:
 
-| In a mockup                                                           | What the app does                                                      |
-| --------------------------------------------------------------------- | ---------------------------------------------------------------------- |
-| Lava Hound listed from 5 battles, and a nemesis from 4                | Nothing shows from fewer than 6 (FR-006)                               |
-| Air defence marked as a gap with 2 cards                              | 2 cards meet the check, as in F4 (FR-018)                              |
-| The card to take out is dimmed                                        | Its picture is unmodified; "Take out" and the outline mark it (FR-004) |
-| A swap for swarms, and one loss rate for two cards together           | Swaps follow FR-015's table, and each rate is for one card (FR-017)    |
-| No n for the average loss rate or the trend line                      | Both show n (FR-009, FR-010)                                           |
-| No "last 30 days" on the nemesis, and no battle count under the ring  | Both show, as F3 requires (FR-028, FR-029)                             |
-| "Ends in 5h 12m"                                                      | "Ends in about 5h 12m", as the time is worked out (FR-027)             |
-| No note about Evolution and Hero slots, and no label on the fame bars | Both show, as the issue requires (FR-019, FR-027)                      |
-| A Clan tab                                                            | It joins the bar once F5's Clan screen exists (FR-002)                 |
+| In a mockup                                                           | What the app does                                                       |
+| --------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| Lava Hound listed from 5 battles, and a nemesis from 4                | Nothing shows from fewer than 6 (FR-006)                                |
+| Air defence marked as a gap with 2 cards                              | 2 cards meet the check, as in F4 (FR-018)                               |
+| The card to take out is dimmed                                        | Its picture is unmodified; "Take out" and the outline mark it (FR-004)  |
+| One loss rate for two cards together                                  | Each rate is for one card, so that it links to its own battles (FR-017) |
+| Barbarian Barrel, a small spell, taken out for Arrows, another one    | The card out never fills the missing role itself, as in F4 (FR-016)     |
+| No n for the average loss rate or the trend line                      | Both show n (FR-009, FR-010)                                            |
+| No "last 30 days" on the nemesis, and no battle count under the ring  | Both show, as F3 requires (FR-028, FR-029)                              |
+| "Ends in 5h 12m"                                                      | "Ends in about 5h 12m", as the time is worked out (FR-027)              |
+| No note about Evolution and Hero slots, and no label on the fame bars | Both show, as the issue requires (FR-019, FR-027)                       |
+| A Clan tab                                                            | It joins the bar once F5's Clan screen exists (FR-002)                  |
 
 ## What this replaces
 
@@ -79,6 +86,9 @@ Where a mockup shows something the rules don't allow, the rule wins, as the owne
 | F4 FR-002, FR-003, FR-007, FR-009, FR-011, FR-012: which panels and views show | The two tabs below (FR-012)                                        |
 | F4 FR-008: up to 10 cards                                                      | Up to 4 (FR-010)                                                   |
 | F4 FR-013: suggestions as sentences, from six checks                           | Swaps as pictures with short reasons, from two checks (FR-014)     |
+| F4 FR-016: the highest level comes in first                                    | Top players' win rate first, where there is enough (FR-016)        |
+| F4 FR-019: what a top-player sample stores                                     | Also battles and wins per card, without players (FR-038)           |
+| F4 FR-014: seven card roles                                                    | Eight, with "swarm" added (FR-015)                                 |
 | F4 FR-015: unclassified cards listed in the "All decks" view                   | Named behind a tap on the chips (FR-018). Daily warnings stay      |
 | F4 and F3 assumption: cards shown by name, without pictures                    | Shown as pictures, with the name as the text alternative           |
 | F3 FR-001: panel order                                                         | FR-025                                                             |
@@ -134,10 +144,10 @@ link with those worked out by hand.
 1. **Given** a deck with one card that hits air that loses 7 of 10 to Balloon and 50% overall (n=34), **When** the panel
    shows, **Then** the card in hits air, its level comes from the latest collection, and the reasons say that only 1 card
    hits air (34 battles) and that 70% of 10 battles against Balloon were lost, against 50% overall.
-2. **Given** two owned cards that fill the gap, one at a higher level, **When** the panel shows, **Then** the higher one is
-   suggested first.
-3. **Given** two owned cards at the same level that fill the gap, **When** the panel shows, **Then** the one closer in elixir to
-   the card it replaces is suggested first.
+2. **Given** two owned cards that fill the gap, neither with 20 sampled battles, one at a higher level, **When** the panel
+   shows, **Then** the higher one is suggested first.
+3. **Given** two owned cards at the same level that fill the gap, neither with 20 sampled battles, **When** the panel shows,
+   **Then** the one closer in elixir to the card it replaces is suggested first.
 4. **Given** 3 suggestions, **When** the next-idea button is pressed three times, **Then** the second, the third and then the
    first show.
 5. **Given** only 1 suggestion, **When** the panel shows, **Then** there is no button for the next idea.
@@ -149,6 +159,27 @@ link with those worked out by hand.
 8. **Given** no swap can be found, **When** the panel shows, **Then** it says "No swap found" with the number of battles checked,
    and no "Copy new deck" button.
 9. **Given** the same stored data, **When** suggestions are worked out twice, **Then** they are identical.
+10. **Given** a deck that loses 7 of 10 battles to Goblin Gang, a swarm, and 50% overall, **When** the panel shows, **Then** the
+    card in is a small spell, and a reason says that 70% of 10 battles against Goblin Gang were lost, against 50% overall.
+11. **Given** a deck that loses most to Minion Horde, which is a swarm and also flies, **When** the panel shows, **Then** the
+    card in is a small spell, because the swarm row comes first.
+12. **Given** a deck that loses most to a swarm and already has a small spell, **When** the panel shows, **Then** the card in is
+    a small spell not in the deck, and the one in the deck is not the card taken out. **Given** the owner has no other small
+    spell, **Then** the swarm causes no swap.
+13. **Given** a swarm met in 5 battles, all lost, **When** the panel shows, **Then** it causes no swap.
+14. **Given** a Hog Rider deck with a gap that Tesla (level 13) and Musketeer (level 14) fill, and sampled Hog Rider decks that
+    won 58% of 60 battles with Tesla and 51% of 80 with Musketeer, **When** the panel shows, **Then** Tesla is suggested first,
+    and a reason says "Top players: 58% win, n=60".
+15. **Given** the same, but Tesla has only 19 sampled battles, **When** the panel shows, **Then** Musketeer is suggested first,
+    and Tesla's idea shows no top-player reason. **Given** Tesla has exactly 20, **Then** Tesla is first again.
+16. **Given** Tesla has 60 sampled battles in Golem decks and none in Hog Rider decks, **When** a Hog Rider deck's panel shows,
+    **Then** Tesla counts as having no sampled battles.
+17. **Given** no complete sample, or a deck with no win condition, **When** the panel shows, **Then** cards are ranked by level
+    and then elixir, with no top-player reason.
+18. **Given** two cards with the same top-player win rate, **When** the panel shows, **Then** the one at the higher level is
+    first.
+19. **Given** the last complete sample is more than 48 hours old, **When** a top-player reason shows, **Then** it is marked "out
+    of date".
 
 ---
 
@@ -176,6 +207,11 @@ figures and swaps.
 8. **Given** the fix for deck 2, **When** "Copy deck 2 to Clash Royale" is pressed, **Then** the link holds deck 2 with the swap
    made.
 9. **Given** a war deck with 3 single war battles, **When** it shows, **Then** it says "3 of 5 battles" and no rate.
+10. **Given** decks 1 to 4 with 64% of 14, 54% of 13, 33% of 12 and 0% of 4 battles won, **When** the tab opens, **Then** deck 3
+    is selected and its fix shows, because deck 4 has fewer than 5 battles.
+11. **Given** no deck has 5 battles, deck 1 has no swap and deck 2 has one, **When** the tab opens, **Then** deck 2 is selected
+    and its fix shows.
+12. **Given** deck 3 is selected, **When** deck 1 is tapped, **Then** deck 1 is selected in its place and its fix shows.
 
 ---
 
@@ -229,7 +265,11 @@ eye, by keyboard and with the automated accessibility check.
 
 ### Edge Cases
 
-- **A war deck is tapped twice**: the second tap closes its fix.
+- **The selected war deck is tapped again**: it stays selected.
+- **Two war decks tie for the lowest win rate**: the one with the lower number is selected.
+- **The war deck with the lowest win rate has no swap**: it is still selected, and its panel says "No swap found".
+- **Some cards that fill a gap have 20 sampled battles and others don't**: those with a rate come first, however low it is.
+- **No war deck has 5 battles or a swap**: deck 1 is selected, and its panel says "No swap found".
 - **No ladder battles yet**: the Ladder tab says so, and shows no deck, figure or swap.
 - **Fewer than 50 ladder battles**: the deck is chosen from those there are.
 - **Fewer than 4 war decks used**: only those show, and the count of different cards covers only them.
@@ -286,13 +326,14 @@ eye, by keyboard and with the automated accessibility check.
 
 **Deck doctor: samples and evidence**
 
-- **FR-006**: F4's rules on samples MUST apply to every claim (F4 FR-006): n beside it, written as a number of battles, such
-  as "14 battles", and nothing shown or sent to the screen below its minimum: 5 battles for a win rate, and 6 for a card you
-  lose to. In its place shows the number played and needed, such as "4 of 5 battles". A deck's figures MUST cover every
-  stored battle with that deck that F4 FR-004 counts: ladder and Path of Legends battles for the Ladder deck, and single war
-  battles for a war deck. The dates covered are behind a tap. Deck identity is F4's: the same 8 cards with the same Evolution
-  and Hero slots.
+- **FR-006**: F4's rules on samples MUST apply to every claim (F4 FR-006): n beside it, written as a number of battles, such as
+  "14 battles", and nothing shown or sent to the screen below its minimum: 5 battles for a win rate, 6 for a card you lose to,
+  and 20 for a card's win rate among top players. In its place shows the number played and needed, such as "4 of 5 battles". A
+  deck's figures MUST cover every stored battle with that deck that F4 FR-004 counts: ladder and Path of Legends battles for the
+  Ladder deck, and single war battles for a war deck. The dates covered are behind a tap. Deck identity is F4's: the same 8
+  cards with the same Evolution and Hero slots.
 - **FR-007**: Every claim, including each one quoted in a reason, MUST link to exactly the n battles counted (F4 FR-023).
+  Figures from the top-player sample are the only exception: they show n and the sample date.
 
 **Deck doctor: Ladder deck**
 
@@ -337,32 +378,47 @@ eye, by keyboard and with the automated accessibility check.
   gives its best swap first. If that makes fewer than 3, the next best swaps for the same checks follow, in the same order.
   The same pair of cards MUST NOT be suggested twice.
 
-- **FR-015**: The role that answers a card lost to MUST come from this table, using F4's card-role list and stored elixir
-  costs. The first row that fits applies:
+- **FR-015**: The role that answers a card lost to MUST come from this table, using F4's card-role list, with the role "swarm"
+  added, and stored elixir costs. The first row that fits applies:
 
   | The card lost to                               | The card in must be                |
   | ---------------------------------------------- | ---------------------------------- |
+  | Is a swarm                                     | A small spell                      |
   | Flies                                          | One that hits air                  |
   | A ground troop costing 5 or more elixir        | A tank killer                      |
   | Any other ground troop that is a win condition | A building, if the deck has none   |
   | Anything else                                  | No swap; it only shows in the list |
 
+  A card is a swarm when it deploys 3 or more units at once, or keeps spawning units. Units made once, when it dies or by an
+  ability, don't count. The role is given in the card-role list, which the owner approves by PR (F4 FR-014). It adds no coverage
+  check and no chip.
+
 - **FR-016**: The two cards MUST be chosen by F4 FR-016, extended to give more than one choice:
   1. The card in fills the missing role, isn't in the deck, is in the owner's latest profile snapshot, and has a stored name and
-     cost. Highest level first, on FR-011's scale; then the closest in elixir to the card it replaces; then the lower card ID.
+     cost. When several fit, they are ranked by:
+     - win rate in the latest complete top-player sample, among decks with the same win condition (FR-038), highest first,
+       compared before rounding. Cards with fewer than 20 sampled battles there have no rate, and come after those that do;
+     - then the highest level, on FR-011's scale; then the closest in elixir to the card it replaces; then the lower card ID.
+
+     The deck's win condition is the one it is named after (FR-008). A deck with none uses no top-player rate.
+
   2. The card out is not a win condition, doesn't itself fill the role, and opens no other coverage gap when removed. The
      closest in elixir to the card in is chosen, then the lower card ID.
-- **FR-017**: Each reason MUST be a fixed template of at most 80 characters, not counting card names. There are three kinds:
+- **FR-017**: Each reason MUST be a fixed template of at most 80 characters, not counting card names. There are four kinds:
   1. the check that fired, quoting n: always the first. For a card lost to, its loss rate, n and the overall rate, such as
      "You lost 71% of 14 battles against Balloon, against 46% overall";
   2. what the card in does, from the card-role list and F4's checks, such as "Only 1 of your cards hits air. Tesla does, and is a
      building like Cannon";
   3. the two cards' levels, and the deck's average elixir before and after, such as "Your Tesla is level 14, the same as Cannon.
-     Deck goes from 2.6 to 2.75 elixir".
+     Deck goes from 2.6 to 2.75 elixir";
+  4. the card in's top-player win rate, exactly as "Top players: X% win, n=N", when it has one (FR-016). It MUST NOT show below
+     20 sampled battles. A tap shows the sample's date and the win condition, and a sample over 48 hours old is marked "out of
+     date" (F4 FR-021).
 
-  When a suggestion joins two checks (FR-014), the first two reasons are those checks. Each rate MUST be for one card and link to
-  its battles. A coverage gap's n is the number of battles with the deck. An average elixir shows at most two decimal places. The
-  panel MUST word a swap as something to try, never as a promise.
+  At most three show: the check, or both when a suggestion joins two (FR-014); then kind 4 when there is one; then kind 3; then
+  kind 2, as far as there is room. Each rate MUST be for one card. Each of the owner's rates links to its battles; kind 4
+  doesn't, as no top player's battle is stored (F4 FR-023). A coverage gap's n is the number of battles with the deck. An
+  average elixir shows at most two decimal places. The panel MUST word a swap as something to try, never as a promise.
 
 - **FR-018**: On the Ladder deck tab, under the swap panel, MUST be five chips: win condition, small spell, big spell, air
   defence with its count (such as "1 of 2"), and building. Each MUST be green with a tick when met, or orange with an
@@ -393,10 +449,12 @@ eye, by keyboard and with the automated accessibility check.
   cards the decks hold, such as "No card is used in two decks · 32 different cards", in green with a tick. When a card is
   shared, it is orange with an exclamation mark and shows the card and its decks. A card counts as the same card whatever its
   slot.
-- **FR-024**: Tapping a deck MUST outline it in gold, outline the card to take out in orange, and show its fix under the
-  decks in the same swap panel, titled "Fix for deck N" and brought into view. Until a deck is tapped, no fix shows. The
-  chips don't show on this tab. The card in MUST NOT be in any other war deck shown. The button reads "Copy deck N to Clash
-  Royale" and follows FR-019; when there is no swap, it copies the deck as it is and says so.
+- **FR-024**: One deck MUST always be selected: outlined in gold, with the card to take out outlined in orange, and its fix
+  under the decks in the same swap panel, titled "Fix for deck N". The tab opens with the deck that has the lowest win rate
+  among those with at least 5 battles, compared before rounding; or, if none has 5, the first deck by number that has a swap;
+  or, if none has a swap, deck 1. Tapping another deck MUST select it instead and bring its fix into view. The chips don't show
+  on this tab. The card in MUST NOT be in any other war deck shown. The button reads "Copy deck N to Clash Royale" and follows
+  FR-019; when there is no swap, it copies the deck as it is and says so.
 
 **Today**
 
@@ -437,11 +495,17 @@ eye, by keyboard and with the automated accessibility check.
 - **FR-032**: Both screens MUST show the owner's figures, whoever is viewing. No screen, link or response may contain any player's
   name or tag, or an opponent's clan name or tag. The names of the clans in the owner's river race may show: F2 stores them for
   that use, and they are not personal data.
-- **FR-033**: F4b MUST store only one new thing: for each card, the addresses of its standard, Evolution and Hero pictures,
-  empty where the API gives none. They come from the same daily card-list fetch (F3 FR-016), and are updated when they
-  change. An address MUST be stored only if it uses HTTPS and its host is exactly the API's picture host,
-  `api-assets.clashroyale.com`. One that fails is left out and reported, and the rest of the card is stored. Any other new
-  field needs a change to this spec. The pictures themselves, decks, figures and suggestions MUST NOT be stored.
+- **FR-033**: F4b MUST store only two new things: the counts in FR-038 and, for each card, the addresses of its standard,
+  Evolution and Hero pictures, empty where the API gives none. The addresses come from the same daily card-list fetch (F3 FR-016), and
+  are updated when they change. An address MUST be stored only if it uses HTTPS and its host is exactly the API's picture host,
+  `api-assets.clashroyale.com`. One that fails is left out and reported, and the rest of the card is stored. Any other new field
+  needs a change to this spec. The pictures themselves, and the owner's decks, figures and suggestions MUST NOT be stored.
+- **FR-038**: F4's daily top-deck job MUST also store in each sample, for each pair of a win condition and another card used in
+  the same sampled deck: the two card IDs, the number of battles and the number won. They come from the battle logs the job
+  already reads, with no more game API calls. Every Path of Legends battle in a log with one 8-card deck a side counts, once for
+  each sampled player in it, for that player's deck. A draw counts as a battle but not a win (F4 FR-004). F4's rules on batches,
+  complete samples and keeping only the latest apply (F4 FR-019 to FR-021). No player's tag, name, deck or battle may be stored
+  with them.
 - **FR-034**: F1's data rules MUST hold unchanged: every response validated before anything is stored (F1 FR-004); raw
   responses kept 30 days for replay only (F1 FR-009, FR-010); invalid ones quarantined for 30 days (F1 FR-018); no other
   player's name, and no opponent's clan name or tag, stored in battles, and other players' tags deleted after 90 days (F1
@@ -459,7 +523,9 @@ eye, by keyboard and with the automated accessibility check.
 - **Ladder deck** (worked out, not stored): The deck used most in the last 50 ladder and Path of Legends battles.
 - **War deck** (worked out, not stored): One of up to 4 decks used in a war week, with its number.
 - **Suggestion** (worked out, not stored): A card out, a card in, the check it answers and up to 3 reasons, each with its battles.
-- **Battle, profile snapshot, race snapshot, ranking record, headline, top-deck sample** (F1 to F4): Read, never changed.
+- **Top-deck sample** (F4, extended): Also holds battles and wins per win condition and card. No personal data. Only the latest
+  is kept.
+- **Battle, profile snapshot, race snapshot, ranking record, headline** (F1 to F4): Read, never changed.
 
 ## Success Criteria _(mandatory)_
 
@@ -467,7 +533,8 @@ eye, by keyboard and with the automated accessibility check.
 
 - **SC-001**: For hand-made battles covering every rule, 100% of decks, figures, swaps and reasons match those worked out by hand,
   including one battle below and exactly at each minimum sample.
-- **SC-002**: No claim is shown below its minimum sample, and 100% of claims have n beside them and link to exactly n battles.
+- **SC-002**: No claim is shown below its minimum sample, and 100% of claims have n beside them and, except for top-player
+  figures, link to exactly n battles.
 - **SC-003**: 100% of suggested cards are in the owner's collection, and none suggested for a war deck is in another war deck
   shown.
 - **SC-004**: 100% of copy links hold exactly the 8 different card IDs of the deck shown, and the owner confirms on their
@@ -493,12 +560,15 @@ eye, by keyboard and with the automated accessibility check.
 - Screens other than Today, the Deck doctor and its evidence lists keep their content; F5 and later features adopt this look
   in their own specs.
 - The system-status panel stays below the Today panels (F3).
-- F4's daily top-deck job, card-role list and "not classified" warnings carry on unchanged.
+- F4's daily top-deck job keeps its schedule, players and API calls, and gains only FR-038's counts. Until its first run after
+  release, cards are ranked by level and then elixir.
 - The clan names in the mockup are examples, and are not used in code or tests unless they are synthetic.
 - The constitution's quality bars for deck-doctor code apply: at least 80% line coverage and a mutation score of at least 70%.
 
 ## Notes for the plan
 
+- FR-038 needs a migration, and `docs/architecture/` updated for the new counts. The plan checks how many battles a day's sample
+  gives: a rare win condition may seldom reach 20 with one card.
 - From the security reviewer agent on the spec PR: the plan names how FR-019's copy link gives the opened page no referrer and no
   access to the app, tests it, and checks that the security headers allow the link to open.
 - A stored duel holds the owner's cards for all rounds in one list. The plan checks that the list is in round order, 8 cards
