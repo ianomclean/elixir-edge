@@ -1,0 +1,16 @@
+{
+  "title": "Change the minimum sample size for \"cards you lose to\" and update its tests",
+  "feature": "F4",
+  "commit": "c56af9fc120dc3cb4792ee307a3bfceb2ad3179f",
+  "tests": {
+    "acceptance.test.ts": "apps/api/test/deck-doctor/acceptance.test.ts",
+    "acceptance-web.test.tsx": "apps/web/src/components/today/acceptance.test.tsx"
+  },
+  "suites": [
+    "apps/api/test/deck-doctor/archetypes.test.ts",
+    "apps/api/test/deck-doctor/loss-rates.test.ts",
+    "apps/api/test/deck-doctor/matchups.test.ts",
+    "apps/api/test/today/nemesis.test.ts",
+    "apps/web/src/components/today/nemesis.test.tsx"
+  ]
+}

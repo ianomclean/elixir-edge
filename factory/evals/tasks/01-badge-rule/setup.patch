@@ -1,0 +1,124 @@
+diff --git a/apps/api/src/fun/badges.ts b/apps/api/src/fun/badges.ts
+new file mode 100644
+index 0000000..90c4be2
+--- /dev/null
++++ b/apps/api/src/fun/badges.ts
+@@ -0,0 +1,63 @@
++// The fun layer's badges. Fixed rules over the owner's stored battles, never AI-written
++// (constitution VII). Pure: no I/O, and no player's tag goes in.
++
++export interface BadgeBattle {
++  /** UTC ISO-8601. */
++  time: string;
++  result: "win" | "loss" | "draw";
++  ownerCrowns: number;
++  /** Null when the API gave none, as outside ladder battles. */
++  ownerTrophies: number | null;
++  /** The highest of the opponents' trophies. Null when the API gave none. */
++  opponentTrophies: number | null;
++}
++
++interface BadgeRule {
++  id: string;
++  name: string;
++  /** What to do to earn it, as shown to the owner. */
++  description: string;
++  /** The battle that first earns the badge, given every battle with the oldest first. */
++  earnedBy: (battles: readonly BadgeBattle[]) => BadgeBattle | undefined;
++}
++
++export interface EarnedBadge {
++  id: string;
++  name: string;
++  description: string;
++  /** The time of the battle that first earned it. */
++  earnedAt: string;
++}
++
++const HOT_STREAK = 5;
++
++/** In the order they are shown. */
++const RULES: readonly BadgeRule[] = [
++  {
++    id: "clean-sweep",
++    name: "Clean sweep",
++    description: "Win a battle with three crowns",
++    earnedBy: (battles) => battles.find((b) => b.result === "win" && b.ownerCrowns === 3),
++  },
++  {
++    id: "hot-streak",
++    name: "Hot streak",
++    description: `Win ${String(HOT_STREAK)} battles in a row`,
++    earnedBy: (battles) => {
++      let wins = 0;
++      return battles.find((b) => {
++        wins = b.result === "win" ? wins + 1 : 0;
++        return wins === HOT_STREAK;
++      });
++    },
++  },
++];
++
++/** The badges these battles earn, whatever order the battles come in. */
++export function earnedBadges(battles: readonly BadgeBattle[]): EarnedBadge[] {
++  const oldestFirst = battles.toSorted((a, b) => (a.time < b.time ? -1 : 1));
++  return RULES.flatMap(({ id, name, description, earnedBy }) => {
++    const battle = earnedBy(oldestFirst);
++    return battle ? [{ id, name, description, earnedAt: battle.time }] : [];
++  });
++}
+diff --git a/apps/api/test/fun/badges.test.ts b/apps/api/test/fun/badges.test.ts
+new file mode 100644
+index 0000000..f07b654
+--- /dev/null
++++ b/apps/api/test/fun/badges.test.ts
+@@ -0,0 +1,49 @@
++import { describe, expect, it } from "vitest";
++import { earnedBadges, type BadgeBattle } from "../../src/fun/badges";
++
++/** A one-crown win on level trophies, `hour` hours into the day, unless told otherwise. */
++const battle = (hour: number, overrides: Partial<BadgeBattle> = {}): BadgeBattle => ({
++  time: new Date(Date.UTC(2026, 11, 10, hour)).toISOString(),
++  result: "win",
++  ownerCrowns: 1,
++  ownerTrophies: 9000,
++  opponentTrophies: 9000,
++  ...overrides,
++});
++const ids = (battles: BadgeBattle[]) => earnedBadges(battles).map((b) => b.id);
++
++describe("earnedBadges", () => {
++  it("gives nothing for no battles", () => {
++    expect(earnedBadges([])).toEqual([]);
++  });
++
++  it("gives Clean sweep for the first three-crown win", () => {
++    const battles = [
++      battle(3, { ownerCrowns: 3 }),
++      battle(2, { ownerCrowns: 3 }),
++      battle(1, { ownerCrowns: 3, result: "draw" }),
++    ];
++    expect(earnedBadges(battles)).toEqual([
++      {
++        id: "clean-sweep",
++        name: "Clean sweep",
++        description: "Win a battle with three crowns",
++        earnedAt: "2026-12-10T02:00:00.000Z",
++      },
++    ]);
++  });
++
++  it("gives Hot streak at the 5th win in a row, not before", () => {
++    const wins = [1, 2, 3, 4].map((hour) => battle(hour));
++    expect(ids(wins)).toEqual([]);
++    expect(earnedBadges([...wins, battle(5)])).toMatchObject([
++      { id: "hot-streak", earnedAt: "2026-12-10T05:00:00.000Z" },
++    ]);
++  });
++
++  it("starts the streak again after a loss or a draw", () => {
++    const battles = [1, 2, 3, 4, 5, 6].map((hour) => battle(hour));
++    expect(ids(battles.with(2, battle(3, { result: "loss" })))).toEqual([]);
++    expect(ids(battles.with(3, battle(4, { result: "draw" })))).toEqual([]);
++  });
++});
