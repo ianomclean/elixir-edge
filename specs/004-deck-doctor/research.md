@@ -58,6 +58,8 @@ Phase 0 of [plan.md](./plan.md).
   - _Big spell_: 4 or more elixir, and its damage kills a Musketeer or Wizard, or finishes a low tower.
   - _Neither_: spells that do no damage; and Rage and Freeze, by name, because their damage is incidental.
   - _Tank killer_: high damage to one target, or a cheap swarm that surrounds it.
+  - _Swarm_ (added for `specs/006-deck-doctor-v2` FR-015): deploys 3 or more units at once, or keeps spawning units. Units
+    made once, when it dies or by an ability, don't count.
 
 - **Goblins are not in the small-spell test.** Zap and Giant Snowball leave a Goblin (202 hitpoints) alive, so asking for
   that kill would leave out standard small spells.
