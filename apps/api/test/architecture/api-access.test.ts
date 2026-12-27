@@ -26,7 +26,7 @@ describe("game API access", () => {
     expect(code).not.toMatch(API_PATH);
   });
 
-  it("covers every F2 and F3 job module", () => {
+  it("covers every F2, F3 and F4 job module", () => {
     const names = Object.keys(sources).map(relative);
     for (const job of [
       "clan-sync",
@@ -35,6 +35,7 @@ describe("game API access", () => {
       "member-battle-sync",
       "card-list-sync",
       "clan-ranking-sync",
+      "top-deck-sample",
     ]) {
       expect(names).toContain(`ingest/${job}.ts`);
     }

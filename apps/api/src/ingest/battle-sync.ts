@@ -30,8 +30,12 @@ export type SyncErrorKind =
   | "missing_clan_tag"
   /** F3: the official blog page could not be read. */
   | "news_error"
-  /** F3: nothing on the blog page passed validation, for example after a layout change. */
-  | "no_headline";
+  /** F3: the page has no post list: a consent or challenge page, or the list has moved. */
+  | "not_blog_page"
+  /** F3: the blog page has a post list, but no post in it passed validation. */
+  | "no_headline"
+  /** F4: under 90% of the top players' logs were read, or no player was ranked. */
+  | "incomplete_sample";
 
 /** What a failure report may carry: never a body, URL, key or tag (FR-013). */
 export interface SyncErrorDetail {

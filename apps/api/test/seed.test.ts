@@ -47,6 +47,12 @@ describe("the preview seed (apps/api/seed/preview.sql)", () => {
     }
   });
 
+  it("has a synthetic top-deck sample (F4)", () => {
+    for (const table of ["top_deck_sample", "top_deck_win_condition"]) {
+      expect(seed).toMatch(new RegExp(`INSERT OR IGNORE INTO \`${table}\``));
+    }
+  });
+
   it("applies cleanly to the migrated database, twice", async () => {
     for (let run = 0; run < 2; run++) {
       for (const statement of splitStatements(seed)) await env.DB.prepare(statement).run();

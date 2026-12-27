@@ -1,0 +1,11 @@
+{
+  "title": "Work out the fame gap to the next clan in the river race",
+  "feature": "F3",
+  "commit": "c56af9fc120dc3cb4792ee307a3bfceb2ad3179f",
+  "tests": {
+    "acceptance.test.ts": "apps/api/test/today/acceptance.test.ts"
+  },
+  "suites": [
+    "apps/api/test/today/race-position.test.ts"
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "title": "Fix a planted bug: departed members' data is never deleted",
+  "feature": "F2",
+  "commit": "c56af9fc120dc3cb4792ee307a3bfceb2ad3179f",
+  "tests": {
+    "acceptance.test.ts": "apps/api/test/ingest/acceptance.test.ts"
+  },
+  "suites": [
+    "apps/api/test/ingest/clan-sync.test.ts",
+    "apps/api/test/ingest/membership.test.ts"
+  ]
+}

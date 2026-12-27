@@ -29,6 +29,19 @@ const run = (...replies: Reply[]) => {
 const cards = async () =>
   (await env.DB.prepare("SELECT id, name FROM card ORDER BY id").all()).results;
 
+/** A list of cards with the given costs, or none. */
+const costs = (...entries: [id: number, elixirCost?: number][]) =>
+  JSON.stringify({
+    items: entries.map(([id, elixirCost]) => ({
+      id,
+      name: `Card ${String(id)}`,
+      rarity: "common",
+      elixirCost,
+    })),
+  });
+const storedCosts = async () =>
+  (await env.DB.prepare("SELECT id, elixir_cost AS cost FROM card ORDER BY id").all()).results;
+
 let logs: ReturnType<typeof captureLogs>;
 beforeEach(async () => {
   await clearSyncTables();
@@ -70,6 +83,26 @@ describe("runCardListSync (FR-016)", () => {
     ]);
   });
 
+  it("stores each card's elixir cost, empty where the game gives none (F4 FR-017)", async () => {
+    await run(costs([1, 3], [2])).result;
+    expect(await storedCosts()).toEqual([
+      { id: 1, cost: 3 },
+      { id: 2, cost: null },
+    ]);
+  });
+
+  it("updates a cost that changes, appears or goes (F4 FR-017)", async () => {
+    await run(costs([1, 3], [2], [3, 5], [4, 4])).result;
+    const second = await run(costs([1, 2], [2, 1], [3], [4, 4])).result;
+    expect(second).toMatchObject({ cards: 4, cardsChanged: 3 });
+    expect(await storedCosts()).toEqual([
+      { id: 1, cost: 2 },
+      { id: 2, cost: 1 },
+      { id: 3, cost: null },
+      { id: 4, cost: 4 },
+    ]);
+  });
+
   it("writes nothing for an unchanged list", async () => {
     await run(cardsText).result;
     expect(await run(cardsText).result).toMatchObject({ cardsChanged: 0 });
@@ -97,6 +130,7 @@ describe("runCardListSync (FR-016)", () => {
   it.each([
     ["no cards", list()],
     ["a card with no name", list([1, ""])],
+    ["a cost below 0", costs([1, -1])],
     ["a changed shape", JSON.stringify({ cards: [] })],
   ])("quarantines a list with %s and changes no card (FR-018)", async (_name, body) => {
     await run(list([1, "Knight"])).result;
@@ -128,6 +162,17 @@ describe("replaying card lists (FR-018)", async () => {
     expect(await cards()).toEqual([
       { id: 1, name: "New name" },
       { id: 2, name: "Archers" },
+    ]);
+  });
+
+  it("never replaces a stored elixir cost with an older one (F4 FR-024)", async () => {
+    await run(costs([1, 3], [2])).result;
+    await keepRaw(env.DB, { ...old, raw: costs([1, 4], [2, 9], [3, 5]) }, 1);
+    await replayRaw(env.DB, deps);
+    expect(await storedCosts()).toEqual([
+      { id: 1, cost: 3 },
+      { id: 2, cost: null },
+      { id: 3, cost: 5 },
     ]);
   });
 

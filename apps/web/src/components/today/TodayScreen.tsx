@@ -5,6 +5,7 @@ import {
   type Today,
   type TodayState,
 } from "@/lib/use-today";
+import { LoadFailed } from "../LoadFailed";
 import { DayRecord, Trophies } from "./DayPanel";
 import { HeadlinePanel } from "./HeadlinePanel";
 import { LastBattlesPanel } from "./LastBattlesPanel";
@@ -16,7 +17,7 @@ import { WarPanel } from "./WarPanel";
 
 /** One panel's data, or the state of the whole load. */
 function panelData<P extends PanelName>(state: TodayState, name: P): PanelData<Today[P]> {
-  if (state.status === "loaded") return state.today[name];
+  if (state.status === "loaded") return state.data[name];
   return { status: state.status === "loading" ? "loading" : "error" };
 }
 
@@ -27,18 +28,7 @@ export function TodayScreen() {
 
   return (
     <div className="flex flex-col gap-4">
-      {state.status === "failed" && (
-        <div role="alert" className="rounded-xl border border-border p-4 text-sm">
-          <p>Can't load your figures. Check your connection.</p>
-          <button
-            type="button"
-            onClick={retry}
-            className="mt-3 min-h-11 rounded-md border border-current px-4 font-semibold"
-          >
-            Try again
-          </button>
-        </div>
-      )}
+      {state.status === "failed" && <LoadFailed retry={retry} />}
       <Panel title="War decks today">
         <PanelBody data={panelData(state, "war")} now={now} empty="No race data yet.">
           {(war) => <WarPanel war={war} now={now} />}

@@ -3,8 +3,9 @@ import { createMessageBatch, createScheduledController } from "cloudflare:test";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { JobMessage } from "../../src/env";
 import { runBattleSync } from "../../src/ingest/battle-sync";
+import { runTopDeckSample } from "../../src/ingest/top-deck-sample";
 import { consumeJobs, planJobs, scheduleJobs } from "../../src/jobs";
-import { memberTag } from "../support/f2";
+import { memberTag, routeApi } from "../support/f2";
 import {
   clearTodayTables,
   countingDb,
@@ -16,6 +17,7 @@ import {
 import overlapA from "../fixtures/battlelog-overlap-a.json?raw";
 import player from "../fixtures/player.json?raw";
 import { captureLogs, clearSyncTables, count, fixtureApi, message, syncEnv } from "../support/sync";
+import { players, queueEnv, rankingOf } from "../support/top-decks";
 
 // Free-tier budget guard (SC-006, research.md R8): what one run may cost, and what that adds up to
 // per day at this cadence. Each must stay under 50% of the Workers/D1/Queues free daily limit.
@@ -100,11 +102,11 @@ describe("F2: a day of ticks for a 50-member clan", () => {
   const members = Array.from({ length: 49 }, (_, n) => memberTag(n));
   const day = Array.from({ length: 96 }, (_, i) => Date.UTC(2026, 11, 10) + i * 15 * 60_000);
   // Worst case: every tick is a war day, so the race is fetched every 15 minutes.
-  // F3's jobs are budgeted below.
-  const F3 = ["clan-ranking-sync", "card-list-sync", "news-sync"];
+  // F3's and F4's jobs are budgeted below.
+  const LATER = ["clan-ranking-sync", "card-list-sync", "news-sync", "top-deck-sample"];
   const jobs = day
     .flatMap((t) => planJobs(t, { latestRace: null, members }))
-    .filter((j) => !F3.includes(j.message.kind));
+    .filter((j) => !LATER.includes(j.message.kind));
   const byKind = (kind: string) => jobs.filter((j) => j.message.kind === kind);
 
   it("plans about 300 messages, about 900 queue operations (9% of 10,000)", () => {
@@ -186,4 +188,33 @@ describe("F3: the Today screen", () => {
     expect(rowsRead()).toBeGreaterThan(1000);
     expect(rowsRead()).toBeLessThan(8000);
   }, 60_000);
+});
+
+// F4 (specs/004-deck-doctor research.md R9; SC-008, SC-009).
+describe("F4: the top-deck sample", () => {
+  it("adds at most 152 game API calls and 17 messages a day, at most 10 calls a run", async () => {
+    const starts = Array.from({ length: 96 }, (_, i) =>
+      planJobs(Date.UTC(2026, 11, 10) + i * 15 * 60_000, { latestRace: null, members: [] }),
+    )
+      .flat()
+      .filter((j) => j.message.kind === "top-deck-sample");
+    expect(starts).toHaveLength(1);
+
+    // The most there can be: no player in both rankings.
+    const { api, calls } = routeApi([
+      [/57000248/, [rankingOf(players(50))]],
+      [/global/, [rankingOf(players(100, 50))]],
+    ]);
+    const { env: jobEnv, sent } = queueEnv();
+    const scheduledTime = "2026-12-10T07:15:00.000Z";
+    await runTopDeckSample(jobEnv, { kind: "top-deck-sample", scheduledTime }, { api });
+    expect(calls).toHaveLength(2);
+    const batches = sent.flatMap((s) => (s.message.kind === "top-deck-batch" ? [s.message] : []));
+    expect(Math.max(...batches.map((b) => b.tags.length))).toBe(10);
+    expect(batches.reduce((sum, b) => sum + b.tags.length, 0)).toBe(150);
+    // The start itself, 15 batches and the finish.
+    expect(1 + sent.length).toBe(17);
+    // With F1 to F3's messages (research.md R9): well under half of the free limit.
+    expect((301 + 29 + 17) * 3).toBeLessThan(FREE.queueOps / 2);
+  });
 });

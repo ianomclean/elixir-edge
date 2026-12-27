@@ -43,20 +43,26 @@ const PageDataSchema = z.object({
 /** The page's embedded data: the blog is a Next.js page that carries its posts as JSON. */
 const PAGE_DATA = /<script id="__NEXT_DATA__"[^>]*>([\s\S]*?)<\/script>/;
 
-function pagePosts(html: string): unknown[] {
+/** The page's post list, or null when it carries none. */
+function pagePosts(html: string): unknown[] | null {
   let json: unknown;
   try {
     json = JSON.parse(PAGE_DATA.exec(html)?.[1] ?? "");
   } catch {
-    return [];
+    return null;
   }
   const parsed = PageDataSchema.safeParse(json);
-  return parsed.success ? parsed.data.props.pageProps.articles : [];
+  return parsed.success ? parsed.data.props.pageProps.articles : null;
+}
+
+/** Whether this is the blog at all: a consent or challenge page carries no post list. */
+export function hasPostList(html: string): boolean {
+  return pagePosts(html) !== null;
 }
 
 /** The page's valid posts, newest first. Empty when the layout has changed. */
 export function readHeadlines(html: string): Headline[] {
-  return pagePosts(html)
+  return (pagePosts(html) ?? [])
     .flatMap((post) => {
       const parsed = PostSchema.safeParse(post);
       return parsed.success ? [parsed.data] : [];

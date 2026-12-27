@@ -344,6 +344,15 @@ export function createGameApiClient(options: GameApiClientOptions) {
         () => `/locations/${String(locationId)}/rankings/clans?limit=1000`,
         ClanRankingsSchema,
       ),
+    /** F4 top-deck sample: a location's top Path of Legends players, with the raw body. */
+    fetchPathOfLegendPlayers: (location: number | "global", limit: number) =>
+      fetchWithRaw(
+        () => `/locations/${String(location)}/pathoflegend/players?limit=${String(limit)}`,
+        PathOfLegendPlayersSchema,
+      ),
+    /** F4 top-deck sample: a top player's battle log. Its battles are never stored. */
+    fetchTopPlayerLog: (tag: string) =>
+      fetchWithRaw(() => `/players/${encodeTag(tag)}/battlelog`, BattleLogSchema),
     /** F3 card list sync: every card with its raw body. */
     fetchCards: () => fetchWithRaw(() => "/cards", CardsSchema),
     getPlayer: (tag: string) => get(() => `/players/${encodeTag(tag)}`, PlayerSchema),

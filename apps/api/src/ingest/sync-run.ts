@@ -60,7 +60,10 @@ export type SyncKind =
   | "member-battle-sync"
   | "card-list-sync"
   | "clan-ranking-sync"
-  | "news-sync";
+  | "news-sync"
+  | "top-deck-sample"
+  | "top-deck-batch"
+  | "top-deck-finish";
 
 /** Counts a run may record (FR-017); each maps to a nullable sync_run column. */
 export interface RunCounts {

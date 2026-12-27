@@ -1,6 +1,7 @@
 import { withSentry } from "@sentry/cloudflare";
 import { Hono } from "hono";
 import { accessAuth, type AccessVariables } from "./auth/access";
+import { deckDoctorRoutes } from "./deck-doctor/routes";
 import type { Env, JobMessage } from "./env";
 import { healthRoutes } from "./health";
 import { consumeJobs, scheduleJobs } from "./jobs";
@@ -24,6 +25,7 @@ app.use("/api/*", rejectCrossSite);
 app.route("/api/health", healthRoutes);
 app.route("/api/monitoring", monitoringRoutes());
 app.route("/api/today", todayRoutes);
+app.route("/api/deck-doctor", deckDoctorRoutes);
 app.all("/api/*", (c) => c.json({ error: "not_found" }, 404));
 
 // Everything else is the web build. Copy the response so its headers can be changed; it sits

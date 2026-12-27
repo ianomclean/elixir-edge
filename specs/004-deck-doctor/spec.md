@@ -303,8 +303,17 @@ As the owner, I want two or three plain-English suggestions for a deck, so that 
 
 - **FR-014**: Card roles MUST come from one list kept in the repository and changed only by PR: win condition, hits air,
   flies, small spell, big spell, building and tank killer. A card may have several roles.
+  - A small spell costs up to 3 elixir, and its damage kills Skeletons and Bats (81 hitpoints at level 11).
+  - A big spell costs 4 or more elixir, and its damage kills a Musketeer or Wizard, or finishes a low tower.
+  - Rage and Freeze have neither role, by name, because their damage is incidental.
 - **FR-015**: A card missing from the list MUST be shown as "not classified". A deck holding one MUST NOT have a missing
-  coverage item reported as a gap; the item says it can't be checked.
+  coverage item reported as a gap; the item says it can't be checked. While any stored card is missing from the list:
+  - each daily `card-list-sync` run (F3 FR-016) MUST, after storing the cards, send one error-tracking warning per missing
+    card, holding the card's name and no player data;
+  - the "All decks" view MUST show how many cards are not classified yet, with their names.
+
+  The repository MUST keep a fixture of the game's cards, and a test MUST fail when a card in it is missing from the list.
+
 - **FR-016**: A suggestion for a coverage gap MUST name a swap when one exists by this rule:
   1. The card to add fills the missing role, is not in the deck, and is in the owner's latest profile snapshot. The one with
      the highest level is chosen.
