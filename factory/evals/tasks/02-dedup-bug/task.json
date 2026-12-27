@@ -1,0 +1,12 @@
+{
+  "title": "Fix a planted de-duplication bug (same battle from two logs)",
+  "feature": "F1",
+  "commit": "c56af9fc120dc3cb4792ee307a3bfceb2ad3179f",
+  "tests": {
+    "acceptance.test.ts": "apps/api/test/battles/acceptance.test.ts"
+  },
+  "suites": [
+    "apps/api/test/battles/battle-id.test.ts",
+    "apps/api/test/battles/store.test.ts"
+  ]
+}

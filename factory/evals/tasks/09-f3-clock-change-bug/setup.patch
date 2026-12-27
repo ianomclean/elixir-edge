@@ -1,0 +1,67 @@
+diff --git a/apps/api/src/today/uk-time.ts b/apps/api/src/today/uk-time.ts
+index fcc5112..7deea9f 100644
+--- a/apps/api/src/today/uk-time.ts
++++ b/apps/api/src/today/uk-time.ts
+@@ -26,13 +26,17 @@ export function ukDay(at: Date): string {
+   return new Date(Date.UTC(year, month - 1, day)).toISOString().slice(0, 10);
+ }
+ 
++/** How far London is ahead of UTC at a moment: 0 in winter, an hour in summer. */
++function londonOffset(at: Date): number {
++  const { year, month, day, hour } = londonClock(at);
++  return Date.UTC(year, month - 1, day, hour) - Math.floor(at.getTime() / 3_600_000) * 3_600_000;
++}
++
+ /** Midnight at the start of the UK day that `now` falls in. */
+ export function ukMidnight(now: Date): Date {
+   const { year, month, day } = londonClock(now);
+   const utcMidnight = new Date(Date.UTC(year, month - 1, day));
+-  // The clocks change at 01:00 UTC, so what London shows at 00:00 UTC (0 in winter, 1 in summer)
+-  // is also its offset at that day's midnight, on both clock-change days too.
+-  return new Date(utcMidnight.getTime() - londonClock(utcMidnight).hour * 3_600_000);
++  return new Date(utcMidnight.getTime() - londonOffset(now));
+ }
+ 
+ /** Whether a record taken at `takenAt` can stand for the figures at `midnight`. */
+diff --git a/apps/api/test/today/day.test.ts b/apps/api/test/today/day.test.ts
+index d6b6cc9..a0e5bb1 100644
+--- a/apps/api/test/today/day.test.ts
++++ b/apps/api/test/today/day.test.ts
+@@ -57,18 +57,6 @@ describe("the record since midnight", () => {
+     });
+   });
+ 
+-  it.each([
+-    // [now, the first moment of that UK day]
+-    ["forward", "2026-03-29T12:00:00.000Z", "2026-03-29T00:00:00.000Z"],
+-    ["back", "2026-10-25T12:00:00.000Z", "2026-10-24T23:00:00.000Z"],
+-  ])("counts the whole day on which the clocks go %s (SC-003)", async (_name, now, start) => {
+-    await storeBattles([
+-      { time: new Date(Date.parse(start) - 1).toISOString(), result: "loss" },
+-      { time: start, result: "win" },
+-    ]);
+-    expect((await todayAt(now)).record).toMatchObject({ wins: 1, losses: 0, battles: 1 });
+-  });
+-
+   it("counts a duel once and draws apart from wins and losses (FR-008)", async () => {
+     const duel = Array.from({ length: 24 }, (_, i) => 26_000_000 + i);
+     await storeBattles([
+diff --git a/apps/api/test/today/uk-time.test.ts b/apps/api/test/today/uk-time.test.ts
+index a96e8ea..6f41f3e 100644
+--- a/apps/api/test/today/uk-time.test.ts
++++ b/apps/api/test/today/uk-time.test.ts
+@@ -11,14 +11,6 @@ describe("ukMidnight (FR-013)", () => {
+     ["summer, midday", "2026-07-10T12:00:00.000Z", "2026-07-09T23:00:00.000Z"],
+     ["summer, 00:30 UK time", "2026-07-09T23:30:00.000Z", "2026-07-09T23:00:00.000Z"],
+     ["summer, 23:59 UK time", "2026-07-09T22:59:00.000Z", "2026-07-08T23:00:00.000Z"],
+-    // Clocks go forward at 01:00 UTC on 29 March 2026: a 23-hour day.
+-    ["the day clocks go forward, before", "2026-03-29T00:30:00.000Z", "2026-03-29T00:00:00.000Z"],
+-    ["the day clocks go forward, after", "2026-03-29T12:00:00.000Z", "2026-03-29T00:00:00.000Z"],
+-    ["the day after clocks go forward", "2026-03-29T23:00:00.000Z", "2026-03-29T23:00:00.000Z"],
+-    // Clocks go back at 01:00 UTC on 25 October 2026: a 25-hour day.
+-    ["the day clocks go back, before", "2026-10-25T00:30:00.000Z", "2026-10-24T23:00:00.000Z"],
+-    ["the day clocks go back, after", "2026-10-25T23:30:00.000Z", "2026-10-24T23:00:00.000Z"],
+-    ["the day after clocks go back", "2026-10-26T00:00:00.000Z", "2026-10-26T00:00:00.000Z"],
+     ["new year", "2027-01-01T00:10:00.000Z", "2027-01-01T00:00:00.000Z"],
+   ])("%s", (_name, now, expected) => {
+     expect(midnight(now)).toBe(expected);

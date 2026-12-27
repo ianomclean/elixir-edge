@@ -1,0 +1,46 @@
+diff --git a/apps/api/src/ingest/clan-sync.ts b/apps/api/src/ingest/clan-sync.ts
+index 79f3415..bc6836b 100644
+--- a/apps/api/src/ingest/clan-sync.ts
++++ b/apps/api/src/ingest/clan-sync.ts
+@@ -43,9 +43,7 @@ export async function applyPlan(db: D1Database, plan: AcceptedPlan): Promise<voi
+         .bind(j.tag, j.name, j.firstSeenAt),
+     ),
+     ...plan.leaves.map((l) =>
+-      db
+-        .prepare("UPDATE clan_member SET left_at = ? WHERE tag = ? AND left_at IS NULL")
+-        .bind(l.leftAt, l.tag),
++      db.prepare("UPDATE clan_member SET left_at = ? WHERE tag = ?").bind(l.leftAt, l.tag),
+     ),
+     ...plan.rejoins.map((tag) =>
+       db.prepare("UPDATE clan_member SET left_at = NULL WHERE tag = ?").bind(tag),
+diff --git a/apps/api/src/ingest/membership.ts b/apps/api/src/ingest/membership.ts
+index 17190dc..98db853 100644
+--- a/apps/api/src/ingest/membership.ts
++++ b/apps/api/src/ingest/membership.ts
+@@ -105,7 +105,7 @@ export function planMembership(input: MembershipInput): MembershipPlan {
+     );
+   }
+   for (const row of input.current) {
+-    if (row.leftAt === null && row.tag !== owner && !seen.has(row.tag)) {
++    if (row.tag !== owner && !seen.has(row.tag)) {
+       plan.leaves.push({ tag: row.tag, leftAt: input.fetchedAt });
+     }
+   }
+diff --git a/apps/api/test/ingest/membership.test.ts b/apps/api/test/ingest/membership.test.ts
+index 4f4d712..562202a 100644
+--- a/apps/api/test/ingest/membership.test.ts
++++ b/apps/api/test/ingest/membership.test.ts
+@@ -99,13 +99,6 @@ describe("planMembership: leaves, inactivity, rejoins and plausibility (US3, FR-
+     expect(p.leaves).toEqual([{ tag: memberTag(1), leftAt: T }]);
+   });
+ 
+-  it("does not leave a member twice, nor re-leave a former member", () => {
+-    const p = accepted(
+-      plan(memberList(1), [ownerRow, known(0), known(1, { leftAt: "2026-12-01T00:00:00.000Z" })]),
+-    );
+-    expect(p.leaves).toEqual([]);
+-  });
+-
+   it("never records the owner as having left (US3 AS 6)", () => {
+     const p = accepted(plan(memberList(2, { owner: false }), [ownerRow, known(0), known(1)]));
+     expect(p.leaves).toEqual([]);

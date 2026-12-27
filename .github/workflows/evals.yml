@@ -1,0 +1,271 @@
+# Agent evals (factory/evals/README.md). Tier 3: only Ian may change this file.
+#
+# Runs each golden task: the agent gets a fresh checkout of the task's starting commit and its
+# prompt; then a separate job applies the agent's changes to another fresh checkout and runs the
+# hidden acceptance test. The last step ends with the line "Eval score: N/10".
+#
+# - Hidden: the agent's job never downloads the acceptance tests. It checks out only the task's
+#   task.json, prompt.md and setup.patch, and deletes them before the agent starts. The agent has
+#   no shell and no web access, so it can't fetch them from this public repository either.
+# - Current rules: the starting commit's agent config (CLAUDE.md, .claude/, …) and constitution are
+#   replaced with this ref's, so a run measures the rules on the branch it is started from.
+# - Secrets: only the agent's step gets CLAUDE_CODE_OAUTH_TOKEN, and it can't run code. The grade job
+#   runs the agent's code, with no secrets and a read-only token.
+name: evals
+
+on:
+  workflow_dispatch:
+    inputs:
+      model:
+        description: Model to test, such as "opus" or a full model ID. Empty for the default.
+        required: false
+        default: ""
+
+permissions: {}
+
+concurrency:
+  group: evals
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    name: List the golden tasks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: read # the factory-stop kill switch
+    outputs:
+      tasks: ${{ steps.list.outputs.tasks }}
+      model_args: ${{ steps.model.outputs.args }}
+    steps:
+      - name: Stop if factory-stop is on
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          open=$(gh issue list -R "$REPO" --label factory-stop --state open --json number --jq length)
+          if [ "$open" -gt 0 ]; then
+            echo "::error::factory-stop is on: evals are paused."
+            exit 1
+          fi
+      - name: Check the model name
+        id: model
+        env:
+          MODEL: ${{ inputs.model }}
+        run: |
+          set -euo pipefail
+          if [ -z "$MODEL" ]; then
+            echo "args=" >> "$GITHUB_OUTPUT"
+          elif [[ "$MODEL" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]]; then
+            echo "args=--model $MODEL" >> "$GITHUB_OUTPUT"
+          else
+            echo "::error::Unexpected model name."
+            exit 1
+          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          package-manager-cache: false
+      - id: list
+        run: node .github/scripts/evals.ts list factory/evals/tasks
+
+  agent:
+    name: Agent · ${{ matrix.task.id }}
+    needs: prepare
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        task: ${{ fromJSON(needs.prepare.outputs.tasks) }}
+    steps:
+      - name: Check out the task's starting commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ matrix.task.commit }}
+          fetch-depth: 1
+          persist-credentials: false
+      # Never the acceptance tests: list files by name, not the task's folder.
+      - name: Check out the task and the current agent config
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: .eval
+          fetch-depth: 1
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /CLAUDE.md
+            /CLAUDE.local.md
+            /AGENTS.md
+            /.mcp.json
+            /.claude/
+            /.specify/memory/constitution.md
+            /.github/scripts/agent-sandbox.ts
+            /factory/evals/tasks/${{ matrix.task.id }}/task.json
+            /factory/evals/tasks/${{ matrix.task.id }}/prompt.md
+            /factory/evals/tasks/${{ matrix.task.id }}/setup.patch
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          package-manager-cache: false
+      - name: Set up the starting state
+        id: setup
+        env:
+          TASK: ${{ matrix.task.id }}
+        run: |
+          set -euo pipefail
+          eval_dir="$RUNNER_TEMP/eval"
+          mv .eval "$eval_dir"
+          task="$eval_dir/factory/evals/tasks/$TASK"
+          if [ -n "$(find "$eval_dir" -name 'acceptance*' -not -path '*/.git/*')" ]; then
+            echo "::error::The hidden acceptance test is in the agent's job. Not running it."
+            exit 1
+          fi
+          if [ -f "$task/setup.patch" ]; then git apply "$task/setup.patch"; fi
+          sandbox="$eval_dir/.github/scripts/agent-sandbox.ts"
+          node "$sandbox" restore "$GITHUB_WORKSPACE" "$eval_dir"
+          cp "$eval_dir/.specify/memory/constitution.md" .specify/memory/constitution.md
+          node "$sandbox" deny-rules "$GITHUB_WORKSPACE" # writes deny=<rules> to GITHUB_OUTPUT
+          # The agent's changes are everything after this commit.
+          git add -A
+          git -c user.name=evals -c user.email=evals@localhost commit -q --allow-empty -m "Starting state"
+          echo "start=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          delimiter="prompt-$(openssl rand -hex 16)"
+          {
+            echo "prompt<<$delimiter"
+            cat "$task/prompt.md"
+            echo "$delimiter"
+          } >> "$GITHUB_OUTPUT"
+          rm -rf "$eval_dir"
+      - name: Run the agent
+        id: claude
+        continue-on-error: true # whatever it left behind is graded, and the score names the failure
+        uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f # v1.0.296
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          # The job's read-only token, not the Claude GitHub App's: the agent cannot write.
+          github_token: ${{ github.token }}
+          prompt: |
+            ${{ steps.setup.outputs.prompt }}
+
+            This is a direct request from the owner, so there is no task issue. Change the files in
+            the working tree and stop there: don't commit, push or open a pull request. You can't
+            run commands here; the checks run on your changes afterwards.
+          # The same edit tools as claude.yml, and like it no installs, test runs or web access.
+          claude_args: >-
+            --max-turns 50
+            --permission-mode acceptEdits
+            --allowedTools "Read,Glob,Grep,Edit,Write,MultiEdit"
+            --disallowedTools "Bash,WebFetch,WebSearch,NotebookEdit,${{ steps.setup.outputs.deny }}"
+            ${{ needs.prepare.outputs.model_args }}
+      - name: Save the agent's changes
+        env:
+          START: ${{ steps.setup.outputs.start }}
+          OUTCOME: ${{ steps.claude.outcome }}
+        run: |
+          set -euo pipefail
+          mkdir "$RUNNER_TEMP/changes"
+          git add -A
+          # Agent config is this ref's, not the starting commit's, so a change to it wouldn't apply.
+          git diff --cached --binary "$START" -- . \
+            ':(exclude,glob)**/CLAUDE.md' ':(exclude,glob)**/.claude/**' ':(exclude).specify' \
+            > "$RUNNER_TEMP/changes/changes.patch"
+          printf '%s' "$OUTCOME" > "$RUNNER_TEMP/changes/outcome"
+          git diff --cached --stat "$START"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: changes-${{ matrix.task.id }}
+          path: ${{ runner.temp }}/changes
+          retention-days: 30
+
+  grade:
+    name: Grade · ${{ matrix.task.id }}
+    needs: [prepare, agent]
+    # Also when another task's agent job failed: each task is graded on its own.
+    if: ${{ !cancelled() && needs.prepare.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        task: ${{ fromJSON(needs.prepare.outputs.tasks) }}
+    steps:
+      - name: Check out the task's starting commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ matrix.task.commit }}
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Check out the task with its hidden acceptance test
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: .eval
+          fetch-depth: 1
+          persist-credentials: false
+          sparse-checkout: |
+            .github/scripts
+            factory/evals/tasks/${{ matrix.task.id }}
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          # Off: this job runs the agent's code, which must not reach a cache other jobs restore.
+          package-manager-cache: false
+      # Before the agent's changes are applied, so it can't add a dependency or an install script.
+      - run: pnpm install --frozen-lockfile
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: changes-${{ matrix.task.id }}
+          path: ${{ runner.temp }}/changes
+      - name: Apply the agent's changes and run the hidden acceptance test
+        env:
+          TASK: ${{ matrix.task.id }}
+        run: |
+          set -euo pipefail
+          eval_dir="$RUNNER_TEMP/eval"
+          mv .eval "$eval_dir"
+          task="$eval_dir/factory/evals/tasks/$TASK"
+          for patch in "$task/setup.patch" "$RUNNER_TEMP/changes/changes.patch"; do
+            if [ -s "$patch" ]; then git apply "$patch"; fi
+          done
+          node "$eval_dir/.github/scripts/evals.ts" grade "$task" "$GITHUB_WORKSPACE" \
+            "$RUNNER_TEMP/$TASK.json" "$(cat "$RUNNER_TEMP/changes/outcome")"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: result-${{ matrix.task.id }}
+          path: ${{ runner.temp }}/${{ matrix.task.id }}.json
+          retention-days: 30
+
+  score:
+    name: Eval score
+    needs: [prepare, grade]
+    if: ${{ !cancelled() && needs.prepare.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          package-manager-cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: result-*
+          path: ${{ runner.temp }}/results
+          merge-multiple: true
+      - name: Add up the score
+        run: node .github/scripts/evals.ts score factory/evals/tasks "$RUNNER_TEMP/results"
