@@ -5,8 +5,8 @@ export const [KNIGHT, ARCHERS, GOBLINS, MINIONS, BALLOON] = [
 export const [MUSKETEER, BABY_DRAGON, MINI_PEKKA, HOG, GOLEM] = [
   26000014, 26000015, 26000018, 26000021, 26000009,
 ];
-export const [CANNON, FIREBALL, ARROWS, ZAP, LOG] = [
-  27000000, 28000000, 28000001, 28000008, 28000011,
+export const [CANNON, FIREBALL, ARROWS, BARREL, LOG] = [
+  27000000, 28000000, 28000001, 28000015, 28000011,
 ];
 export const PRINCE = 26000016;
 
@@ -31,7 +31,7 @@ const CARDS: [id: number, name: string, elixirCost: number][] = [
   [CANNON, "Cannon", 3],
   [FIREBALL, "Fireball", 4],
   [ARROWS, "Arrows", 3],
-  [ZAP, "Zap", 2],
+  [BARREL, "Barbarian Barrel", 2],
   [LOG, "The Log", 2],
 ];
 export const STORED = new Map(CARDS.map(([id, name, elixirCost]) => [id, { name, elixirCost }]));

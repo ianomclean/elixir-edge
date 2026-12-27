@@ -5,7 +5,7 @@ import { doctorData, someBattles } from "../support/doctor";
 
 // Listed cards with one role each, or none (KNIGHT, GOBLINS…).
 const [ARCHERS, MUSKETEER, HOG, PEKKA, CANNON] = [26000001, 26000014, 26000021, 26000004, 27000000];
-const [LOG, ZAP, FIREBALL, RAGE] = [28000011, 28000008, 28000000, 28000002];
+const [LOG, BARREL, FIREBALL, FREEZE, RAGE] = [28000011, 28000015, 28000000, 28000005, 28000002];
 const NONE = [26000000, 26000002, 26000010, 26000011, 26000013, 26000020, 26000025, 26000027];
 const [BALLOON, LAVA, UNLISTED] = [26000006, 26000029, 26999999];
 
@@ -31,8 +31,11 @@ describe("checkCoverage (FR-010)", () => {
   });
 
   it("US4 AS3: 2 small spells pass both", () => {
-    expect(item("smallSpell", deck(LOG, ZAP))).toMatchObject({ status: "met" });
-    expect(item("secondSpell", deck(LOG, ZAP))).toMatchObject({ status: "met", cards: [LOG, ZAP] });
+    expect(item("smallSpell", deck(LOG, BARREL))).toMatchObject({ status: "met" });
+    expect(item("secondSpell", deck(LOG, BARREL))).toMatchObject({
+      status: "met",
+      cards: [LOG, BARREL],
+    });
   });
 
   it("passes the second spell with a big one alone, but not the small spell", () => {
@@ -41,8 +44,12 @@ describe("checkCoverage (FR-010)", () => {
     expect(item("smallSpell", deck(FIREBALL))).toMatchObject({ status: "gap" });
   });
 
-  it("counts no spell that is neither small nor big", () => {
-    expect(item("secondSpell", deck(LOG, RAGE))).toMatchObject({ status: "gap" });
+  it("counts no spell that is neither small nor big, such as Freeze and Rage", () => {
+    for (const spell of [FREEZE, RAGE]) {
+      expect(item("smallSpell", deck(spell))).toMatchObject({ status: "gap", have: 0 });
+      expect(item("secondSpell", deck(spell))).toMatchObject({ status: "gap", have: 0 });
+      expect(item("secondSpell", deck(LOG, spell))).toMatchObject({ status: "gap" });
+    }
   });
 
   it("US4 AS4: a missing building is optional, not a gap", () => {

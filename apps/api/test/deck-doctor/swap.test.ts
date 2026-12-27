@@ -19,7 +19,7 @@ import {
   PRINCE,
   STORED,
   swapped,
-  ZAP,
+  BARREL,
 } from "../support/doctor-deck";
 
 const costOf = (id: number) => STORED.get(id)?.elixirCost ?? null;
@@ -40,16 +40,16 @@ describe("the card to add (FR-016)", () => {
     expect(swap("hitsAir", ONE_AIR, [owned(MUSKETEER), owned(PRINCE)])).toBeNull();
     expect(swap("hitsAir", ONE_AIR, [])).toBeNull();
     expect(swap("tankKiller", swapped([MINI_PEKKA, 26000010]), [owned(PRINCE)])?.add).toBe(PRINCE);
-    expect(swap("smallSpell", swapped([LOG, 26000010]), [owned(FIREBALL), owned(ZAP)])?.add).toBe(
-      ZAP,
-    );
+    expect(
+      swap("smallSpell", swapped([LOG, 26000010]), [owned(FIREBALL), owned(BARREL)])?.add,
+    ).toBe(BARREL);
   });
 
   it("is a big spell or, beside a small one, a second small one", () => {
     const small = swapped([FIREBALL, 26000010]);
-    expect(swap("secondSpell", small, [owned(ZAP), owned(FIREBALL, 1)])?.add).toBe(ZAP);
+    expect(swap("secondSpell", small, [owned(BARREL), owned(FIREBALL, 1)])?.add).toBe(BARREL);
     const none = swapped([FIREBALL, 26000010], [LOG, 26000013]);
-    expect(swap("secondSpell", none, [owned(ZAP), owned(FIREBALL, 1)])?.add).toBe(FIREBALL);
+    expect(swap("secondSpell", none, [owned(BARREL), owned(FIREBALL, 1)])?.add).toBe(FIREBALL);
   });
 
   it("has its name and cost stored", () => {

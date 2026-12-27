@@ -54,8 +54,35 @@ Phase 0 of [plan.md](./plan.md).
     almost every deck would pass on spells alone, so the check would say nothing.
   - _Win condition_: cards that go for towers: those that attack only buildings (except Ice Golem, a support card), and Goblin Barrel,
     Graveyard, Miner, X-Bow, Mortar, Goblin Drill and Three Musketeers.
-  - _Small spell_: damage spells of up to 3 elixir. _Big spell_: 4 or more. Rage, Freeze, Clone, Mirror are neither.
+  - _Small spell_: up to 3 elixir, and its damage kills Skeletons, Goblins and Bats at tournament level (11).
+  - _Big spell_: 4 or more elixir, and its damage kills a Musketeer or Wizard, or finishes a low tower.
+  - _Neither_: spells that do no damage, or only incidental damage, such as Freeze and Rage.
   - _Tank killer_: high damage to one target, or a cheap swarm that surrounds it.
+
+- **Spell damage at level 11**, from the Clash Royale wikis (December 2026, read through search results). Skeletons and
+  Bats have 81 hitpoints, Goblins 202, Musketeer 721, Wizard 755. Total damage to one troop that stays in the area:
+
+  | Spell            | Damage | Role  | Note                                               |
+  | ---------------- | ------ | ----- | -------------------------------------------------- |
+  | Royal Delivery   | 437    | small | One site says 384                                  |
+  | Arrows           | 366    | small |                                                    |
+  | Vines            | 306    | small | Hits three troops at most                          |
+  | The Log          | 268    | small | Ground only                                        |
+  | Earthquake       | 252    | small | Ground only, over three ticks                      |
+  | Barbarian Barrel | 215    | small | Ground only                                        |
+  | Goblin Curse     | 210    | small | Only over its full 6 seconds                       |
+  | Zap              | 192    | none  | Leaves a Goblin on 10 hitpoints                    |
+  | Giant Snowball   | 179    | none  |                                                    |
+  | Rage             | 179    | none  | Incidental                                         |
+  | Tornado          | 168    | none  |                                                    |
+  | Freeze           | 115    | none  | Incidental                                         |
+  | Void             | 2,088  | big   | To a single target                                 |
+  | Rocket           | 1,484  | big   |                                                    |
+  | Lightning        | 1,057  | big   |                                                    |
+  | Poison           | 736    | big   | Kills a Musketeer over its full time, not a Wizard |
+  | Fireball         | 688    | big   | Kills neither; finishes a low tower (207 to it)    |
+
+  Bats fly, so no ground-only spell can kill them. Those three are judged by their damage alone.
 
 ## R6. Suggestions (FR-013, FR-016)
 

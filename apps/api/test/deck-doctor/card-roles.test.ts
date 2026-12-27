@@ -8,6 +8,7 @@ import {
   isClassified,
   notClassified,
   WIN_CONDITIONS,
+  type CardRole,
 } from "../../src/deck-doctor/card-roles";
 
 const byName = (name: string) => {
@@ -34,11 +35,42 @@ describe("the card-role list (FR-014)", () => {
     expect(byName("Musketeer").roles).toEqual(["hitsAir"]);
     expect(byName("Balloon").roles).toEqual(["winCondition", "flies"]);
     expect(byName("Valkyrie").roles).toEqual([]);
-    expect(byName("Zap").roles).toEqual(["smallSpell"]);
+    expect(byName("Arrows").roles).toEqual(["smallSpell"]);
     expect(byName("Fireball").roles).toEqual(["bigSpell"]);
     expect(byName("Cannon").roles).toEqual(["building"]);
     expect(byName("Inferno Tower").roles).toEqual(["hitsAir", "building", "tankKiller"]);
     expect(byName("P.E.K.K.A").roles).toEqual(["tankKiller"]);
+  });
+
+  it("gives no spell role to Freeze and Rage, whose damage is incidental (FR-014)", () => {
+    expect(byName("Freeze").roles).toEqual([]);
+    expect(byName("Rage").roles).toEqual([]);
+  });
+
+  // The damage behind each is in specs/004-deck-doctor/research.md R5.
+  it("calls a spell small or big only by what its damage kills (FR-014)", () => {
+    const spells = (role: CardRole) =>
+      [...CARD_ROLES.values()].filter(({ roles }) => roles.includes(role)).map((c) => c.name);
+    expect(spells("smallSpell").toSorted()).toEqual([
+      "Arrows",
+      "Barbarian Barrel",
+      "Earthquake",
+      "Goblin Curse",
+      "Royal Delivery",
+      "The Log",
+      "Vines",
+    ]);
+    expect(spells("bigSpell").toSorted()).toEqual([
+      "Fireball",
+      "Lightning",
+      "Poison",
+      "Rocket",
+      "Void",
+    ]);
+    // Too weak to kill a Goblin.
+    for (const name of ["Zap", "Giant Snowball", "Tornado"]) {
+      expect(byName(name).roles, name).toEqual([]);
+    }
   });
 
   it("never gives one spell two sizes, or a spell a troop's role", () => {
