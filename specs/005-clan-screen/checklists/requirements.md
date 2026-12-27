@@ -31,7 +31,8 @@
 
 ## Notes
 
-- Five questions could not be answered from issue #150, docs/playbook.md or docs/product/. They are listed at the top of the
-  spec with suggested defaults, and the requirements are written to those defaults.
+- Five questions could not be answered from issue #150, docs/playbook.md or docs/product/. The owner accepted the suggested
+  defaults on the spec PR and added the look and phone layout; all are recorded under Clarifications.
+- The look names colours, a pixel width and F4b's components because the owner asked for that design.
 - The spec names the health check, Worker secret, error tracking and single API client because the owner, the constitution or
   F1 require them. The Path of Legends decision and free-tier budget are there because the owner asked for them.
