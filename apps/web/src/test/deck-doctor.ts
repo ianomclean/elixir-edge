@@ -39,6 +39,7 @@ export function overviewBody(changes: Partial<Overview> = {}): Overview {
     ],
     ...EMPTY,
     time: { status: "too_few", battles: 0, needed: 20 },
+    unclassified: [],
     ...changes,
   };
 }

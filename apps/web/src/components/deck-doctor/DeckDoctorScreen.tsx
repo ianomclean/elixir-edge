@@ -3,6 +3,7 @@ import { Panel } from "@/components/today/Panel";
 import { CardContent } from "@/components/ui/card";
 import {
   battlesText,
+  cardName,
   cardNames,
   DECK_DOCTOR_PATH,
   deckHref,
@@ -52,6 +53,15 @@ export function RangeText({ range }: { range: Overview["range"] }) {
   );
 }
 
+/** Cards the checks can't judge until the owner adds them to the card-role list (FR-015). */
+function Unclassified({ cards }: { cards: Overview["unclassified"] }) {
+  if (cards.length === 0) return null;
+  const count = cards.length === 1 ? "1 card" : `${String(cards.length)} cards`;
+  return (
+    <p className="text-sm">{`${count} not classified yet: ${cards.map(cardName).join(", ")}.`}</p>
+  );
+}
+
 /** Every deck played, the last played first, each a link to its own view (FR-002, FR-003). */
 function DeckList({ decks }: { decks: Overview["decks"] }) {
   return (
@@ -84,9 +94,10 @@ function AllDecks() {
   const { state, retry } = useApi(OVERVIEW_URL, isOverview);
   return (
     <Loading state={state} retry={retry}>
-      {({ range, decks, cardsYouLoseTo, archetypes, levels, time }) => (
+      {({ range, decks, cardsYouLoseTo, archetypes, levels, time, unclassified }) => (
         <>
           <RangeText range={range} />
+          <Unclassified cards={unclassified} />
           <DeckList decks={decks} />
           <CardsPanel cards={cardsYouLoseTo} />
           <ArchetypesPanel archetypes={archetypes} />

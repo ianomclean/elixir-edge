@@ -45,7 +45,9 @@ stays on the screen, marked out of date after 48 hours, and the next day's run i
 ## The card-role list
 
 `apps/api/src/deck-doctor/card-roles.ts` says what each card does. The owner approves every change by PR. A card that isn't
-on it shows as "Not classified", and no gap is reported in a deck holding it. After a new card comes out:
+on it shows as "Not classified", and no gap is reported in a deck holding it. The "All decks" view names every such card, and
+each daily `card-list-sync` sends one Sentry warning per card, "Card not classified: … (date)", until it is on the list. After a new
+card comes out:
 
 1. Find its ID:
 
@@ -53,7 +55,10 @@ on it shows as "Not classified", and no gap is reported in a deck holding it. Af
 pnpm exec wrangler d1 execute elixir-edge --remote --command "SELECT id, name, elixir_cost FROM card ORDER BY id"
 ```
 
-2. Add it with its roles, by the rules at the top of the file. Check the roles in the game first.
+2. Add it to `apps/api/test/fixtures/production-cards.json`. A test now fails until the card is on the list.
+3. Add it to the list with its roles, by the rules at the top of the file. Check the roles in the game first.
+
+When a damage spell's elixir cost changes, check its role too: up to 3 elixir is small, 4 or more is big.
 
 ## Storage
 

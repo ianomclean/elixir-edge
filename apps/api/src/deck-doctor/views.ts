@@ -2,7 +2,7 @@
 // doctor/contracts/deck-doctor-api.md). Pure: load.ts reads D1.
 import { isStale } from "../today/freshness";
 import { rateArchetypes } from "./archetypes";
-import { hasRole } from "./card-roles";
+import { hasRole, notClassified } from "./card-roles";
 import type {
   Archetype,
   Card,
@@ -176,6 +176,7 @@ export function overview({ played, counted }: Battles, cards: StoredCards): Over
     }),
     ...bothViews(counted, cards),
     time: timeOf(played),
+    unclassified: notClassified([...cards].map(([id, { name }]) => ({ id, name }))),
   };
 }
 

@@ -37,7 +37,7 @@ export const battlesUrl = (claim: string, deck: string | null, page: number) =>
 const BOTH = ["cardsYouLoseTo", "archetypes", "levels"];
 
 export const isOverview = (body: unknown): body is Overview =>
-  hasFields(body, ["range", "decks", "time", ...BOTH]);
+  hasFields(body, ["range", "decks", "time", "unclassified", ...BOTH]);
 
 export const deckUrl = (deck: string) => `${OVERVIEW_URL}/decks/${encodeURIComponent(deck)}`;
 

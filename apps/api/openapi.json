@@ -1429,9 +1429,37 @@
                           "additionalProperties": false
                         }
                       ]
+                    },
+                    "unclassified": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "name": {
+                            "nullable": true,
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "required": ["id", "name"],
+                        "additionalProperties": false
+                      }
                     }
                   },
-                  "required": ["range", "decks", "cardsYouLoseTo", "archetypes", "levels", "time"],
+                  "required": [
+                    "range",
+                    "decks",
+                    "cardsYouLoseTo",
+                    "archetypes",
+                    "levels",
+                    "time",
+                    "unclassified"
+                  ],
                   "additionalProperties": false
                 }
               }

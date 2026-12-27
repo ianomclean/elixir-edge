@@ -1,9 +1,12 @@
 import { describe, expect, it } from "vitest";
 import battlelog from "../fixtures/battlelog.json?raw";
+import cardList from "../fixtures/cards.json";
+import productionCards from "../fixtures/production-cards.json";
 import {
   CARD_ROLES,
   hasRole,
   isClassified,
+  notClassified,
   WIN_CONDITIONS,
 } from "../../src/deck-doctor/card-roles";
 
@@ -47,9 +50,45 @@ describe("the card-role list (FR-014)", () => {
   });
 
   it("makes only buildings buildings, and only troops fly", () => {
+    // Spirit Empress is a troop with a spell's ID.
+    const troops = [28000025];
     for (const [id, { name, roles }] of CARD_ROLES) {
       if (roles.includes("building")) expect(Math.floor(id / 1_000_000), name).toBe(27);
-      if (roles.includes("flies")) expect(Math.floor(id / 1_000_000), name).toBe(26);
+      if (roles.includes("flies") && !troops.includes(id)) {
+        expect(Math.floor(id / 1_000_000), name).toBe(26);
+      }
+    }
+  });
+
+  // production-cards.json is every card in production's card table on 27 December 2026. After a new
+  // card comes out, add it there and to the list (docs/runbooks/deck-doctor.md).
+  it("has every card in the card fixtures, under the same name (FR-015)", () => {
+    const cards = [...productionCards, ...cardList.items];
+    expect(productionCards.length).toBeGreaterThan(120);
+    expect(notClassified(cards).map((c) => c.name)).toEqual([]);
+    for (const { id, name } of cards) expect(CARD_ROLES.get(id)?.name).toBe(name);
+  });
+
+  it("follows the drafting rules for cards released since October 2023", () => {
+    const roles = {
+      "Little Prince": ["hitsAir"],
+      "Goblin Demolisher": [],
+      "Goblin Machine": ["hitsAir"],
+      "Suspicious Bush": ["winCondition"],
+      Goblinstein: ["winCondition", "hitsAir"],
+      "Rune Giant": ["winCondition"],
+      Berserker: [],
+      "Boss Bandit": [],
+      Ronin: [],
+      "Minion Giant": ["winCondition", "flies"],
+      "Barbarian King": [],
+      Void: ["bigSpell"],
+      "Goblin Curse": ["smallSpell"],
+      "Spirit Empress": ["hitsAir", "flies"],
+      Vines: ["smallSpell"],
+    };
+    for (const [name, expected] of Object.entries(roles)) {
+      expect(byName(name).roles, name).toEqual(expected);
     }
   });
 
@@ -73,6 +112,18 @@ describe("looking a card up", () => {
     expect(isClassified(26000011)).toBe(true);
     expect(isClassified(99000000)).toBe(false);
     expect(hasRole(99000000, "hitsAir")).toBe(false);
+  });
+
+  it("gives the cards not on the list, by ID (FR-015)", () => {
+    const cards = [
+      { id: 26999999, name: "Newer" },
+      { id: 26000000, name: "Knight" },
+      { id: 26999998, name: "New" },
+    ];
+    expect(notClassified(cards)).toEqual([
+      { id: 26999998, name: "New" },
+      { id: 26999999, name: "Newer" },
+    ]);
   });
 
   it("lists the win conditions' IDs", () => {

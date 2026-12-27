@@ -86,6 +86,7 @@ const filledOverview: Overview = {
     overall: { ...overall, claim: "time" },
     tilt: { status: "ok", lossPercent: 60, battles: 50, claim: "tilt" },
   },
+  unclassified: [card(0), card(3)],
 };
 const emptyOverview: Overview = {
   range: null,
@@ -94,6 +95,7 @@ const emptyOverview: Overview = {
   archetypes: [],
   levels: few(10),
   time: few(20),
+  unclassified: [],
 };
 const items = ["hitsAir", "smallSpell", "secondSpell", "winCondition", "tankKiller", "building"];
 const filledDeck: DeckView = {

@@ -45,6 +45,19 @@ describe("the Deck doctor screen", () => {
     expect(panel("Your decks").text()).toContain("Last played 9 December 2026");
   });
 
+  it("names the cards not classified yet, and says nothing when there are none (FR-015)", async () => {
+    const first = { id: 26999998, name: "New Card" };
+    await openApp("/deck-doctor", overviewBody({ unclassified: [first] }));
+    expect(screen.getByText("1 card not classified yet: New Card.")).toBeTruthy();
+    cleanup();
+    const second = { id: 26999999, name: "Newer Card" };
+    await openApp("/deck-doctor", overviewBody({ unclassified: [first, second] }));
+    expect(screen.getByText("2 cards not classified yet: New Card, Newer Card.")).toBeTruthy();
+    cleanup();
+    await openApp("/deck-doctor", overviewBody());
+    expect(screen.queryByText(/not classified yet/)).toBeNull();
+  });
+
   it("says which cards an average leaves out", async () => {
     const [deck] = overviewBody().decks;
     if (!deck) throw new Error("no deck");

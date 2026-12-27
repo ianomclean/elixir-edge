@@ -1,7 +1,7 @@
 // The card-role list (specs/004-deck-doctor FR-014, research.md R5): what each card does in a deck.
-// The owner approves every change by PR. IDs come from RoyaleAPI's public card data (October 2023)
-// and the recorded fixtures. A card that is not here shows as "not classified" (FR-015), and no gap
-// is reported in a deck holding it, so leave out any card whose ID or role isn't certain.
+// The owner approves every change by PR. It covers every card in production's card table on 27
+// December 2026; IDs and names come from there. A card that is not here shows as "not classified"
+// (FR-015), no gap is reported in a deck holding it, and the owner is warned daily until it is added.
 //
 // The rules the list was drafted by:
 // - winCondition: goes for towers: cards that attack only buildings (except Ice Golem, a support
@@ -9,7 +9,8 @@
 // - hitsAir: it, or what it carries or keeps spawning, attacks flying troops. Spells are left out:
 //   they have their own two checks.
 // - flies: only cards that hit air can stop it.
-// - smallSpell, bigSpell: damage spells, of up to 3 elixir and of 4 or more.
+// - smallSpell, bigSpell: damage spells, of up to 3 elixir and of 4 or more. Check a spell's role
+//   when its cost changes: Void went from 3 to 5 in August 2026.
 // - building: stays where it is placed.
 // - tankKiller: high damage to one target, or a cheap swarm that surrounds it.
 
@@ -102,8 +103,19 @@ export const CARD_ROLES: ReadonlyMap<number, ListedCard> = new Map([
   [26000084, card("Electro Spirit", "hitsAir")],
   [26000085, card("Electro Giant", "winCondition")],
   [26000087, card("Phoenix", "hitsAir", "flies")],
+  [26000093, card("Little Prince", "hitsAir")],
+  [26000095, card("Goblin Demolisher")],
+  // Its arms hit ground only; its rocket hits air too.
+  [26000096, card("Goblin Machine", "hitsAir")],
+  [26000097, card("Suspicious Bush", "winCondition")],
+  // The Monster attacks only buildings; the Doctor hits air.
+  [26000099, card("Goblinstein", "winCondition", "hitsAir")],
+  [26000101, card("Rune Giant", "winCondition")],
   [26000102, card("Berserker")],
   [26000103, card("Boss Bandit")],
+  [26000106, card("Ronin")],
+  [26000107, card("Minion Giant", "winCondition", "flies")],
+  [26000108, card("Barbarian King")],
   [27000000, card("Cannon", "building")],
   [27000001, card("Goblin Hut", "hitsAir", "building")],
   [27000002, card("Mortar", "winCondition", "building")],
@@ -136,9 +148,18 @@ export const CARD_ROLES: ReadonlyMap<number, ListedCard> = new Map([
   [28000016, card("Heal Spirit")],
   [28000017, card("Giant Snowball", "smallSpell")],
   [28000018, card("Royal Delivery", "smallSpell")],
+  [28000023, card("Void", "bigSpell")],
+  [28000024, card("Goblin Curse", "smallSpell")],
+  // A troop, though its ID is a spell's. It flies and hits air when played for 6 elixir, not for 3.
+  [28000025, card("Spirit Empress", "hitsAir", "flies")],
+  [28000026, card("Vines", "smallSpell")],
 ]);
 
 export const isClassified = (id: number): boolean => CARD_ROLES.has(id);
+
+/** The cards that are not on the list, by ID (FR-015). */
+export const notClassified = <T extends { id: number }>(cards: readonly T[]): T[] =>
+  cards.filter(({ id }) => !isClassified(id)).toSorted((a, b) => a.id - b.id);
 
 export const hasRole = (id: number, role: CardRole): boolean =>
   CARD_ROLES.get(id)?.roles.includes(role) ?? false;

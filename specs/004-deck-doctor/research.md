@@ -43,9 +43,12 @@ Phase 0 of [plan.md](./plan.md).
 
 ## R5. Card roles (FR-014, FR-015)
 
-- **Decision**: `card-roles.ts` maps card IDs to roles. IDs, names and what each card can target come from RoyaleAPI's public
-  `cr-api-data` (October 2023) and this repository's recorded fixtures. Only IDs found in one of them are listed. Newer
-  cards show as "not classified" until the owner adds them; quickstart §3 lists them.
+- **Decision**: `card-roles.ts` maps card IDs to roles. IDs and names are production's card table on 27 December 2026 (124
+  cards), kept as the fixture `production-cards.json`; a test fails if one is missing from the list. What a card targets
+  comes from RoyaleAPI's public `cr-api-data` (October 2023) and, for later cards, Supercell's release posts, with
+  RoyaleAPI and the wikis where a post doesn't say.
+- **New cards**: nothing about them is stored (FR-025), so the daily card list can't tell a card's first day from its
+  second. It warns every day until the card is on the list; a fingerprint keeps each card in one Sentry issue.
 - **Drafting rules**, for the owner to approve:
   - _Hits air_: troops and buildings that attack flying troops. Spells are left out: they have their own two items, and
     almost every deck would pass on spells alone, so the check would say nothing.

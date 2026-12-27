@@ -28,7 +28,8 @@ many more they need.
 ## 3. Production switch-on (owner)
 
 1. Follow plan.md "Owner steps".
-2. After 05:15 UTC, list the stored cards. Any ID missing from `card-roles.ts` shows as "not classified":
+2. After 05:15 UTC, `/deck-doctor` names any stored card missing from `card-roles.ts`, and Sentry has a warning for each. To list
+   the stored cards:
 
 ```bash
 pnpm exec wrangler d1 execute elixir-edge --remote --command "SELECT id, name, elixir_cost FROM card ORDER BY id"

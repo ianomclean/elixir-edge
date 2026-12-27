@@ -175,6 +175,8 @@ export const OverviewSchema = z.strictObject({
   ...matchups,
   /** For all decks only (FR-003). */
   time: TimePatternSchema,
+  /** Every stored card that is not on the role list, in a deck or not (FR-015). */
+  unclassified: z.array(CardSchema),
 });
 
 export const CoverageSchema = z.strictObject({

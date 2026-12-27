@@ -39,6 +39,20 @@ describe("GET /api/deck-doctor", () => {
     expect(await overview()).toMatchObject({ range: null, decks: [] });
   });
 
+  it("names every stored card not on the role list, in a deck or not (FR-015)", async () => {
+    await env.DB.batch(
+      [
+        [26999999, "Newer Card"],
+        [26000000, "Knight"],
+        [26999998, "New Card"],
+      ].map((card) => env.DB.prepare("INSERT INTO card (id, name) VALUES (?, ?)").bind(...card)),
+    );
+    expect((await overview()).unclassified).toEqual([
+      { id: 26999998, name: "New Card" },
+      { id: 26999999, name: "Newer Card" },
+    ]);
+  });
+
   it("US1 AS1: counts the same cards in another order or at other levels as one deck", async () => {
     const cards = deck(1, 2);
     await storeDoctorBattles([
