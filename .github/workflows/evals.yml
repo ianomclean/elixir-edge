@@ -11,6 +11,8 @@
 #   replaced with this ref's, so a run measures the rules on the branch it is started from.
 # - Secrets: only the agent's step gets CLAUDE_CODE_OAUTH_TOKEN, and it can't run code. The grade job
 #   runs the agent's code, with no secrets and a read-only token.
+# - Protected files: a change to package.json, the lockfile, or Vitest, TypeScript or test setup
+#   files is dropped and fails the task, so the agent can't change how the hidden tests run.
 name: evals
 
 on:
@@ -175,16 +177,26 @@ jobs:
           mkdir "$RUNNER_TEMP/changes"
           git add -A
           # Agent config is this ref's, not the starting commit's, so a change to it wouldn't apply.
-          git diff --cached --binary "$START" -- . \
+          # The second group decides how the hidden tests run: dropped here, and touching one fails the
+          # task. Keep it the same as PROTECTED in .github/scripts/evals.ts (evals.test.ts checks).
+          git diff --cached --binary --no-renames "$START" -- . \
             ':(exclude,glob)**/CLAUDE.md' ':(exclude,glob)**/.claude/**' ':(exclude).specify' \
+            ':(exclude,glob)**/package.json' \
+            ':(exclude,glob)**/pnpm-lock.yaml' \
+            ':(exclude,glob)**/vite*.config.*' \
+            ':(exclude,glob)**/vitest.workspace.*' \
+            ':(exclude,glob)**/tsconfig*.json' \
+            ':(exclude,glob)apps/api/test/apply-migrations.ts' \
             > "$RUNNER_TEMP/changes/changes.patch"
+          # Every path touched, dropped ones too, for the grade job to check.
+          git diff --cached --name-only --no-renames -z "$START" > "$RUNNER_TEMP/changes/touched"
           printf '%s' "$OUTCOME" > "$RUNNER_TEMP/changes/outcome"
           git diff --cached --stat "$START"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: changes-${{ matrix.task.id }}
           path: ${{ runner.temp }}/changes
-          retention-days: 30
+          retention-days: 7
 
   grade:
     name: Grade · ${{ matrix.task.id }}
@@ -239,7 +251,7 @@ jobs:
             if [ -s "$patch" ]; then git apply "$patch"; fi
           done
           node "$eval_dir/.github/scripts/evals.ts" grade "$task" "$GITHUB_WORKSPACE" \
-            "$RUNNER_TEMP/$TASK.json" "$(cat "$RUNNER_TEMP/changes/outcome")"
+            "$RUNNER_TEMP/$TASK.json" "$RUNNER_TEMP/changes"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: result-${{ matrix.task.id }}

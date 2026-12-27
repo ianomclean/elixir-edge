@@ -37,3 +37,6 @@ expired token, not a wrong answer.
 The agent gets the starting commit with the current CLAUDE.md, `.claude/` and constitution. It can read and edit files but
 can't run commands or use the web, like the `@claude` workflow. Its job never downloads the hidden tests. This repository is
 public, so they are hidden from the agent's run, not from the world.
+
+A task fails, with the reason on its score line, if the agent touches a file that decides how the tests run: `package.json`,
+`pnpm-lock.yaml`, or a Vite, Vitest, TypeScript or test setup file. The list is `PROTECTED` in `.github/scripts/evals.ts`.
