@@ -5,6 +5,7 @@ import {
   index,
   integer,
   primaryKey,
+  real,
   sqliteTable,
   text,
   uniqueIndex,
@@ -108,6 +109,10 @@ export const ENDPOINTS = [
   "riverracelog",
   "clanrankings",
   "cards",
+  // F4: a top-player ranking, and a sampled top player's battle log. Never named "battlelog", whose
+  // replay stores battles (specs/004-deck-doctor research.md R7).
+  "polplayers",
+  "toplog",
 ] as const;
 const endpointCheck = sql.raw(ENDPOINTS.map((e) => `'${e}'`).join(", "));
 
@@ -330,11 +335,55 @@ export const clanRanking = sqliteTable(
   ],
 );
 
-/** The game's cards: ID and name only (FR-016). Never deleted, so old battles can be named. */
+/** The game's cards (F3 FR-016, F4 FR-017). Never deleted, so old battles can be named. */
 export const card = sqliteTable(
   "card",
-  { id: integer("id").primaryKey(), name: text("name").notNull() },
-  (t) => [check("card_name_check", sql`${t.name} <> ''`)],
+  {
+    id: integer("id").primaryKey(),
+    name: text("name").notNull(),
+    /** Null where the game gives none, as for Mirror. */
+    elixirCost: integer("elixir_cost"),
+  },
+  (t) => [
+    check("card_name_check", sql`${t.name} <> ''`),
+    check("card_elixir_cost_check", sql`${t.elixirCost} >= 0`),
+  ],
+);
+
+/**
+ * F4 (specs/004-deck-doctor FR-019): how many top players' logs a sample read. Batch 0 is the one
+ * complete sample; batches from 1 are of a sample still being collected. No player's tag or deck.
+ */
+export const topDeckSample = sqliteTable(
+  "top_deck_sample",
+  {
+    sampledAt: text("sampled_at").notNull(),
+    batch: integer("batch").notNull(),
+    playersRead: integer("players_read").notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.sampledAt, t.batch] }),
+    check("top_deck_sample_batch_check", sql`${t.batch} >= 0`),
+    check("top_deck_sample_players_read_check", sql`${t.playersRead} >= 0`),
+  ],
+);
+
+/** F4: sampled decks using each win condition, and their average elixir (FR-019). */
+export const topDeckWinCondition = sqliteTable(
+  "top_deck_win_condition",
+  {
+    sampledAt: text("sampled_at").notNull(),
+    batch: integer("batch").notNull(),
+    cardId: integer("card_id").notNull(),
+    decks: integer("decks").notNull(),
+    averageElixir: real("average_elixir").notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.sampledAt, t.batch, t.cardId] }),
+    check("top_deck_win_condition_batch_check", sql`${t.batch} >= 0`),
+    check("top_deck_win_condition_decks_check", sql`${t.decks} >= 1`),
+    check("top_deck_win_condition_average_elixir_check", sql`${t.averageElixir} > 0`),
+  ],
 );
 
 /** The newest official blog post (FR-017): one row, id 1. */

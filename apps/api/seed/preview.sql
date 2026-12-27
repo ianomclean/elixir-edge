@@ -37,3 +37,9 @@ INSERT OR IGNORE INTO `card` (`id`, `name`) VALUES (26000000, 'Knight'), (260000
 INSERT OR IGNORE INTO `headline` (`id`, `title`, `published_on`, `link`) VALUES (1, 'Test headline: season update', '2026-12-01', 'https://supercell.com/en/games/clashroyale/blog/');
 INSERT OR IGNORE INTO `sync_run` (`id`, `kind`, `scheduled_time`, `started_at`, `finished_at`, `outcome`, `include_profile`, `battles_fetched`, `battles_new`) VALUES (1, 'battle-sync', '2026-12-04T10:00:00.000Z', '2026-12-04T10:00:01.000Z', '2026-12-04T10:00:02.000Z', 'success', 1, 1, 1);
 INSERT OR IGNORE INTO `sync_run` (`id`, `kind`, `scheduled_time`, `started_at`, `finished_at`, `outcome`, `include_profile`) VALUES (2, 'news-sync', '2026-12-04T09:15:00.000Z', '2026-12-04T09:15:01.000Z', '2026-12-04T09:15:02.000Z', 'success', 0);
+
+-- Deck doctor (F4): the other cards of the battle above with their elixir costs, and one complete top-deck
+-- sample. F3's five cards have no cost here, as on a database that had F3 first.
+INSERT OR IGNORE INTO `card` (`id`, `name`, `elixir_cost`) VALUES (26000007, 'Witch', 5), (26000049, 'Bats', 2), (26000064, 'Firecracker', 3), (28000001, 'Arrows', 3), (26000010, 'Skeletons', 1), (26000030, 'Ice Spirit', 1), (26000038, 'Ice Golem', 2), (28000011, 'The Log', 2);
+INSERT OR IGNORE INTO `top_deck_sample` (`sampled_at`, `batch`, `players_read`) VALUES ('2026-12-04T07:15:00.000Z', 0, 141);
+INSERT OR IGNORE INTO `top_deck_win_condition` (`sampled_at`, `batch`, `card_id`, `decks`, `average_elixir`) VALUES ('2026-12-04T07:15:00.000Z', 0, 26000021, 12, 3.1);

@@ -14,7 +14,13 @@ import { runMemberBattleSync } from "./ingest/member-battle-sync";
 import { runNewsSync } from "./ingest/news-sync";
 import { runRaceLogSync } from "./ingest/race-log-sync";
 import { runRiverRaceSync } from "./ingest/river-race-sync";
-import { withHealthcheck } from "./monitoring/healthchecks";
+import {
+  runTopDeckBatch,
+  runTopDeckFinish,
+  runTopDeckSample,
+  TOP_DECK_BATCH_SIZE,
+} from "./ingest/top-deck-sample";
+import { withHealthcheck, type Signals } from "./monitoring/healthchecks";
 import { isWarPeriod } from "./today/war-day";
 
 const ScheduledTime = z.iso.datetime();
@@ -42,6 +48,19 @@ export const JobMessageSchema = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("clan-ranking-sync"), scheduledTime: ScheduledTime }),
   z.strictObject({ kind: z.literal("card-list-sync"), scheduledTime: ScheduledTime }),
   z.strictObject({ kind: z.literal("news-sync"), scheduledTime: ScheduledTime }),
+  z.strictObject({ kind: z.literal("top-deck-sample"), scheduledTime: ScheduledTime }),
+  z.strictObject({
+    kind: z.literal("top-deck-batch"),
+    scheduledTime: ScheduledTime,
+    batch: z.int().min(1),
+    tags: z.array(Tag).min(1).max(TOP_DECK_BATCH_SIZE),
+  }),
+  z.strictObject({
+    kind: z.literal("top-deck-finish"),
+    scheduledTime: ScheduledTime,
+    batches: z.int().min(1),
+    players: z.int().min(1),
+  }),
 ]);
 
 /** The profile is fetched on every second run: at minutes 0 and 30 (UTC). */
@@ -110,6 +129,10 @@ export function planJobs(scheduledTime: number, state: ScheduleState): PlannedJo
   if (time.getUTCHours() % 6 === 3 && minute === 15) {
     jobs.push({ message: { kind: "news-sync", scheduledTime: iso } });
   }
+  // F4 (specs/004-deck-doctor research.md R7): the run sends its own batches.
+  if (time.getUTCHours() === 7 && minute === 15) {
+    jobs.push({ message: { kind: "top-deck-sample", scheduledTime: iso } });
+  }
   if (needsMembers(time)) {
     for (let i = 0; i * MEMBER_BATTLE_JOB_SIZE < state.members.length; i++) {
       const tags = state.members.slice(
@@ -163,7 +186,7 @@ export async function scheduleJobs(controller: ScheduledController, env: Env): P
   }
 }
 
-/** Each kind's run and its health-check URL (F2 FR-016, F3 FR-019). */
+/** Each kind's run and its health-check URL (F2 FR-016, F3 FR-019, F4 FR-022). */
 function runner(
   message: JobMessage,
   env: Env,
@@ -171,7 +194,7 @@ function runner(
   url: string | undefined;
   run: () => Promise<unknown>;
   /** Default: both. */
-  signals?: "success" | "success_and_failure";
+  signals?: Signals;
 } {
   switch (message.kind) {
     case "battle-sync":
@@ -195,6 +218,17 @@ function runner(
       return { url: env.HC_RACE_LOG_SYNC_URL, run: () => runRaceLogSync(env, message) };
     case "river-race-sync":
       return { url: env.HC_RIVER_RACE_SYNC_URL, run: () => runRiverRaceSync(env, message) };
+    case "top-deck-sample":
+      // Success is the finish's to report: it knows whether the sample is complete.
+      return {
+        url: env.HC_TOP_DECK_SAMPLE_URL,
+        run: () => runTopDeckSample(env, message),
+        signals: "failure",
+      };
+    case "top-deck-batch":
+      return { url: undefined, run: () => runTopDeckBatch(env, message) };
+    case "top-deck-finish":
+      return { url: env.HC_TOP_DECK_SAMPLE_URL, run: () => runTopDeckFinish(env, message) };
   }
 }
 

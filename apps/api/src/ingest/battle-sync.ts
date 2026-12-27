@@ -31,7 +31,9 @@ export type SyncErrorKind =
   /** F3: the official blog page could not be read. */
   | "news_error"
   /** F3: nothing on the blog page passed validation, for example after a layout change. */
-  | "no_headline";
+  | "no_headline"
+  /** F4: under 90% of the top players' logs were read, or no player was ranked. */
+  | "incomplete_sample";
 
 /** What a failure report may carry: never a body, URL, key or tag (FR-013). */
 export interface SyncErrorDetail {

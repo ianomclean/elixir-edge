@@ -20,6 +20,7 @@ import {
   ClanRankingsSchema,
   ClanSchema,
   CurrentRiverRaceSchema,
+  PathOfLegendPlayersSchema,
   PlayerSchema,
   RiverRaceLogSchema,
   type BattleLog,
@@ -152,6 +153,12 @@ async function storeResponse(
       await storeRanking(db, row.tag, result.data, row.fetched_at, deps.now());
       return none;
     }
+    // F4 (specs/004-deck-doctor research.md R7): validated only. Their sample is over, a newer one
+    // may be stored, and a top player's battles are never stored (FR-020, FR-024).
+    case "polplayers":
+      return validateRaw(PathOfLegendPlayersSchema, raw).ok ? none : null;
+    case "toplog":
+      return validateRaw(BattleLogSchema, raw).ok ? none : null;
   }
 }
 
