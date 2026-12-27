@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, symlinkSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, it } from "node:test";
 import {
@@ -103,6 +104,17 @@ describe("changes to protected files", () => {
       passed: false,
       reason: 'the agent changed protected files: "package.json"',
     });
+  });
+
+  it("include any symbolic link", () => {
+    const workspace = mkdtempSync(join(tmpdir(), "evals-"));
+    try {
+      symlinkSync(tmpdir(), join(workspace, "linked"));
+      const result = grade(join(ROOT, "01-badge-rule"), workspace, ["linked"]);
+      assert.deepEqual(result, { passed: false, reason: "the agent added a symbolic link" });
+    } finally {
+      rmSync(workspace, { recursive: true });
+    }
   });
 
   it("are dropped from the patch by evals.yml, from the same list", () => {

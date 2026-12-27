@@ -12,6 +12,7 @@ import {
   appendFileSync,
   cpSync,
   existsSync,
+  lstatSync,
   mkdirSync,
   readdirSync,
   readFileSync,
@@ -138,6 +139,10 @@ export function grade(
   const task = readTask(taskDir);
   const rejected = rejection(touched);
   if (rejected !== null) return { passed: false, reason: rejected };
+  // Copying the hidden tests in must not follow a link out of the workspace.
+  const isLink = (path: string) =>
+    lstatSync(join(workspace, path), { throwIfNoEntry: false })?.isSymbolicLink() === true;
+  if (touched.some(isLink)) return { passed: false, reason: "the agent added a symbolic link" };
   // Vitest skips a missing file when others match, so a deleted suite would look like a pass.
   const missing = task.suites.filter((path) => !existsSync(join(workspace, path)));
   if (missing.length > 0) {

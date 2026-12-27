@@ -140,6 +140,8 @@ jobs:
           git add -A
           git -c user.name=evals -c user.email=evals@localhost commit -q --allow-empty -m "Starting state"
           echo "start=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          # The agent's changes are saved with this copy, whatever happens to the workspace's .git.
+          cp -R .git "$RUNNER_TEMP/clean-git"
           delimiter="prompt-$(openssl rand -hex 16)"
           {
             echo "prompt<<$delimiter"
@@ -161,19 +163,26 @@ jobs:
             This is a direct request from the owner, so there is no task issue. Change the files in
             the working tree and stop there: don't commit, push or open a pull request. You can't
             run commands here; the checks run on your changes afterwards.
-          # The same edit tools as claude.yml, and like it no installs, test runs or web access.
+          # Like claude.yml, no installs, test runs or web access. acceptEdits allows edits inside the
+          # workspace only: an Edit or Write allow rule would allow them anywhere on the runner. An
+          # Edit deny rule covers every tool that writes files.
           claude_args: >-
             --max-turns 50
             --permission-mode acceptEdits
-            --allowedTools "Read,Glob,Grep,Edit,Write,MultiEdit"
-            --disallowedTools "Bash,WebFetch,WebSearch,NotebookEdit,${{ steps.setup.outputs.deny }}"
+            --allowedTools "Read,Glob,Grep"
+            --disallowedTools "Bash,WebFetch,WebSearch,NotebookEdit,Edit(**/.git/**),${{ steps.setup.outputs.deny }}"
             ${{ needs.prepare.outputs.model_args }}
       - name: Save the agent's changes
         env:
           START: ${{ steps.setup.outputs.start }}
           OUTCOME: ${{ steps.claude.outcome }}
+          # No git config the agent could have written: it can make git run commands.
+          GIT_CONFIG_GLOBAL: /dev/null
+          GIT_CONFIG_NOSYSTEM: "1"
         run: |
           set -euo pipefail
+          find . -name .git -prune -exec rm -rf {} +
+          export GIT_DIR="$RUNNER_TEMP/clean-git" GIT_WORK_TREE="$GITHUB_WORKSPACE"
           mkdir "$RUNNER_TEMP/changes"
           git add -A
           # Agent config is this ref's, not the starting commit's, so a change to it wouldn't apply.
