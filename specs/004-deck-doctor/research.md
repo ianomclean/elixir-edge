@@ -52,7 +52,7 @@ Phase 0 of [plan.md](./plan.md).
 - **Drafting rules**, for the owner to approve:
   - _Hits air_: troops and buildings that attack flying troops. Spells are left out: they have their own two items, and
     almost every deck would pass on spells alone, so the check would say nothing.
-  - _Win condition_: cards that go for towers: those that attack only buildings (except Ice Golem, a support card), and Goblin Barrel,
+  - _Win condition_: cards that go for towers: those that attack only buildings (except Ice Golem, Rune Giant and Suspicious Bush, which decks aren't built around), and Goblin Barrel,
     Graveyard, Miner, X-Bow, Mortar, Goblin Drill and Three Musketeers.
   - _Small spell_: up to 3 elixir, and its damage kills Skeletons and Bats (81 hitpoints at level 11).
   - _Big spell_: 4 or more elixir, and its damage kills a Musketeer or Wizard, or finishes a low tower.

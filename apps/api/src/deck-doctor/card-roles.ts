@@ -4,8 +4,9 @@
 // (FR-015), no gap is reported in a deck holding it, and the owner is warned daily until it is added.
 //
 // The rules the list was drafted by:
-// - winCondition: goes for towers: cards that attack only buildings (except Ice Golem, a support
-//   card), and Goblin Barrel, Graveyard, Miner, X-Bow, Mortar, Goblin Drill and Three Musketeers.
+// - winCondition: goes for towers: cards that attack only buildings (except Ice Golem, Rune Giant
+//   and Suspicious Bush, which decks aren't built around), and Goblin Barrel, Graveyard,
+//   Miner, X-Bow, Mortar, Goblin Drill and Three Musketeers.
 // - hitsAir: it, or what it carries or keeps spawning, attacks flying troops. Spells are left out:
 //   they have their own two checks.
 // - flies: only cards that hit air can stop it.
@@ -112,10 +113,10 @@ export const CARD_ROLES: ReadonlyMap<number, ListedCard> = new Map([
   [26000095, card("Goblin Demolisher")],
   // Its arms hit ground only; its rocket hits air too.
   [26000096, card("Goblin Machine", "hitsAir")],
-  [26000097, card("Suspicious Bush", "winCondition")],
+  [26000097, card("Suspicious Bush")],
   // The Monster attacks only buildings; the Doctor hits air.
   [26000099, card("Goblinstein", "winCondition", "hitsAir")],
-  [26000101, card("Rune Giant", "winCondition")],
+  [26000101, card("Rune Giant")],
   [26000102, card("Berserker")],
   [26000103, card("Boss Bandit")],
   [26000106, card("Ronin", "tankKiller")],
