@@ -6,6 +6,7 @@ import {
   EvidenceSchema,
   LadderSchema,
   OverviewSchema,
+  WarSchema,
 } from "../src/deck-doctor/contract.ts";
 import { TodaySchema } from "../src/today/contract.ts";
 import { openApiDocument } from "./openapi-document.ts";
@@ -15,6 +16,7 @@ const document = openApiDocument({
   today: TodaySchema,
   overview: OverviewSchema,
   ladder: LadderSchema,
+  war: WarSchema,
   deckView: DeckViewSchema,
   evidence: EvidenceSchema,
 });

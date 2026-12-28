@@ -8,6 +8,8 @@ import { parseBattles, type Battles } from "./records";
 import type { OwnedCard } from "./swap";
 import type { TopRate } from "./swaps";
 import type { BattleCard } from "./deck-figures";
+import type { WarBattle } from "./war-decks";
+import { WEEK_MS, type RaceSnapshot } from "./war-week";
 import type { StoredCard, StoredCards, TopDeckSample, TopRates } from "./views";
 
 export type DoctorEnv = Pick<Env, "DB" | "CR_PLAYER_TAG">;
@@ -147,4 +149,34 @@ export async function loadBattleCards(
       Cards.parse(JSON.parse(cards)).toSorted((a, b) => a.position - b.position),
     ]),
   );
+}
+
+/** The configured clan's race snapshots of the last 7 days, oldest first. */
+export async function loadRaceSnapshots(
+  env: Pick<Env, "DB" | "CR_CLAN_TAG">,
+  now: Date,
+): Promise<RaceSnapshot[]> {
+  const { results } = await env.DB.prepare(
+    `SELECT taken_at AS takenAt, period_index AS periodIndex, period_type AS periodType
+     FROM race_snapshot WHERE clan_tag = ? AND taken_at >= ? ORDER BY taken_at`,
+  )
+    .bind(normaliseTag(env.CR_CLAN_TAG), new Date(now.getTime() - WEEK_MS).toISOString())
+    .all<RaceSnapshot>();
+  return results;
+}
+
+/** The owner's war battles from a time on, with their cards: duels and boat battles too. */
+export async function loadWarBattles(env: DoctorEnv, since: string): Promise<WarBattle[]> {
+  const { results } = await env.DB.prepare(
+    `SELECT b.battle_time AS time, b.type, me.rowid AS row FROM battle b
+     CROSS JOIN battle_player me ON me.battle_id = b.battle_id AND me.role = 'owner' AND me.tag = ?
+     WHERE b.battle_time >= ? AND b.mode_class = 'war'`,
+  )
+    .bind(normaliseTag(env.CR_PLAYER_TAG), since)
+    .all<{ time: string; type: string; row: number }>();
+  const cards = await loadBattleCards(
+    env.DB,
+    results.map((r) => r.row),
+  );
+  return results.map(({ time, type, row }) => ({ time, type, cards: cards.get(row) ?? [] }));
 }

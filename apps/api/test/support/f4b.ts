@@ -1,7 +1,13 @@
 // Helpers for F4b's route tests: synthetic decks of real card IDs, and the two tabs' responses.
 import { createExecutionContext } from "cloudflare:test";
 import { env } from "cloudflare:workers";
-import { LadderSchema, type Card, type Ladder } from "../../src/deck-doctor/contract";
+import {
+  LadderSchema,
+  WarSchema,
+  type Card,
+  type Ladder,
+  type War,
+} from "../../src/deck-doctor/contract";
 import type { Env } from "../../src/env";
 import worker from "../../src/index";
 import { STORED } from "./doctor-deck";
@@ -18,6 +24,8 @@ export async function getLadderDeck() {
   if (!deck) throw new Error("no Ladder deck");
   return deck;
 }
+
+export const getWar = async (): Promise<War> => WarSchema.parse(await getDoctor("/war"));
 
 export const namesOf = (cards: readonly Pick<Card, "name">[]) => cards.map((c) => c.name);
 

@@ -31,6 +31,13 @@ export interface Collection {
 /** A stored card's elixir cost, or null. */
 export const costIn = (cards: StoredCards) => (id: number) => cards.get(id)?.elixirCost ?? null;
 
+/** The ID of the card a deck is named after (FR-008). */
+export const namedAfter = (played: readonly BattleCard[], cards: StoredCards) =>
+  winConditionOf(
+    played.map((c) => c.id),
+    costIn(cards),
+  );
+
 /** Everything the owner's levels can be compared on: their collection and the cards they played. */
 export const topLevelFor = ({ owned }: Collection, ...played: (readonly BattleCard[])[]) =>
   topLevelOf(owned, ...played);
@@ -65,10 +72,7 @@ export function deckFigures(
 ): DeckFigures {
   const { cards } = collection;
   const shown = levelled(collection, played, topLevel);
-  const named = winConditionOf(
-    played.map((c) => c.id),
-    costIn(cards),
-  );
+  const named = namedAfter(played, cards);
   const rate = winRate(battles);
   return {
     deck,

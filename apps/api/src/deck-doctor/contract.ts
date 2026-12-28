@@ -403,6 +403,32 @@ export const LadderSchema = z.strictObject({
     .nullable(),
 });
 
+/** GET /api/deck-doctor/war: the War decks tab. Every claim is in mode `war` and of its own deck. */
+export const WarSchema = z.strictObject({
+  generatedAt: z.iso.datetime(),
+  /** The war week the decks are from: last week's show until this one has a deck (FR-020). */
+  week: z.enum(["this", "last"]),
+  /** By number, from 1. Empty when neither week has a deck. */
+  decks: z
+    .array(
+      z.strictObject({
+        number: z.int().min(1).max(4),
+        ...deckFigures,
+        /** Null on a day with no war battles: a training day, or no race. */
+        playedToday: z.boolean().nullable(),
+        swaps: IdeasSchema,
+      }),
+    )
+    .max(4),
+  /** Each card in two or more of the decks, and their numbers (FR-023). */
+  shared: z.array(
+    z.strictObject({ card: ShownCardSchema, decks: z.array(z.int().min(1).max(4)).min(2) }),
+  ),
+  differentCards: z.int().min(0).max(32),
+  /** The number of the deck to open with (FR-024). */
+  selected: z.int().min(1).max(4),
+});
+
 /** One page of the battles behind a claim (FR-023). */
 export const EvidenceSchema = z.strictObject({
   claim,
@@ -451,6 +477,8 @@ export type LevelledCard = z.infer<typeof LevelledCardSchema>;
 export type Ladder = z.infer<typeof LadderSchema>;
 export type Ideas = z.infer<typeof IdeasSchema>;
 export type LadderView = NonNullable<Ladder["deck"]>;
+export type War = z.infer<typeof WarSchema>;
+export type WarDeckView = War["decks"][number];
 export type Beats = z.infer<typeof BeatsSchema>;
 export type Chip = z.infer<typeof ChipSchema>;
 export type TrendPoint = LadderView["trend"][number];

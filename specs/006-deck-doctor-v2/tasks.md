@@ -73,7 +73,7 @@ means `apps/web/`.
 **Independent Test**: Load the tab over hand-made war weeks.
 
 - [x] T016 [US3] Work out the war week in `api/src/deck-doctor/war-week.ts` and its decks in `war-decks.ts` (research R3 to R5). Test first: `api/test/deck-doctor/war-week.test.ts` and `war-decks.test.ts`: index and no index, a passed day end, duels cut by round against the fixtures, boats, edited decks, numbering, shared cards, which is selected (US3 AS 1–6, 10, 11; FR-020 to FR-024)
-- [ ] T017 [US3] Add `GET /api/deck-doctor/war` in `api/src/deck-doctor/war-view.ts` and to `api/openapi.json` and `docs/architecture/README.md`. Test first: `api/test/deck-doctor/war-view.test.ts`: this week and last, played today, training day, too few, a card in that is in no other deck, no war battles, 403 without a token (US3 AS 1–11; FR-020 to FR-024, FR-032, FR-035; SC-003)
+- [x] T017 [US3] Add `GET /api/deck-doctor/war` in `api/src/deck-doctor/war-view.ts` and to `api/openapi.json` and `docs/architecture/README.md`. Test first: `api/test/deck-doctor/war-view.test.ts`: this week and last, played today, training day, too few, a card in that is in no other deck, no war battles, 403 without a token (US3 AS 1–11; FR-020 to FR-024, FR-032, FR-035; SC-003)
 - [ ] T018 [US3] Show them in `web/src/components/deck-doctor/WarTab.tsx`. Test first: `web/src/components/deck-doctor/war.test.tsx`: banner, week, played today in words, one selected, tapping another, the copy button with and without a swap (US3 AS 1–3, 6, 8–12; FR-020 to FR-024)
 
 ## Phase 7: User Story 4 - See my day at a glance (Priority: P2)

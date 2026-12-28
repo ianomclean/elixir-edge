@@ -6,6 +6,7 @@ import {
   EvidenceSchema,
   LadderSchema,
   OverviewSchema,
+  WarSchema,
 } from "../../src/deck-doctor/contract";
 import { TodaySchema } from "../../src/today/contract";
 
@@ -16,6 +17,7 @@ describe("apps/api/openapi.json", () => {
         today: TodaySchema,
         overview: OverviewSchema,
         ladder: LadderSchema,
+        war: WarSchema,
         deckView: DeckViewSchema,
         evidence: EvidenceSchema,
       }),
@@ -37,6 +39,8 @@ describe("apps/api/openapi.json", () => {
     expect(schema.required).toEqual(Object.keys(OverviewSchema.shape));
     const ladder = committed.paths["/api/deck-doctor/ladder"].get;
     expect(Object.keys(ladder.responses)).toEqual(["200", "403"]);
+    const war = committed.paths["/api/deck-doctor/war"].get;
+    expect(Object.keys(war.responses)).toEqual(["200", "403"]);
     const deck = committed.paths["/api/deck-doctor/decks/{deck}"].get;
     expect(Object.keys(deck.responses)).toEqual(["200", "403", "404"]);
     const battles = committed.paths["/api/deck-doctor/battles"].get;

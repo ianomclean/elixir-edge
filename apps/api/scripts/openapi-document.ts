@@ -6,6 +6,7 @@ export interface Contracts {
   today: z.ZodType;
   overview: z.ZodType;
   ladder: z.ZodType;
+  war: z.ZodType;
   deckView: z.ZodType;
   evidence: z.ZodType;
 }
@@ -21,7 +22,7 @@ const query = (name: string, type: "string" | "integer", required = false) => ({
 });
 const forbidden = { "403": { description: "No valid Access token" } };
 
-export function openApiDocument({ today, overview, ladder, deckView, evidence }: Contracts) {
+export function openApiDocument({ today, overview, ladder, war, deckView, evidence }: Contracts) {
   return {
     openapi: "3.0.3",
     info: { title: "Elixir Edge API", version: "0.1.0" },
@@ -56,6 +57,17 @@ export function openApiDocument({ today, overview, ladder, deckView, evidence }:
           description: "Needs a Cloudflare Access token.",
           responses: {
             "200": { description: "The Ladder deck tab", content: json(ladder) },
+            ...forbidden,
+          },
+        },
+      },
+      "/api/deck-doctor/war": {
+        get: {
+          operationId: "getDeckDoctorWar",
+          summary: "The owner's war decks of this week or last, and what to change in them",
+          description: "Needs a Cloudflare Access token.",
+          responses: {
+            "200": { description: "The War decks tab", content: json(war) },
             ...forbidden,
           },
         },
