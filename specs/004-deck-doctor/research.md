@@ -58,6 +58,8 @@ Phase 0 of [plan.md](./plan.md).
   - _Big spell_: 4 or more elixir, and its damage kills a Musketeer or Wizard, or finishes a low tower.
   - _Neither_: spells that do no damage; and Rage and Freeze, by name, because their damage is incidental.
   - _Tank killer_: high damage to one target, or a cheap swarm that surrounds it.
+  - _Swarm_ (added for `specs/006-deck-doctor-v2` FR-015): deploys 3 or more units at once, and one small spell
+    kills every one of them at equal level. Spawners and buildings are not swarms.
 
 - **Goblins are not in the small-spell test.** Zap and Giant Snowball leave a Goblin (202 hitpoints) alive, so asking for
   that kill would leave out standard small spells.
@@ -85,6 +87,26 @@ Phase 0 of [plan.md](./plan.md).
   | Fireball         | 688    | big   | Kills neither; finishes a low tower (207 to it)    |
 
   Bats fly, so no ground-only spell can kill them. Those three are judged by their damage alone.
+
+- **Swarm check at level 11** (December 2026). Every card that deploys 3 or more units, against the small spells above. Arrows does
+  the most to each unit: 366, in three volleys of 122. Hitpoints are from `cr-api-data` (October 2023), except Guards:
+
+  | Card                                | Hitpoints of its toughest unit | Swarm                     |
+  | ----------------------------------- | ------------------------------ | ------------------------- |
+  | Skeletons, Skeleton Army, Bats      | 81                             | yes                       |
+  | Spear Goblins                       | 133                            | yes                       |
+  | Goblins, Goblin Gang, Goblin Barrel | 202                            | yes                       |
+  | Minions, Minion Horde               | 230                            | yes                       |
+  | Guards                              | 81, under a shield of 256      | no: the shield saves them |
+  | Royal Recruits                      | 532, under a shield            | no                        |
+  | Zappies                             | 530 or more                    | no                        |
+  | Barbarians                          | 670                            | no                        |
+  | Three Musketeers                    | 720 or more                    | no                        |
+  | Royal Hogs                          | 837 or more                    | no                        |
+  | Rascals                             | 1,940, the boy                 | no                        |
+
+  A shield takes the whole of the hit that breaks it. Supercell raised Guards' by 7% in January 2024 so that it withstands two
+  Arrows volleys; the third breaks it and leaves the Guard alive. No card released since October 2023 deploys 3 or more units.
 
 ## R6. Suggestions (FR-013, FR-016)
 

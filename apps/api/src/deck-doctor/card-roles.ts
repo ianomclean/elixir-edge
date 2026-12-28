@@ -19,9 +19,19 @@
 //   damage, or a troop's hitpoints.
 // - building: stays where it is placed.
 // - tankKiller: high damage to one target, or a cheap swarm that surrounds it.
+// - swarm: it deploys 3 or more units at once, and one small spell kills every one of them at equal
+//   level. A shield takes the whole of the hit that breaks it, so Guards live. Spawners and buildings
+//   are not swarms (specs/006-deck-doctor-v2 FR-015).
 
 export type CardRole =
-  "winCondition" | "hitsAir" | "flies" | "smallSpell" | "bigSpell" | "building" | "tankKiller";
+  | "winCondition"
+  | "hitsAir"
+  | "flies"
+  | "smallSpell"
+  | "bigSpell"
+  | "building"
+  | "tankKiller"
+  | "swarm";
 
 export interface ListedCard {
   name: string;
@@ -34,27 +44,27 @@ const card = (name: string, ...roles: CardRole[]): ListedCard => ({ name, roles 
 export const CARD_ROLES: ReadonlyMap<number, ListedCard> = new Map([
   [26000000, card("Knight")],
   [26000001, card("Archers", "hitsAir")],
-  [26000002, card("Goblins")],
+  [26000002, card("Goblins", "swarm")],
   [26000003, card("Giant", "winCondition")],
   [26000004, card("P.E.K.K.A", "tankKiller")],
-  [26000005, card("Minions", "hitsAir", "flies")],
+  [26000005, card("Minions", "hitsAir", "flies", "swarm")],
   [26000006, card("Balloon", "winCondition", "flies")],
   [26000007, card("Witch", "hitsAir")],
   [26000008, card("Barbarians", "tankKiller")],
   [26000009, card("Golem", "winCondition")],
-  [26000010, card("Skeletons")],
+  [26000010, card("Skeletons", "swarm")],
   [26000011, card("Valkyrie")],
-  [26000012, card("Skeleton Army", "tankKiller")],
+  [26000012, card("Skeleton Army", "tankKiller", "swarm")],
   [26000013, card("Bomber")],
   [26000014, card("Musketeer", "hitsAir")],
   [26000015, card("Baby Dragon", "hitsAir", "flies")],
   [26000016, card("Prince", "tankKiller")],
   [26000017, card("Wizard", "hitsAir")],
   [26000018, card("Mini P.E.K.K.A", "tankKiller")],
-  [26000019, card("Spear Goblins", "hitsAir")],
+  [26000019, card("Spear Goblins", "hitsAir", "swarm")],
   [26000020, card("Giant Skeleton")],
   [26000021, card("Hog Rider", "winCondition")],
-  [26000022, card("Minion Horde", "hitsAir", "flies", "tankKiller")],
+  [26000022, card("Minion Horde", "hitsAir", "flies", "tankKiller", "swarm")],
   [26000023, card("Ice Wizard", "hitsAir")],
   [26000024, card("Royal Giant", "winCondition")],
   [26000025, card("Guards")],
@@ -73,7 +83,7 @@ export const CARD_ROLES: ReadonlyMap<number, ListedCard> = new Map([
   [26000038, card("Ice Golem")],
   [26000039, card("Mega Minion", "hitsAir", "flies")],
   [26000040, card("Dart Goblin", "hitsAir")],
-  [26000041, card("Goblin Gang", "hitsAir")],
+  [26000041, card("Goblin Gang", "hitsAir", "swarm")],
   [26000042, card("Electro Wizard", "hitsAir")],
   [26000043, card("Elite Barbarians", "tankKiller")],
   [26000044, card("Hunter", "hitsAir", "tankKiller")],
@@ -81,7 +91,7 @@ export const CARD_ROLES: ReadonlyMap<number, ListedCard> = new Map([
   [26000046, card("Bandit")],
   [26000047, card("Royal Recruits")],
   [26000048, card("Night Witch", "hitsAir")],
-  [26000049, card("Bats", "hitsAir", "flies")],
+  [26000049, card("Bats", "hitsAir", "flies", "swarm")],
   [26000050, card("Royal Ghost")],
   [26000051, card("Ram Rider", "winCondition", "hitsAir")],
   [26000052, card("Zappies", "hitsAir")],
@@ -139,7 +149,7 @@ export const CARD_ROLES: ReadonlyMap<number, ListedCard> = new Map([
   [28000001, card("Arrows", "smallSpell")],
   [28000002, card("Rage")],
   [28000003, card("Rocket", "bigSpell")],
-  [28000004, card("Goblin Barrel", "winCondition")],
+  [28000004, card("Goblin Barrel", "winCondition", "swarm")],
   [28000005, card("Freeze")],
   [28000006, card("Mirror")],
   [28000007, card("Lightning", "bigSpell")],

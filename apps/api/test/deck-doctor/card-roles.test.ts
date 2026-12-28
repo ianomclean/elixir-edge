@@ -80,6 +80,42 @@ describe("the card-role list (FR-014)", () => {
     }
   });
 
+  // The hitpoints behind each are in specs/004-deck-doctor/research.md R5.
+  it("calls a card a swarm when it deploys 3 or more units and a small spell kills them all (F4b FR-015)", () => {
+    const swarms = [...CARD_ROLES.values()].filter(({ roles }) => roles.includes("swarm"));
+    expect(swarms.map((c) => c.name).toSorted()).toEqual([
+      "Bats",
+      "Goblin Barrel",
+      "Goblin Gang",
+      "Goblins",
+      "Minion Horde",
+      "Minions",
+      "Skeleton Army",
+      "Skeletons",
+      "Spear Goblins",
+    ]);
+  });
+
+  it.each([
+    [
+      "units no small spell kills",
+      [
+        "Barbarians",
+        "Guards",
+        "Rascals",
+        "Royal Hogs",
+        "Royal Recruits",
+        "Three Musketeers",
+        "Zappies",
+      ],
+    ],
+    ["spawners", ["Furnace", "Graveyard", "Night Witch", "Witch"]],
+    ["buildings", ["Barbarian Hut", "Goblin Drill", "Goblin Hut", "Tombstone"]],
+    ["1 or 2 units", ["Archers", "Goblinstein", "Skeleton Barrel", "Wall Breakers"]],
+  ])("calls no card a swarm for %s (F4b FR-015)", (_, names) => {
+    for (const name of names) expect(byName(name).roles, name).not.toContain("swarm");
+  });
+
   it("makes only buildings buildings, and only troops fly", () => {
     // Spirit Empress is a troop with a spell's ID.
     const troops = [28000025];
