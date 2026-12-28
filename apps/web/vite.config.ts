@@ -28,8 +28,8 @@ export default defineConfig({
         name: "Elixir Edge",
         short_name: "Elixir Edge",
         description: "A private companion app for your games and your clan.",
-        theme_color: "#2b1055",
-        background_color: "#2b1055",
+        theme_color: "#0b1530",
+        background_color: "#0b1530",
         display: "standalone",
         start_url: "/",
         icons: [
@@ -64,5 +64,6 @@ export default defineConfig({
       },
     },
   },
-  test: { environment: "jsdom" },
+  // css: theme.test.ts reads index.css as text; without this Vitest gives it an empty file.
+  test: { environment: "jsdom", css: true },
 });

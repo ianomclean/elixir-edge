@@ -1,16 +1,37 @@
 @import "tailwindcss";
+@import "@fontsource/luckiest-guy/latin-400.css";
 
+/* The look of specs/006-deck-doctor-v2 FR-001. theme.test.ts checks the contrast of every text colour. */
 @theme {
-  --color-background: oklch(0.2 0.08 295);
-  --color-foreground: oklch(0.97 0.01 295);
-  --color-card: oklch(0.26 0.09 295);
-  --color-card-foreground: oklch(0.97 0.01 295);
-  --color-muted-foreground: oklch(0.8 0.04 295);
-  --color-border: oklch(0.38 0.08 295);
-  --color-primary: oklch(0.67 0.26 320);
-  --radius-xl: 0.75rem;
+  --color-background: #0b1530;
+  --color-card: #16264a;
+  /* Darker, inside panels: figure tiles, battle rows and bar tracks. */
+  --color-inset: #0f1c3c;
+  --color-foreground: #f4f7ff;
+  --color-card-foreground: #f4f7ff;
+  --color-muted-foreground: #b4c0dc;
+  --color-border: #34487a;
+  --color-gold: #f5b83d;
+  --color-win: #4c8dff;
+  --color-loss: #ff7a45;
+  /* Lighter tints, for text: the plain colours are too dark to read when small. */
+  --color-win-text: #8db5ff;
+  --color-loss-text: #ffa27d;
+  /* Met, put in, and up. */
+  --color-good: #7ed0a0;
+  --color-elixir: #d33fd6;
+  /* Text on gold, blue, orange and magenta. */
+  --color-ink: #0b1530;
+  --radius-xl: 1rem;
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Luckiest Guy", "Inter", ui-sans-serif, system-ui, sans-serif;
 }
 
 body {
-  @apply bg-background text-foreground antialiased;
+  @apply bg-background text-foreground font-sans antialiased;
+}
+
+:focus-visible {
+  outline: 3px solid var(--color-gold);
+  outline-offset: 2px;
 }

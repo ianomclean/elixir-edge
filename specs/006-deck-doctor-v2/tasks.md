@@ -24,7 +24,7 @@ means `apps/web/`.
 
 ## Phase 1: Setup (Shared Infrastructure)
 
-- [ ] T001 [P] Set the look in `web/src/index.css` (colours of FR-001 and research R10, 16-pixel panels), add the display font as `@fontsource/luckiest-guy`, and match the theme colour in `web/index.html` and `web/vite.config.ts` (research R9). Test first: `web/src/theme.test.ts`: every text colour has at least 4.5 to 1 on every background it is used on, the spec's colours are exact, no font or picture address of another site (FR-001; SC-007)
+- [x] T001 [P] Set the look in `web/src/index.css` (colours of FR-001 and research R10, 16-pixel panels), add the display font as `@fontsource/luckiest-guy`, and match the theme colour in `web/index.html` and `web/vite.config.ts` (research R9). Test first: `web/src/theme.test.ts`: every text colour has at least 4.5 to 1 on every background it is used on, the spec's colours are exact, no font or picture address of another site (FR-001; SC-007)
 
 ## Phase 2: Foundational (Blocking Prerequisites)
 
