@@ -31,6 +31,7 @@ import { deckCards, type Battles, type CountedBattle, type PlayedBattle } from "
 import { MIN_ARCHETYPE_BATTLES, MIN_CARD_BATTLES, tooFew } from "./samples";
 import { suggest } from "./suggestions";
 import type { OwnedCard } from "./swap";
+import type { TopRate } from "./swaps";
 import { findTimePattern } from "./time-pattern";
 import { SAMPLE_FRESH_MS, type WinConditionCount } from "./top-decks";
 
@@ -47,6 +48,9 @@ export interface TopDeckSample {
   sampledAt: string;
   counts: readonly WinConditionCount[];
 }
+
+/** For each win condition, the rate of each card in top players' decks with it (F4b FR-038). */
+export type TopRates = ReadonlyMap<number, ReadonlyMap<number, TopRate>>;
 
 /** What one deck's view is worked out from. */
 export interface DoctorData {
@@ -223,6 +227,13 @@ function coverageOf(battles: number, cards: StoredCards, deck: readonly number[]
   };
 }
 
+/** When the sample was taken, and whether that is over 48 hours ago (FR-021). */
+export const sampleAge = (sample: TopDeckSample | null, now: Date) =>
+  sample && {
+    sampledAt: sample.sampledAt,
+    outOfDate: isStale(sample.sampledAt, now, SAMPLE_FRESH_MS),
+  };
+
 export function elixirComparison(
   battles: number,
   { cards, sample, now }: Pick<DoctorData, "cards" | "sample" | "now">,
@@ -232,10 +243,7 @@ export function elixirComparison(
     ...elixirOf(cards, deck),
     battles,
     claim: "battles",
-    sample: sample && {
-      sampledAt: sample.sampledAt,
-      outOfDate: isStale(sample.sampledAt, now, SAMPLE_FRESH_MS),
-    },
+    sample: sampleAge(sample, now),
     topPlayers: deck
       .filter(({ id }) => hasRole(id, "winCondition"))
       .map(({ id }) => {

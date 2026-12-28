@@ -1,14 +1,21 @@
 // The Ladder deck tab (specs/006-deck-doctor-v2 US1, contracts/deck-doctor-api.md). Pure.
 import type { Beats, Chip, Ladder, TrendPoint } from "./contract";
 import { deckChips, unclassified } from "./coverage";
-import { deckFigures, topLevelFor, type BattleCard } from "./deck-figures";
+import { deckFigures, ideasFor, topLevelFor, type BattleCard } from "./deck-figures";
 import { winPercent } from "./decks";
 import { chooseLadderDeck } from "./ladder";
 import { cardsAboveOverall, lossPercent, rateCards } from "./loss-rates";
 import type { CountedBattle } from "./records";
 import { MIN_CARD_BATTLES, tooFew } from "./samples";
 import { trendOf } from "./trend";
-import { cardOf, elixirComparison, shownCard, type DoctorData, type StoredCards } from "./views";
+import {
+  cardOf,
+  elixirComparison,
+  shownCard,
+  type DoctorData,
+  type StoredCards,
+  type TopRates,
+} from "./views";
 
 const MAX_BEATS = 4;
 
@@ -55,18 +62,23 @@ export function latestLadderBattle(counted: readonly CountedBattle[]): CountedBa
 }
 
 /** `played`: the owner's cards in `latestLadderBattle`. */
-export function ladderView(data: DoctorData, played: readonly BattleCard[]): Ladder {
+export function ladderView(
+  data: DoctorData & { topRates: TopRates },
+  played: readonly BattleCard[],
+): Ladder {
   const { battles: all, cards, now } = data;
   const generatedAt = now.toISOString();
   const chosen = chooseLadderDeck(all.counted);
   if (!chosen) return { generatedAt, deck: null };
   const battles = ofDeck(all.counted, chosen.deck);
-  const figures = deckFigures(data, chosen.deck, battles, played, topLevelFor(data, played));
+  const topLevel = topLevelFor(data, played);
+  const figures = deckFigures(data, chosen.deck, battles, played, topLevel);
   const ids = played.map((c) => c.id);
   return {
     generatedAt,
     deck: {
       ...figures,
+      swaps: ideasFor(data, figures, battles, topLevel),
       used: chosen.used,
       of: chosen.of,
       elixirComparison: elixirComparison(battles.length, data, figures.cards),

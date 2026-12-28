@@ -1673,6 +1673,217 @@
                             }
                           ]
                         },
+                        "swaps": {
+                          "type": "object",
+                          "properties": {
+                            "battles": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            "claim": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "items": {
+                              "maxItems": 3,
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "out": {
+                                    "type": "object",
+                                    "properties": {
+                                      "id": {
+                                        "type": "integer",
+                                        "minimum": -9007199254740991,
+                                        "maximum": 9007199254740991
+                                      },
+                                      "name": {
+                                        "nullable": true,
+                                        "type": "string",
+                                        "minLength": 1
+                                      },
+                                      "elixirCost": {
+                                        "nullable": true,
+                                        "type": "integer",
+                                        "minimum": 0,
+                                        "maximum": 9007199254740991
+                                      },
+                                      "picture": {
+                                        "nullable": true,
+                                        "type": "string",
+                                        "format": "uri"
+                                      },
+                                      "slot": {
+                                        "nullable": true,
+                                        "type": "string",
+                                        "enum": ["evolution", "hero"]
+                                      },
+                                      "level": {
+                                        "type": "integer",
+                                        "minimum": -9007199254740991,
+                                        "maximum": 9007199254740991
+                                      }
+                                    },
+                                    "required": [
+                                      "id",
+                                      "name",
+                                      "elixirCost",
+                                      "picture",
+                                      "slot",
+                                      "level"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  "in": {
+                                    "type": "object",
+                                    "properties": {
+                                      "id": {
+                                        "type": "integer",
+                                        "minimum": -9007199254740991,
+                                        "maximum": 9007199254740991
+                                      },
+                                      "name": {
+                                        "nullable": true,
+                                        "type": "string",
+                                        "minLength": 1
+                                      },
+                                      "elixirCost": {
+                                        "nullable": true,
+                                        "type": "integer",
+                                        "minimum": 0,
+                                        "maximum": 9007199254740991
+                                      },
+                                      "picture": {
+                                        "nullable": true,
+                                        "type": "string",
+                                        "format": "uri"
+                                      },
+                                      "slot": {
+                                        "nullable": true,
+                                        "type": "string",
+                                        "enum": ["evolution", "hero"]
+                                      },
+                                      "level": {
+                                        "type": "integer",
+                                        "minimum": -9007199254740991,
+                                        "maximum": 9007199254740991
+                                      }
+                                    },
+                                    "required": [
+                                      "id",
+                                      "name",
+                                      "elixirCost",
+                                      "picture",
+                                      "slot",
+                                      "level"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  "answers": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    }
+                                  },
+                                  "reasons": {
+                                    "minItems": 1,
+                                    "maxItems": 3,
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "properties": {
+                                        "kind": {
+                                          "type": "string",
+                                          "enum": ["gap", "loss", "topPlayers", "levels", "role"]
+                                        },
+                                        "text": {
+                                          "type": "string",
+                                          "minLength": 1
+                                        },
+                                        "evidence": {
+                                          "type": "array",
+                                          "items": {
+                                            "type": "object",
+                                            "properties": {
+                                              "label": {
+                                                "type": "string"
+                                              },
+                                              "claim": {
+                                                "type": "string",
+                                                "minLength": 1
+                                              },
+                                              "battles": {
+                                                "type": "integer",
+                                                "minimum": 0,
+                                                "maximum": 9007199254740991
+                                              }
+                                            },
+                                            "required": ["label", "claim", "battles"],
+                                            "additionalProperties": false
+                                          }
+                                        },
+                                        "sample": {
+                                          "nullable": true,
+                                          "type": "object",
+                                          "properties": {
+                                            "sampledAt": {
+                                              "type": "string",
+                                              "format": "date-time",
+                                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                            },
+                                            "outOfDate": {
+                                              "type": "boolean"
+                                            },
+                                            "winCondition": {
+                                              "type": "object",
+                                              "properties": {
+                                                "id": {
+                                                  "type": "integer",
+                                                  "minimum": -9007199254740991,
+                                                  "maximum": 9007199254740991
+                                                },
+                                                "name": {
+                                                  "nullable": true,
+                                                  "type": "string",
+                                                  "minLength": 1
+                                                },
+                                                "elixirCost": {
+                                                  "nullable": true,
+                                                  "type": "integer",
+                                                  "minimum": 0,
+                                                  "maximum": 9007199254740991
+                                                },
+                                                "picture": {
+                                                  "nullable": true,
+                                                  "type": "string",
+                                                  "format": "uri"
+                                                }
+                                              },
+                                              "required": ["id", "name", "elixirCost", "picture"],
+                                              "additionalProperties": false
+                                            }
+                                          },
+                                          "required": ["sampledAt", "outOfDate", "winCondition"],
+                                          "additionalProperties": false
+                                        }
+                                      },
+                                      "required": ["kind", "text", "evidence", "sample"],
+                                      "additionalProperties": false
+                                    }
+                                  }
+                                },
+                                "required": ["out", "in", "answers", "reasons"],
+                                "additionalProperties": false
+                              }
+                            }
+                          },
+                          "required": ["battles", "claim", "items"],
+                          "additionalProperties": false
+                        },
                         "used": {
                           "type": "integer",
                           "minimum": 1,
@@ -2091,6 +2302,7 @@
                         "elixir",
                         "range",
                         "winRate",
+                        "swaps",
                         "used",
                         "of",
                         "elixirComparison",

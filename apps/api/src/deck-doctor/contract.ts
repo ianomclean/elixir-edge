@@ -296,6 +296,45 @@ const deckFigures = {
   winRate,
 };
 
+/** Swaps to try, best first: fixed sentences filled with figures, never an AI's (FR-013 to FR-017). */
+export const IdeasSchema = z.strictObject({
+  /** The battles checked, all with this deck in the tab's mode. */
+  battles: z.int().min(0),
+  claim,
+  items: z
+    .array(
+      z.strictObject({
+        out: LevelledCardSchema,
+        /** At the owner's own level. */
+        in: LevelledCardSchema,
+        /** Every card this deck loses to that the card in answers: "See the fix" looks here. */
+        answers: z.array(z.int()),
+        reasons: z
+          .array(
+            z.strictObject({
+              kind: z.enum(["gap", "loss", "topPlayers", "levels", "role"]),
+              text: z.string().min(1),
+              /** The battles behind each of the owner's figures in the text. */
+              evidence: z.array(
+                z.strictObject({ label: z.string(), claim, battles: z.int().min(0) }),
+              ),
+              /** For a top-player win rate: which sample, and decks with which win condition. */
+              sample: z
+                .strictObject({
+                  sampledAt: z.iso.datetime(),
+                  outOfDate: z.boolean(),
+                  winCondition: ShownCardSchema,
+                })
+                .nullable(),
+            }),
+          )
+          .min(1)
+          .max(3),
+      }),
+    )
+    .max(3),
+});
+
 const day = z.iso.date();
 /** The deck's win rate over the 10 UK days ending on `day` (FR-009). */
 const TrendPointSchema = z.discriminatedUnion("status", [
@@ -349,6 +388,7 @@ export const LadderSchema = z.strictObject({
   deck: z
     .strictObject({
       ...deckFigures,
+      swaps: IdeasSchema,
       /** Battles it was used in, of the last `of` (50 at most). */
       used: count,
       of: z.int().min(1).max(50),
@@ -409,6 +449,7 @@ export type ShownCard = z.infer<typeof ShownCardSchema>;
 export type ShownDeckCard = z.infer<typeof ShownDeckCardSchema>;
 export type LevelledCard = z.infer<typeof LevelledCardSchema>;
 export type Ladder = z.infer<typeof LadderSchema>;
+export type Ideas = z.infer<typeof IdeasSchema>;
 export type LadderView = NonNullable<Ladder["deck"]>;
 export type Beats = z.infer<typeof BeatsSchema>;
 export type Chip = z.infer<typeof ChipSchema>;

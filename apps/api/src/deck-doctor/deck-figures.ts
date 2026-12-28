@@ -1,13 +1,23 @@
 // What both tabs of the deck doctor say about one deck (specs/006-deck-doctor-v2 FR-006, FR-008,
 // FR-011). Pure.
 import { gameLevel, topLevelOf, type StoredLevel } from "./card-levels";
-import type { LadderView, LevelledCard } from "./contract";
+import type { Ideas, LadderView, LevelledCard } from "./contract";
 import { winPercent, winRate } from "./decks";
+import { findIdeas } from "./ideas";
 import { winConditionOf } from "./ladder";
 import type { CountedBattle, DeckCard } from "./records";
 import { MIN_MODE_BATTLES, tooFew } from "./samples";
 import type { OwnedCard } from "./swap";
-import { elixirOf, rangeOf, shownCard, type StoredCards } from "./views";
+import type { TopRate } from "./swaps";
+import {
+  elixirOf,
+  rangeOf,
+  sampleAge,
+  shownCard,
+  type DoctorData,
+  type StoredCards,
+  type TopRates,
+} from "./views";
 
 /** A card of the owner's in a battle, as stored. */
 export interface BattleCard extends DeckCard, StoredLevel {}
@@ -79,4 +89,26 @@ export function deckFigures(
           }
         : tooFew(rate.battles, MIN_MODE_BATTLES),
   };
+}
+
+/** The swaps to try in a deck (FR-013). `taken`: cards that can't come in. */
+export function ideasFor(
+  data: Omit<DoctorData, "battles"> & { topRates: TopRates },
+  { cards: deck, winCondition }: Pick<DeckFigures, "cards" | "winCondition">,
+  battles: readonly CountedBattle[],
+  topLevel: number,
+  taken?: ReadonlySet<number>,
+): Ideas {
+  const { cards, owned, now } = data;
+  return findIdeas({
+    deck,
+    winCondition,
+    battles,
+    cards,
+    owned,
+    topLevel,
+    sample: sampleAge(data.sample, now),
+    topRates: data.topRates.get(winCondition?.id ?? 0) ?? new Map<number, TopRate>(),
+    ...(taken ? { taken } : {}),
+  });
 }

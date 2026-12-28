@@ -6,8 +6,9 @@ import type { Env } from "../env";
 import { normaliseTag } from "../ingest/client";
 import { parseBattles, type Battles } from "./records";
 import type { OwnedCard } from "./swap";
+import type { TopRate } from "./swaps";
 import type { BattleCard } from "./deck-figures";
-import type { StoredCard, StoredCards, TopDeckSample } from "./views";
+import type { StoredCard, StoredCards, TopDeckSample, TopRates } from "./views";
 
 export type DoctorEnv = Pick<Env, "DB" | "CR_PLAYER_TAG">;
 
@@ -86,6 +87,29 @@ export async function loadSample(db: D1Database): Promise<TopDeckSample | null> 
   const [first] = results;
   if (!first) return null;
   return { sampledAt: first.sampledAt, counts: results.filter((r) => r.cardId !== null) };
+}
+
+/** Battles and wins with each card in the complete sample's decks holding a win condition (F4b FR-038). */
+export async function loadTopRates(
+  db: D1Database,
+  sample: TopDeckSample | null,
+  winConditions: readonly (number | null)[],
+): Promise<TopRates> {
+  const rates = new Map<number, Map<number, TopRate>>();
+  if (!sample) return rates;
+  const { results } = await db
+    .prepare(
+      `SELECT p.win_condition_id AS winCondition, p.card_id AS card, p.battles, p.wins
+       FROM json_each(?) listed CROSS JOIN top_deck_pair p
+       ON p.sampled_at = ? AND p.batch = 0 AND p.win_condition_id = listed.value`,
+    )
+    .bind(JSON.stringify([...new Set(winConditions)].filter((id) => id !== null)), sample.sampledAt)
+    .all<{ winCondition: number; card: number } & TopRate>();
+  for (const { winCondition, card, battles, wins } of results) {
+    const cards = rates.get(winCondition) ?? new Map<number, TopRate>();
+    rates.set(winCondition, cards.set(card, { battles, wins }));
+  }
+  return rates;
 }
 
 /** profile_snapshot.cards: only what a swap needs. */

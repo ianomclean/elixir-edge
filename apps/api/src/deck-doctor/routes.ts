@@ -4,9 +4,18 @@ import { Hono } from "hono";
 import type { Env } from "../env";
 import { parseClaim, parseMode } from "./claims";
 import { DeckViewSchema, EvidenceSchema, LadderSchema, OverviewSchema } from "./contract";
+import { costIn } from "./deck-figures";
 import { loadEvidence } from "./evidence";
+import { winConditionOf } from "./ladder";
 import { ladderView, latestLadderBattle } from "./ladder-view";
-import { loadBattleCards, loadBattles, loadCards, loadOwned, loadSample } from "./load";
+import {
+  loadBattleCards,
+  loadBattles,
+  loadCards,
+  loadOwned,
+  loadSample,
+  loadTopRates,
+} from "./load";
 import { deckView, overview } from "./views";
 
 export const deckDoctorRoutes = new Hono<{ Bindings: Env }>()
@@ -32,10 +41,16 @@ export const deckDoctorRoutes = new Hono<{ Bindings: Env }>()
       loadSample(c.env.DB),
       loadOwned(c.env),
     ]);
-    const data = { battles, cards, sample, owned, now: new Date() };
     const row = latestLadderBattle(battles.counted)?.row;
-    const played = row === undefined ? null : (await loadBattleCards(c.env.DB, [row])).get(row);
-    return c.json(LadderSchema.parse(ladderView(data, played ?? [])));
+    const played =
+      row === undefined ? [] : ((await loadBattleCards(c.env.DB, [row])).get(row) ?? []);
+    const named = winConditionOf(
+      played.map((card) => card.id),
+      costIn(cards),
+    );
+    const topRates = await loadTopRates(c.env.DB, sample, [named]);
+    const data = { battles, cards, sample, owned, topRates, now: new Date() };
+    return c.json(LadderSchema.parse(ladderView(data, played)));
   })
   .get("/battles", async (c) => {
     const { claim: name = "", deck = null, mode: modeName, page = "1" } = c.req.query();
