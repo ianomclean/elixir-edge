@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { panel, renderToday } from "@/test/render-today";
 import { FRESH } from "@/test/today";
 
-const TITLE = "UK clan rank";
+const TITLE = "Clan UK rank";
 const rank = { status: "ok", rank: 119, clansListed: 999, ...FRESH } as const;
 
 beforeEach(() => {
@@ -15,20 +15,29 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe("the UK rank panel", () => {
+describe("the UK rank panel (FR-037)", () => {
   it.each([
-    ["US4 AS1: up", { direction: "up", places: 2 }, "Up 2 since midnight"],
-    ["down", { direction: "down", places: 1 }, "Down 1 since midnight"],
-    ["no change", { direction: "same", places: 0 }, "No change since midnight"],
-    ["US4 AS3: new", { direction: "new", places: 0 }, "New on the list since midnight"],
-    ["US4 AS4: nothing to compare with", null, "Movement since midnight not available"],
-  ] as const)("shows the rank and its movement in words, %s", async (_name, movement, text) => {
-    await renderToday({ ukRank: { ...rank, movement } });
-    expect(panel(TITLE).getByText("119th in the UK")).toBeTruthy();
-    expect(panel(TITLE).getByText(text)).toBeTruthy();
+    ["up", 12, "12 places since midnight"],
+    ["down", 1, "1 place since midnight"],
+  ] as const)("shows the rank large, and an arrow %s", async (direction, places, words) => {
+    await renderToday({ ukRank: { ...rank, movement: { direction, places } } });
+    expect(panel(TITLE).getByText("#119")).toBeTruthy();
+    expect(panel(TITLE).getByRole("img", { name: direction })).toBeTruthy();
+    expect(panel(TITLE).text()).toContain(words);
   });
 
-  it("US4 AS2: says Not in the UK top 999, with no movement", async () => {
+  it.each([
+    ["no change", { direction: "same", places: 0 }, "No change since midnight"],
+    ["new", { direction: "new", places: 0 }, "New on the list since midnight"],
+    ["nothing to compare with", null, "Movement since midnight not available"],
+  ] as const)("says %s in words, with no arrow", async (_name, movement, words) => {
+    await renderToday({ ukRank: { ...rank, movement } });
+    expect(panel(TITLE).getByText("#119")).toBeTruthy();
+    expect(panel(TITLE).getByText(words)).toBeTruthy();
+    expect(panel(TITLE).queryByRole("img")).toBeNull();
+  });
+
+  it("says Not in the UK top 999, with no movement", async () => {
     await renderToday({ ukRank: { status: "not_listed", clansListed: 999, ...FRESH } });
     expect(panel(TITLE).getByText("Not in the UK top 999")).toBeTruthy();
     expect(panel(TITLE).text()).not.toMatch(/midnight/);

@@ -55,10 +55,10 @@ export function TodayScreen() {
         now={now}
         empty="No battle data yet."
       >
-        {(battles) => <LastBattlesPanel battles={battles} />}
+        {(battles) => <LastBattlesPanel battles={battles} now={now} />}
       </TodayPanel>
       <TodayPanel
-        title="Latest news"
+        title="News"
         data={panelData(state, "headline")}
         now={now}
         empty="No headline yet."
@@ -66,7 +66,7 @@ export function TodayScreen() {
         {(headline) => <HeadlinePanel headline={headline} />}
       </TodayPanel>
       <TodayPanel
-        title="UK clan rank"
+        title="Clan UK rank"
         data={panelData(state, "ukRank")}
         now={now}
         empty="No ranking data yet."

@@ -9,8 +9,8 @@ const TITLES = [
   "Since midnight",
   "Today's nemesis",
   "Last 5 battles",
-  "Latest news",
-  "UK clan rank",
+  "News",
+  "Clan UK rank",
 ];
 
 type Reply = () => Promise<Response>;

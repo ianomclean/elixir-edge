@@ -84,7 +84,7 @@ means `apps/web/`.
 
 - [x] T019 [US4] Send the race's bars, the last battles' details and the nemesis picture from `api/src/today/load.ts`, `contract.ts` and `race-position.ts` (contracts/today-api.md). Test first: `api/test/today/bars.test.ts` and `last-battles.test.ts`: race order, no tag, each mode, one deck a side, no win condition, no trophy change (US4 AS 3, 5–8; FR-027, FR-029, FR-031, FR-032)
 - [x] T020 [US4] Show the header, clan war, since midnight and nemesis in `web/src/components/today/`. Test first: `web/src/components/today/{header,war,day,nemesis}.test.tsx` (US4 AS 1–5; FR-025 to FR-030)
-- [ ] T021 [US4] Show the last 5 battles, headline and UK rank, in FR-025's order. Test first: `web/src/components/today/{battles,rank,headline,order}.test.tsx` (US4 AS 6–8; FR-025, FR-031, FR-037)
+- [x] T021 [US4] Show the last 5 battles, headline and UK rank, in FR-025's order. Test first: `web/src/components/today/{battles,rank,headline,order}.test.tsx` (US4 AS 6–8; FR-025, FR-031, FR-037)
 
 ## Phase 8: Polish & Cross-Cutting Concerns
 
