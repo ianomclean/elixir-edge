@@ -130,9 +130,14 @@ export const RiverRaceLogSchema = z.looseObject({
   ),
 });
 
-/** /cards (F3 FR-016). An empty list or name is a changed response, not a game without cards. */
+/**
+ * /cards (F3 FR-016). An empty list or name is a changed response, not a game without cards. Pictures
+ * are checked one by one when stored (src/cards/pictures.ts): a bad one must not lose the whole list.
+ */
 export const CardsSchema = z.looseObject({
-  items: z.array(CardSchema.extend({ name: z.string().min(1) })).min(1),
+  items: z
+    .array(CardSchema.extend({ name: z.string().min(1), iconUrls: z.unknown().optional() }))
+    .min(1),
   supportItems: z.array(CardSchema).optional(),
 });
 

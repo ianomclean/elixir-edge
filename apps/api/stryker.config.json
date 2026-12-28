@@ -6,6 +6,7 @@
     "configFile": "vitest.mutation.config.ts"
   },
   "mutate": [
+    "src/cards/**/*.ts",
     "src/battles/**/*.ts",
     "!src/battles/store.ts",
     "src/deck-doctor/**/*.ts",

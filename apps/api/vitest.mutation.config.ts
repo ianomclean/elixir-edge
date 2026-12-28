@@ -10,6 +10,7 @@ export default defineConfig({
     environment: "node",
     include: [
       "test/battles/**/*.test.ts",
+      "test/cards/**/*.test.ts",
       "test/deck-doctor/**/*.test.ts",
       "test/today/{uk-time,freshness,war-day,race-position,rank-movement}.test.ts",
     ],
