@@ -1,10 +1,12 @@
 // Reads what the deck doctor needs from D1 (specs/004-deck-doctor research.md R1). Stored data only:
 // never the game API (FR-027).
 import { z } from "zod";
+import { StoredCardSchema } from "../battles/normalise";
 import type { Env } from "../env";
 import { normaliseTag } from "../ingest/client";
 import { parseBattles, type Battles } from "./records";
 import type { OwnedCard } from "./swap";
+import type { BattleCard } from "./deck-figures";
 import type { StoredCard, StoredCards, TopDeckSample } from "./views";
 
 export type DoctorEnv = Pick<Env, "DB" | "CR_PLAYER_TAG">;
@@ -97,4 +99,28 @@ export async function loadOwned(env: DoctorEnv): Promise<OwnedCard[]> {
     .bind(normaliseTag(env.CR_PLAYER_TAG))
     .first<{ cards: string }>();
   return row ? OwnedCardsSchema.parse(JSON.parse(row.cards)) : [];
+}
+
+/**
+ * The owner's cards in these battles, by battle_player row number, in the order the game lists them:
+ * a deck's own order, or a duel's decks one after the other.
+ */
+export async function loadBattleCards(
+  db: D1Database,
+  rows: readonly number[],
+): Promise<Map<number, BattleCard[]>> {
+  const { results } = await db
+    .prepare(
+      `SELECT me.rowid AS row, me.cards FROM json_each(?) listed
+       CROSS JOIN battle_player me ON me.rowid = listed.value`,
+    )
+    .bind(JSON.stringify(rows))
+    .all<{ row: number; cards: string }>();
+  const Cards = z.array(StoredCardSchema);
+  return new Map(
+    results.map(({ row, cards }) => [
+      row,
+      Cards.parse(JSON.parse(cards)).toSorted((a, b) => a.position - b.position),
+    ]),
+  );
 }

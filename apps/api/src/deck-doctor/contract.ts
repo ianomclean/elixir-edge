@@ -272,6 +272,97 @@ export const DeckViewSchema = z.strictObject({
   ...matchups,
 });
 
+const winRate = z.discriminatedUnion("status", [
+  z.strictObject({
+    status: z.literal("ok"),
+    winPercent: percent,
+    battles: z.int().min(5),
+    claim,
+  }),
+  z.strictObject(tooFew),
+]);
+
+/** What both tabs say about a deck. Its claims are about this deck in the tab's mode (F4b FR-006). */
+const deckFigures = {
+  /** Its identity: see records.ts `deckKey`. */
+  deck: z.string(),
+  /** In the order of its latest battle, which the copy link keeps (FR-019). */
+  cards: z.array(LevelledCardSchema).length(8),
+  /** The card it is named after, or null: no win condition (FR-008). */
+  winCondition: ShownCardSchema.nullable(),
+  elixir: ElixirSchema,
+  /** Null when no battle with it counts: a war deck may only have been in duels. */
+  range: RangeSchema.nullable(),
+  winRate,
+};
+
+const day = z.iso.date();
+/** The deck's win rate over the 10 UK days ending on `day` (FR-009). */
+const TrendPointSchema = z.discriminatedUnion("status", [
+  z.strictObject({
+    day,
+    status: z.literal("ok"),
+    winPercent: percent,
+    battles: z.int().min(5),
+    claim,
+  }),
+  z.strictObject({ day, ...tooFew }),
+]);
+
+/** What beats this deck (FR-010). */
+export const BeatsSchema = z.discriminatedUnion("status", [
+  z.strictObject({
+    status: z.literal("ok"),
+    overall,
+    /** Above the overall rate, furthest above first. */
+    cards: z
+      .array(
+        z.strictObject({
+          card: ShownCardSchema,
+          lossPercent: percent,
+          battles: z.int().min(6),
+          claim,
+        }),
+      )
+      .max(4),
+  }),
+  /** No card is in enough battles: `battles` is the most any card is in. */
+  z.strictObject(tooFew),
+]);
+
+/** One of the five chips (FR-018). */
+export const ChipSchema = z.strictObject({
+  chip: z.enum(["winCondition", "smallSpell", "bigSpell", "airDefence", "building"]),
+  /** `unknown`: missing, unless a card that isn't on the role list does it. */
+  status: z.enum(["met", "gap", "unknown"]),
+  have: z.int().min(0),
+  need: z.int().min(1),
+  cards: z.array(ShownCardSchema),
+  /** For a big spell that is met: by a big one, or by a second small one. Null otherwise. */
+  metBy: z.enum(["bigSpell", "secondSmallSpell"]).nullable(),
+});
+
+/** GET /api/deck-doctor/ladder: the Ladder deck tab. Every claim is in mode `ladder_pol`. */
+export const LadderSchema = z.strictObject({
+  generatedAt: z.iso.datetime(),
+  /** Null before the first counted ladder or Path of Legends battle. */
+  deck: z
+    .strictObject({
+      ...deckFigures,
+      /** Battles it was used in, of the last `of` (50 at most). */
+      used: count,
+      of: z.int().min(1).max(50),
+      elixirComparison: ElixirComparisonSchema,
+      /** Oldest first, today last. */
+      trend: z.array(TrendPointSchema).length(10),
+      beats: BeatsSchema,
+      chips: z.array(ChipSchema).length(5),
+      /** The deck's cards that are not on the role list. */
+      unclassified: z.array(CardSchema),
+    })
+    .nullable(),
+});
+
 /** One page of the battles behind a claim (FR-023). */
 export const EvidenceSchema = z.strictObject({
   claim,
@@ -317,4 +408,9 @@ export type Archetype = z.infer<typeof ArchetypeSchema>;
 export type ShownCard = z.infer<typeof ShownCardSchema>;
 export type ShownDeckCard = z.infer<typeof ShownDeckCardSchema>;
 export type LevelledCard = z.infer<typeof LevelledCardSchema>;
+export type Ladder = z.infer<typeof LadderSchema>;
+export type LadderView = NonNullable<Ladder["deck"]>;
+export type Beats = z.infer<typeof BeatsSchema>;
+export type Chip = z.infer<typeof ChipSchema>;
+export type TrendPoint = LadderView["trend"][number];
 export type Evidence = z.infer<typeof EvidenceSchema>;

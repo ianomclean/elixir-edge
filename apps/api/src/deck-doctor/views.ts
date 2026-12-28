@@ -223,10 +223,10 @@ function coverageOf(battles: number, cards: StoredCards, deck: readonly number[]
   };
 }
 
-function elixirComparison(
+export function elixirComparison(
   battles: number,
-  { cards, sample, now }: DoctorData,
-  deck: readonly DeckCard[],
+  { cards, sample, now }: Pick<DoctorData, "cards" | "sample" | "now">,
+  deck: readonly Card[],
 ): ElixirComparison {
   return {
     ...elixirOf(cards, deck),

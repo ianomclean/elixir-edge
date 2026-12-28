@@ -3,9 +3,10 @@
 import { Hono } from "hono";
 import type { Env } from "../env";
 import { parseClaim, parseMode } from "./claims";
-import { DeckViewSchema, EvidenceSchema, OverviewSchema } from "./contract";
+import { DeckViewSchema, EvidenceSchema, LadderSchema, OverviewSchema } from "./contract";
 import { loadEvidence } from "./evidence";
-import { loadBattles, loadCards, loadOwned, loadSample } from "./load";
+import { ladderView, latestLadderBattle } from "./ladder-view";
+import { loadBattleCards, loadBattles, loadCards, loadOwned, loadSample } from "./load";
 import { deckView, overview } from "./views";
 
 export const deckDoctorRoutes = new Hono<{ Bindings: Env }>()
@@ -23,6 +24,18 @@ export const deckDoctorRoutes = new Hono<{ Bindings: Env }>()
     const data = { battles, cards, sample, owned, now: new Date() };
     const view = deckView(data, c.req.param("deck"));
     return view ? c.json(DeckViewSchema.parse(view)) : c.json({ error: "not_found" }, 404);
+  })
+  .get("/ladder", async (c) => {
+    const [battles, cards, sample, owned] = await Promise.all([
+      loadBattles(c.env),
+      loadCards(c.env.DB),
+      loadSample(c.env.DB),
+      loadOwned(c.env),
+    ]);
+    const data = { battles, cards, sample, owned, now: new Date() };
+    const row = latestLadderBattle(battles.counted)?.row;
+    const played = row === undefined ? null : (await loadBattleCards(c.env.DB, [row])).get(row);
+    return c.json(LadderSchema.parse(ladderView(data, played ?? [])));
   })
   .get("/battles", async (c) => {
     const { claim: name = "", deck = null, mode: modeName, page = "1" } = c.req.query();

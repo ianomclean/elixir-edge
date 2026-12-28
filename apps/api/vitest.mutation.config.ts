@@ -17,7 +17,7 @@ export default defineConfig({
     exclude: [
       "test/battles/store.test.ts",
       // Through D1 and the routes, so they need workerd.
-      "test/deck-doctor/{overview,deck-view,matchups,evidence,make-up,level-gap,timing,advice}.test.ts",
+      "test/deck-doctor/{overview,deck-view,matchups,evidence,make-up,level-gap,timing,advice,ladder-view}.test.ts",
       "test/deck-doctor/{scale,privacy}.test.ts",
     ],
   },

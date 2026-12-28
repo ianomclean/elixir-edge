@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest";
 import committed from "../../openapi.json";
 import { openApiDocument } from "../../scripts/openapi-document";
-import { DeckViewSchema, EvidenceSchema, OverviewSchema } from "../../src/deck-doctor/contract";
+import {
+  DeckViewSchema,
+  EvidenceSchema,
+  LadderSchema,
+  OverviewSchema,
+} from "../../src/deck-doctor/contract";
 import { TodaySchema } from "../../src/today/contract";
 
 describe("apps/api/openapi.json", () => {
@@ -10,6 +15,7 @@ describe("apps/api/openapi.json", () => {
       openApiDocument({
         today: TodaySchema,
         overview: OverviewSchema,
+        ladder: LadderSchema,
         deckView: DeckViewSchema,
         evidence: EvidenceSchema,
       }),
@@ -29,6 +35,8 @@ describe("apps/api/openapi.json", () => {
     expect(Object.keys(get.responses)).toEqual(["200", "403"]);
     const schema = get.responses["200"].content["application/json"].schema;
     expect(schema.required).toEqual(Object.keys(OverviewSchema.shape));
+    const ladder = committed.paths["/api/deck-doctor/ladder"].get;
+    expect(Object.keys(ladder.responses)).toEqual(["200", "403"]);
     const deck = committed.paths["/api/deck-doctor/decks/{deck}"].get;
     expect(Object.keys(deck.responses)).toEqual(["200", "403", "404"]);
     const battles = committed.paths["/api/deck-doctor/battles"].get;
