@@ -47,9 +47,9 @@ export function TabBar({ pathname }: { pathname: string }) {
   return (
     <nav
       aria-label="Screens"
-      className="fixed inset-x-0 bottom-0 z-10 border-t border-border bg-card"
+      className="fixed inset-x-0 bottom-0 z-10 h-16 border-t border-border bg-card"
     >
-      <div className="mx-auto flex h-16 max-w-2xl">
+      <div className="mx-auto flex h-full max-w-2xl">
         {TABS.map(({ href, name, icon }) => (
           <a
             key={href}

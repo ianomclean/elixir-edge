@@ -6,9 +6,14 @@ import type { Today } from "@/lib/use-today";
 import type { Loaded } from "./Panel";
 
 const REASONS = {
-  too_few_battles: "No card has been in 6 or more of your battles in the last 30 days.",
-  none_above_overall:
-    "No card beats you more often than your overall loss rate in the last 30 days.",
+  too_few_battles: {
+    text: "Too few battles to tell",
+    why: "No card has been in 6 or more of your battles in the last 30 days.",
+  },
+  none_above_overall: {
+    text: "No card stands out",
+    why: "No card beats you more often than your overall loss rate in the last 30 days.",
+  },
 };
 
 const rate = (percent: number, battles: number) =>
@@ -18,7 +23,12 @@ const rate = (percent: number, battles: number) =>
 export function NemesisPanel({ nemesis }: { nemesis: Loaded<Today["nemesis"]> }) {
   switch (nemesis.status) {
     case "none":
-      return <p className="text-sm">{REASONS[nemesis.reason]}</p>;
+      return (
+        <div className="flex flex-wrap items-center text-sm">
+          <p>{REASONS[nemesis.reason].text}</p>
+          <Reveal label="Why is there no nemesis?">{REASONS[nemesis.reason].why}</Reveal>
+        </div>
+      );
     case "name_unavailable":
       return <p className="text-sm">The card's name is not available yet.</p>;
     case "ok": {

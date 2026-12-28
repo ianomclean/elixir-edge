@@ -51,14 +51,13 @@ describe("today's nemesis (FR-029)", () => {
   });
 
   it.each([
-    ["too_few_battles", "No card has been in 6 or more of your battles in the last 30 days."],
-    [
-      "none_above_overall",
-      "No card beats you more often than your overall loss rate in the last 30 days.",
-    ],
-  ] as const)("says why there is no card (%s), with no fix", async (reason, words) => {
+    ["too_few_battles", "Too few battles to tell", /^No card has been in 6 or more/],
+    ["none_above_overall", "No card stands out", /^No card beats you more often/],
+  ] as const)("says why there is no card (%s), with no fix", async (reason, words, why) => {
     await renderToday({ nemesis: { status: "none", reason, ...FRESH } });
     expect(panel(TITLE).getByText(words)).toBeTruthy();
+    fireEvent.click(panel(TITLE).getByRole("button", { name: "Why is there no nemesis?" }));
+    expect(panel(TITLE).getByText(why)).toBeTruthy();
     expect(panel(TITLE).queryByRole("link")).toBeNull();
   });
 

@@ -39,7 +39,7 @@ export function CardPicture({ card, badge = false, className }: Props) {
         />
       ) : (
         <span className="flex aspect-[285/420] w-full items-center justify-center overflow-hidden rounded-md bg-inset p-0.5 text-center text-[0.625rem] leading-tight font-semibold wrap-anywhere">
-          {name}
+          <span className="line-clamp-3">{name}</span>
         </span>
       )}
       {badge && (
