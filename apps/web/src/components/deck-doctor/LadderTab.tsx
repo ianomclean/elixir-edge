@@ -3,10 +3,10 @@ import { Panel } from "@/components/Panel";
 import { Reveal } from "@/components/Reveal";
 import {
   battlesText,
-  cardName,
   elixirText,
   isLadder,
   LADDER_URL,
+  winConditionName,
   type LadderView,
 } from "@/lib/deck-doctor";
 import { ukLongDate } from "@/lib/format";
@@ -20,8 +20,8 @@ import { SwapPanel } from "./SwapPanel";
 import { Tiles } from "./Tiles";
 
 /** "Hog Rider 2.6" (FR-008). */
-export const deckName = ({ winCondition, elixir }: Pick<LadderView, "winCondition" | "elixir">) =>
-  `${winCondition ? cardName(winCondition) : "No win condition"} ${elixirText(elixir.average)}`;
+const deckName = (deck: Pick<LadderView, "winCondition" | "elixir">) =>
+  `${winConditionName(deck)} ${elixirText(deck.elixir.average)}`;
 
 /** The dates a deck's figures cover (FR-006). */
 export function rangeText(range: LadderView["range"]): string {

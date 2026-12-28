@@ -1,6 +1,8 @@
 import { useEffect, type ReactNode } from "react";
 import { BattlesScreen } from "./components/deck-doctor/BattlesScreen";
 import { LadderTab } from "./components/deck-doctor/LadderTab";
+import { Tabs } from "./components/deck-doctor/Tabs";
+import { WarTab } from "./components/deck-doctor/WarTab";
 import { Layout, ScreenTitle } from "./components/Layout";
 import { SystemStatus } from "./components/SystemStatus";
 import { TodayScreen } from "./components/today/TodayScreen";
@@ -16,12 +18,18 @@ interface Screen {
 function screenAt({ pathname, search }: Location): Screen {
   const query = new URLSearchParams(search);
   if (pathname === DECK_DOCTOR_PATH) {
+    const isWar = query.get("tab") === "war";
     return {
       title: "Deck doctor · Elixir Edge",
       content: (
         <>
           <ScreenTitle>Deck doctor</ScreenTitle>
-          <LadderTab answer={query.has("answer") ? Number(query.get("answer")) : null} />
+          <Tabs current={isWar ? "war" : "ladder"} />
+          {isWar ? (
+            <WarTab />
+          ) : (
+            <LadderTab answer={query.has("answer") ? Number(query.get("answer")) : null} />
+          )}
         </>
       ),
     };

@@ -5,6 +5,17 @@ import { Reveal } from "./Reveal";
 const cost = ({ elixirCost }: LevelledCard) =>
   elixirCost === null ? "elixir cost unknown" : `${String(elixirCost)} elixir`;
 
+/** Each card's cost and level, for behind a tap. */
+export function CostsAndLevels({ cards }: { cards: readonly LevelledCard[] }) {
+  return (
+    <ul>
+      {cards.map((card, i) => (
+        <li key={i}>{`${cardName(card)}: ${cost(card)}, level ${String(card.level)}`}</li>
+      ))}
+    </ul>
+  );
+}
+
 /** A deck as one row of small pictures, their costs and levels behind a tap (FR-004). */
 export function DeckRow({ label, cards }: { label: string; cards: LevelledCard[] }) {
   return (
@@ -17,11 +28,7 @@ export function DeckRow({ label, cards }: { label: string; cards: LevelledCard[]
         ))}
       </ul>
       <Reveal label={`${label}: costs and levels`}>
-        <ul>
-          {cards.map((card, i) => (
-            <li key={i}>{`${cardName(card)}: ${cost(card)}, level ${String(card.level)}`}</li>
-          ))}
-        </ul>
+        <CostsAndLevels cards={cards} />
       </Reveal>
     </div>
   );

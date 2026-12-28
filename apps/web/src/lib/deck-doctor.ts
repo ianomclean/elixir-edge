@@ -1,6 +1,14 @@
 // The deck doctor's data and wording (specs/004-deck-doctor). Types only from the API: the Worker
 // validates each response against its contract before sending it.
-import type { Card, DeckCard, Evidence, Ladder, Mode } from "../../../api/src/deck-doctor/contract";
+import type {
+  Card,
+  DeckCard,
+  Evidence,
+  Ladder,
+  LadderView,
+  Mode,
+  War,
+} from "../../../api/src/deck-doctor/contract";
 import { plural, ukDate } from "./format";
 import { hasFields } from "./use-api";
 
@@ -11,8 +19,12 @@ export const WAR_PATH = `${DECK_DOCTOR_PATH}?tab=war`;
 export const BATTLES_PATH = `${DECK_DOCTOR_PATH}/battles`;
 const API = "/api/deck-doctor";
 export const LADDER_URL = `${API}/ladder`;
+export const WAR_URL = `${API}/war`;
 
 export const isLadder = (body: unknown): body is Ladder => hasFields(body, ["generatedAt", "deck"]);
+
+export const isWar = (body: unknown): body is War =>
+  hasFields(body, ["generatedAt", "decks", "shared", "selected"]);
 
 /** Which battles a list shows: those a claim counts, of one deck and mode or, where null, of any. */
 export interface Counted {
@@ -51,6 +63,10 @@ export const cardName = (card: Card | DeckCard): string =>
   `${card.name ?? "unknown card"}${"slot" in card && card.slot ? SLOTS[card.slot] : ""}`;
 
 export const cardNames = (cards: readonly (Card | DeckCard)[]) => cards.map(cardName).join(", ");
+
+/** What a deck is named after (FR-008). */
+export const winConditionName = ({ winCondition }: Pick<LadderView, "winCondition">): string =>
+  winCondition ? cardName(winCondition) : "No win condition";
 
 /** An average elixir at one decimal, as the game shows it. */
 export const elixirText = (average: number | null): string =>
