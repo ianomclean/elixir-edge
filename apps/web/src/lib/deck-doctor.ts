@@ -1,14 +1,6 @@
 // The deck doctor's data and wording (specs/004-deck-doctor). Types only from the API: the Worker
 // validates each response against its contract before sending it.
-import type {
-  Card,
-  DeckCard,
-  DeckView,
-  Elixir,
-  Evidence,
-  Mode,
-  Overview,
-} from "../../../api/src/deck-doctor/contract";
+import type { Card, DeckCard, Evidence, Ladder, Mode } from "../../../api/src/deck-doctor/contract";
 import { plural } from "./format";
 import { hasFields } from "./use-api";
 
@@ -16,39 +8,40 @@ export type * from "../../../api/src/deck-doctor/contract";
 
 export const DECK_DOCTOR_PATH = "/deck-doctor";
 export const BATTLES_PATH = `${DECK_DOCTOR_PATH}/battles`;
-export const OVERVIEW_URL = "/api/deck-doctor";
+const API = "/api/deck-doctor";
+export const LADDER_URL = `${API}/ladder`;
 
-export const deckHref = (deck: string) => `${DECK_DOCTOR_PATH}?deck=${encodeURIComponent(deck)}`;
+export const isLadder = (body: unknown): body is Ladder => hasFields(body, ["generatedAt", "deck"]);
+
+/** Which battles a list shows: those a claim counts, of one deck and mode or, where null, of any. */
+export interface Counted {
+  claim: string;
+  deck: string | null;
+  mode: Mode["mode"] | null;
+  page?: number;
+}
 
 /** The query naming a claim's battles, for the page and the API alike. */
-function battlesQuery(claim: string, deck: string | null, page: number): string {
+function battlesQuery({ claim, deck, mode, page = 1 }: Counted): string {
   const query = new URLSearchParams({ claim });
   if (deck !== null) query.set("deck", deck);
+  if (mode !== null) query.set("mode", mode);
   if (page > 1) query.set("page", String(page));
   return query.toString();
 }
 
-export const battlesHref = (claim: string, deck: string | null, page = 1) =>
-  `${BATTLES_PATH}?${battlesQuery(claim, deck, page)}`;
-export const battlesUrl = (claim: string, deck: string | null, page: number) =>
-  `${OVERVIEW_URL}/battles?${battlesQuery(claim, deck, page)}`;
-
-/** In both views. */
-const BOTH = ["cardsYouLoseTo", "archetypes", "levels"];
-
-export const isOverview = (body: unknown): body is Overview =>
-  hasFields(body, ["range", "decks", "time", "unclassified", ...BOTH]);
-
-export const deckUrl = (deck: string) => `${OVERVIEW_URL}/decks/${encodeURIComponent(deck)}`;
-
-export const isDeckView = (body: unknown): body is DeckView =>
-  hasFields(body, ["cards", "range", "suggestions", "modes", "coverage", "elixir", ...BOTH]);
+export const battlesHref = (counted: Counted) => `${BATTLES_PATH}?${battlesQuery(counted)}`;
+export const battlesUrl = (counted: Counted) => `${API}/battles?${battlesQuery(counted)}`;
 
 export const MODES: Record<Mode["mode"], string> = {
   ladder_pol: "Ladder or Path of Legends",
   war: "War",
   other: "Other modes",
 };
+
+/** The mode an address names, or null: every mode. */
+export const modeNamed = (name: string | null): Mode["mode"] | null =>
+  name !== null && Object.hasOwn(MODES, name) ? (name as Mode["mode"]) : null;
 
 const SLOTS = { evolution: " (Evolution)", hero: " (Hero)" };
 
@@ -58,12 +51,9 @@ export const cardName = (card: Card | DeckCard): string =>
 
 export const cardNames = (cards: readonly (Card | DeckCard)[]) => cards.map(cardName).join(", ");
 
-/** "Average elixir 3.1", and which cards it leaves out. */
-export function elixirText({ average, leftOut }: Elixir): string {
-  if (average === null) return "Average elixir not known yet";
-  const left = leftOut.length > 0 ? ` (without ${cardNames(leftOut)}: no elixir cost)` : "";
-  return `Average elixir ${average.toFixed(1)}${left}`;
-}
+/** An average elixir at one decimal, as the game shows it. */
+export const elixirText = (average: number | null): string =>
+  average === null ? "?" : average.toFixed(1);
 
 export const battlesText = (n: number) => plural(n, "battle", "battles");
 

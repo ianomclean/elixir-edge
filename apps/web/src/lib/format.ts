@@ -22,6 +22,9 @@ export function ukDate(date: string): string {
   return DATE.format(new Date(`${date}T12:00:00Z`));
 }
 
+/** A calendar date (YYYY-MM-DD) as "9 Dec". */
+export const ukShortDate = (date: string): string => DAY.format(new Date(`${date}T12:00:00Z`));
+
 export function ordinal(n: number): string {
   const teen = n % 100 >= 11 && n % 100 <= 13;
   const suffix = teen ? "th" : (["th", "st", "nd", "rd"][n % 10] ?? "th");

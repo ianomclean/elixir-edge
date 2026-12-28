@@ -10,7 +10,7 @@ interface Props {
   card: PicturedCard;
   /** Shows the elixir cost over the corner. Small pictures and those in a swap leave it out. */
   badge?: boolean;
-  className?: string;
+  className?: string | undefined;
 }
 
 /**

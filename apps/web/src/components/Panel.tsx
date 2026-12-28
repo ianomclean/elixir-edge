@@ -6,6 +6,8 @@ import { Reveal } from "./Reveal";
 
 interface Props {
   title: string;
+  /** Whether the title is a big name of its own, in the display font. */
+  display?: boolean;
   /** Beside the title, or under it when there is no room. */
   aside?: ReactNode;
   className?: string;
@@ -13,13 +15,16 @@ interface Props {
 }
 
 /** A titled panel of either screen (specs/006-deck-doctor-v2 FR-001). */
-export function Panel({ title, aside, className, children }: Props) {
+export function Panel({ title, display = false, aside, className, children }: Props) {
   const id = useId();
   return (
     <section aria-labelledby={id} className={cn("min-w-0", className)}>
       <Card className="h-full gap-3 border-0 p-4">
         <div className="flex flex-wrap items-center justify-between gap-x-2">
-          <CardTitle id={id} className="text-base font-bold">
+          <CardTitle
+            id={id}
+            className={display ? "font-display text-2xl font-normal" : "text-base font-bold"}
+          >
             {title}
           </CardTitle>
           {aside}

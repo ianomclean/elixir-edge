@@ -12,8 +12,8 @@ interface Props {
 
 /**
  * Something longer, behind a tap (specs/006-deck-doctor-v2 FR-003): a real button, so it works by
- * keyboard and screen reader too. What it opens comes right after it, across the whole row of a
- * wrapping flex box.
+ * keyboard and screen reader too. What it opens comes after it, and shows below its row, across the
+ * whole width of the wrapping flex box or grid it is in.
  */
 export function Reveal({ label, trigger, className, children }: Props) {
   const id = useId();
@@ -39,7 +39,11 @@ export function Reveal({ label, trigger, className, children }: Props) {
         )}
         <span className="sr-only">{label}</span>
       </button>
-      <div id={id} hidden={!open} className="basis-full text-sm text-muted-foreground">
+      <div
+        id={id}
+        hidden={!open}
+        className="order-1 col-span-full basis-full text-sm text-muted-foreground"
+      >
         {open && children}
       </div>
     </>

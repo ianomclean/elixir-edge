@@ -8,15 +8,15 @@ import {
   cardNames,
   claimTitle,
   DECK_DOCTOR_PATH,
-  deckHref,
   isEvidence,
   MODES,
+  type Counted,
   type Evidence,
   type LevelledCard,
 } from "@/lib/deck-doctor";
 import { ukDateTime } from "@/lib/format";
 import { useApi } from "@/lib/use-api";
-import { Loading } from "./DeckDoctorScreen";
+import { Loading } from "./Loading";
 
 const RESULTS = { win: "Won", loss: "Lost", draw: "Drew" };
 
@@ -44,19 +44,15 @@ function Battle({ battle }: { battle: Evidence["battles"][number] }) {
   );
 }
 
-interface Props {
-  claim: string;
-  deck: string | null;
-  page: number;
-}
+type Props = Required<Counted>;
 
 /** Exactly the battles behind a claim, newest first (FR-023). */
-export function BattlesScreen({ claim, deck, page }: Props) {
-  const { state, retry } = useApi(battlesUrl(claim, deck, page), isEvidence);
+export function BattlesScreen({ page, ...counted }: Props) {
+  const { state, retry } = useApi(battlesUrl({ ...counted, page }), isEvidence);
   const link = "flex min-h-11 items-center underline";
   return (
     <>
-      <a href={deck === null ? DECK_DOCTOR_PATH : deckHref(deck)} className={`${link} text-sm`}>
+      <a href={DECK_DOCTOR_PATH} className={`${link} text-sm`}>
         Back to the deck doctor
       </a>
       <Loading state={state} retry={retry}>
@@ -72,12 +68,12 @@ export function BattlesScreen({ claim, deck, page }: Props) {
               </ul>
               <div className="flex gap-6 font-semibold">
                 {evidence.page > 1 && (
-                  <a href={battlesHref(claim, deck, evidence.page - 1)} className={link}>
+                  <a href={battlesHref({ ...counted, page: evidence.page - 1 })} className={link}>
                     Newer battles
                   </a>
                 )}
                 {evidence.page < evidence.pages && (
-                  <a href={battlesHref(claim, deck, evidence.page + 1)} className={link}>
+                  <a href={battlesHref({ ...counted, page: evidence.page + 1 })} className={link}>
                     Older battles
                   </a>
                 )}

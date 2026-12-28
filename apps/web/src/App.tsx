@@ -1,10 +1,10 @@
 import { useEffect, type ReactNode } from "react";
 import { BattlesScreen } from "./components/deck-doctor/BattlesScreen";
-import { DeckDoctorScreen } from "./components/deck-doctor/DeckDoctorScreen";
+import { LadderTab } from "./components/deck-doctor/LadderTab";
 import { Layout, ScreenTitle } from "./components/Layout";
 import { SystemStatus } from "./components/SystemStatus";
 import { TodayScreen } from "./components/today/TodayScreen";
-import { BATTLES_PATH, DECK_DOCTOR_PATH } from "./lib/deck-doctor";
+import { BATTLES_PATH, DECK_DOCTOR_PATH, modeNamed } from "./lib/deck-doctor";
 
 interface Screen {
   /** Of the page. Never the game's or its maker's trademarks (constitution II). */
@@ -21,7 +21,7 @@ function screenAt({ pathname, search }: Location): Screen {
       content: (
         <>
           <ScreenTitle>Deck doctor</ScreenTitle>
-          <DeckDoctorScreen deck={query.get("deck")} />
+          <LadderTab />
         </>
       ),
     };
@@ -33,7 +33,12 @@ function screenAt({ pathname, search }: Location): Screen {
       content: (
         <>
           <ScreenTitle>Battles</ScreenTitle>
-          <BattlesScreen claim={query.get("claim") ?? ""} deck={query.get("deck")} page={page} />
+          <BattlesScreen
+            claim={query.get("claim") ?? ""}
+            deck={query.get("deck")}
+            mode={modeNamed(query.get("mode"))}
+            page={page}
+          />
         </>
       ),
     };
