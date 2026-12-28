@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   addCounts,
+  battlesFromLog,
   countWinConditions,
-  deckFromLog,
   isCompleteSample,
 } from "../../src/deck-doctor/top-decks";
 import { BattleLogSchema, type BattleLog } from "../../src/ingest/schemas";
@@ -26,9 +26,10 @@ const side = (first: number, size = 8, tag = PLAYER): Battle["team"] => {
   const cards = Array.from({ length: size }, (_, i) => ({ ...card, id: first + i }));
   return [{ ...player, tag, cards }];
 };
-const firstCard = (battles: BattleLog, tag = PLAYER) => deckFromLog(battles, tag)?.[0]?.id;
+const firstCard = (battles: BattleLog, tag = PLAYER) =>
+  battlesFromLog(battles, tag)[0]?.deck[0]?.id;
 
-describe("deckFromLog (FR-018)", () => {
+describe("battlesFromLog: the latest deck (FR-018)", () => {
   it("takes the deck of the latest Path of Legends battle, not of a later battle of another type", () => {
     expect(firstCard(log)).toBe(HOG);
   });
@@ -55,8 +56,8 @@ describe("deckFromLog (FR-018)", () => {
   });
 
   it("finds none in a log without one", () => {
-    expect(deckFromLog([], PLAYER)).toBeNull();
-    expect(deckFromLog([battle({ type: "PvP" })], PLAYER)).toBeNull();
+    expect(battlesFromLog([], PLAYER)).toEqual([]);
+    expect(battlesFromLog([battle({ type: "PvP" })], PLAYER)).toEqual([]);
   });
 });
 

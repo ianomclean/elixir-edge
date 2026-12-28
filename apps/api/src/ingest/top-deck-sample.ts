@@ -4,9 +4,12 @@
 // name or deck is stored outside raw responses, and none of their battles is stored at all.
 import {
   addCounts,
+  addPairs,
+  battlesFromLog,
+  countPairs,
   countWinConditions,
-  deckFromLog,
   isCompleteSample,
+  type PairCount,
   type SampledDeck,
   type WinConditionCount,
 } from "../deck-doctor/top-decks";
@@ -32,6 +35,9 @@ const RANKINGS = [
   { location: UK_LOCATION_ID, players: 50 },
   { location: "global", players: 100 },
 ] as const;
+
+/** Everything a sample stores. One list, so that every place that replaces or deletes has them all. */
+const TABLES = ["top_deck_pair", "top_deck_win_condition", "top_deck_sample"];
 
 /** Players per batch: one game API call each (FR-018). */
 export const TOP_DECK_BATCH_SIZE = 10;
@@ -79,10 +85,9 @@ export async function runTopDeckSample(
     async (run) => {
       if ("kind" in ready) return;
       // What an earlier sample that never completed left behind (FR-021).
-      await run.db.batch([
-        run.db.prepare("DELETE FROM top_deck_win_condition WHERE batch > 0"),
-        run.db.prepare("DELETE FROM top_deck_sample WHERE batch > 0"),
-      ]);
+      await run.db.batch(
+        TABLES.map((table) => run.db.prepare(`DELETE FROM ${table} WHERE batch > 0`)),
+      );
       const tags = await rankedPlayers(run, ready.api);
       if (!tags) return;
       summary.players = tags.length;
@@ -115,6 +120,7 @@ function insertFigures(
   batch: number,
   playersRead: number,
   counts: WinConditionCount[],
+  pairs: PairCount[],
 ): D1PreparedStatement[] {
   return [
     db
@@ -127,6 +133,13 @@ function insertFigures(
            json_extract(value, '$.averageElixir') FROM json_each(?)`,
       )
       .bind(sampledAt, batch, JSON.stringify(counts)),
+    db
+      .prepare(
+        `INSERT INTO top_deck_pair (sampled_at, batch, win_condition_id, card_id, battles, wins)
+         SELECT ?, ?, json_extract(value, '$.winConditionId'), json_extract(value, '$.cardId'),
+           json_extract(value, '$.battles'), json_extract(value, '$.wins') FROM json_each(?)`,
+      )
+      .bind(sampledAt, batch, JSON.stringify(pairs)),
   ];
 }
 
@@ -152,20 +165,24 @@ export async function runTopDeckBatch(
       const { api } = ready;
       const endpoint = "toplog";
       const decks: SampledDeck[] = [];
+      const pairs: PairCount[] = [];
       for (const tag of tags) {
         // One player's failure never stops the others; the run then fails.
         const result = await fetchStep(run, endpoint, tag, () => api.fetchTopPlayerLog(tag));
         if (!result) continue;
         await keepRaw(run.db, { endpoint, tag, fetchedAt: result.fetchedAt, raw: result.raw });
         summary.playersRead += 1;
-        const deck = deckFromLog(result.data, tag);
-        if (deck) decks.push(deck);
+        const battles = battlesFromLog(result.data, tag);
+        // The deck of the player's latest battle; the pairs count every battle.
+        const [latest] = battles;
+        if (latest) decks.push(latest.deck);
+        pairs.push(...countPairs(battles));
       }
       summary.decks = decks.length;
       // Replaces its own figures, so a repeated batch is counted once (FR-019).
       const own = "WHERE sampled_at = ? AND batch = ?";
       await run.db.batch([
-        ...["top_deck_win_condition", "top_deck_sample"].map((table) =>
+        ...TABLES.map((table) =>
           run.db.prepare(`DELETE FROM ${table} ${own}`).bind(scheduledTime, batch),
         ),
         ...insertFigures(
@@ -174,6 +191,7 @@ export async function runTopDeckBatch(
           batch,
           summary.playersRead,
           countWinConditions(decks),
+          addPairs(pairs),
         ),
       ]);
     },
@@ -222,11 +240,26 @@ export async function runTopDeckFinish(
         )
         .bind(scheduledTime, batches)
         .all<WinConditionCount>();
+      const { results: pairs } = await db
+        .prepare(
+          `SELECT win_condition_id AS winConditionId, card_id AS cardId, battles, wins
+           FROM top_deck_pair ${own}`,
+        )
+        .bind(scheduledTime, batches)
+        .all<PairCount>();
       // One transaction, so the screen never sees two samples or none.
       await db.batch([
-        db.prepare("DELETE FROM top_deck_win_condition WHERE sampled_at <= ?").bind(scheduledTime),
-        db.prepare("DELETE FROM top_deck_sample WHERE sampled_at <= ?").bind(scheduledTime),
-        ...insertFigures(db, scheduledTime, 0, summary.playersRead, addCounts(results)),
+        ...TABLES.map((table) =>
+          db.prepare(`DELETE FROM ${table} WHERE sampled_at <= ?`).bind(scheduledTime),
+        ),
+        ...insertFigures(
+          db,
+          scheduledTime,
+          0,
+          summary.playersRead,
+          addCounts(results),
+          addPairs(pairs),
+        ),
       ]);
     },
   );

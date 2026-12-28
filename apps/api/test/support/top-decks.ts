@@ -62,6 +62,15 @@ export const sampleRows = async () => ({
   ).results,
 });
 
+/** Stored pairs, by win condition and card. */
+export const pairRows = async (where = "1") =>
+  (
+    await env.DB.prepare(
+      `SELECT sampled_at, batch, win_condition_id AS wc, card_id AS card, battles, wins
+       FROM top_deck_pair WHERE ${where} ORDER BY sampled_at, batch, wc, card`,
+    ).all()
+  ).results;
+
 export async function clearTopDecks(): Promise<void> {
   await env.DB.batch(
     ["top_deck_sample", "top_deck_win_condition", "top_deck_pair"].map((t) =>

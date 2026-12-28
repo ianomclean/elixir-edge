@@ -59,6 +59,7 @@ it("the whole top-deck job stores no player's tag, name or battle (FR-020, FR-02
   expect(filled.sort()).toEqual([
     "raw_response",
     "sync_run",
+    "top_deck_pair",
     "top_deck_sample",
     "top_deck_win_condition",
   ]);
