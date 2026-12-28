@@ -90,7 +90,7 @@ means `apps/web/`.
 
 - [x] T022 Remove F4's routes, panels and rules that nothing uses now: `api/src/deck-doctor/{archetypes,levels,time-pattern,suggestions,swap}.ts`, their claims, tests and web panels; regenerate `api/openapi.json`. Test first: `api/test/today/openapi.test.ts`: only the routes of contracts/deck-doctor-api.md (FR-012)
 - [x] T023 Check both screens in a browser: `e2e/deck-doctor.spec.ts`, `e2e/today.spec.ts`, `e2e/fixtures.ts`; and stored data and cost: `api/test/deck-doctor/{scale,privacy}.test.ts`, `api/test/ingest/budget.test.ts`. Test first: these are the tests: axe, 360 px, three lines at most, tab bar covers nothing, the copy link under the real headers, pictures that arrive late move nothing, under 2 seconds (US5 AS 1, 2, 4; FR-005, FR-019, FR-036; SC-006 to SC-009)
-- [ ] T024 [P] Point `docs/playbook.md`, `docs/product/vision.md`, `docs/runbooks/{deck-doctor,today-screen}.md`, `specs/003-today-screen/spec.md` and `specs/004-deck-doctor/spec.md` to this spec, and run quickstart.md §1. Test first: none (documents only) (spec, "Notes for the plan")
+- [x] T024 [P] Point `docs/playbook.md`, `docs/product/vision.md`, `docs/runbooks/{deck-doctor,today-screen}.md`, `specs/003-today-screen/spec.md` and `specs/004-deck-doctor/spec.md` to this spec, and run quickstart.md §1. Test first: none (documents only) (spec, "Notes for the plan")
 
 ---
 

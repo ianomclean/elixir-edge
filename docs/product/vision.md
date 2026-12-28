@@ -21,8 +21,11 @@ and built by AI agents working inside strict automated controls.
 
 ## v1 screens (detail in docs/playbook.md, "What it shows you")
 
-1. **Today**: war decks left, river race position, trophies and record today, last 5 battles, nemesis card, one headline, clan UK rank.
-2. **Deck doctor**: win rate per deck, cards and archetypes you lose to, coverage gaps, elixir, level gap, suggestions (rule-based).
+1. **Today**: war decks left, river race position, trophies and record today, last 5 battles, nemesis card, one headline, clan UK rank. Since F4b as in
+   [specs/006-deck-doctor-v2](../../specs/006-deck-doctor-v2/spec.md).
+2. **Deck doctor**: win rate per deck, cards and archetypes you lose to, coverage gaps, elixir, level gap, suggestions (rule-based). Since F4b, two
+   tabs instead: your ladder deck and your war decks, what beats them, and swaps to try
+   ([specs/006-deck-doctor-v2](../../specs/006-deck-doctor-v2/spec.md)).
 3. **Clan**: members with trophies, Path of Legends, donations, war decks, last seen; your percentile; your rival.
 4. **River race**: live standings, decks remaining, projected finish, history.
 5. **Rankings**: clan in UK and global clan and war rankings, with gap to the next clan; top UK and global players.

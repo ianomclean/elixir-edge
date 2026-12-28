@@ -16,7 +16,7 @@ Elixir Edge (working name) is a private web app you check a few times a day. It 
 
 ## What it shows you
 
-One **Today** screen answers "anything I need to do or know right now?" in five seconds. Six deeper screens sit behind it. Everything in v1 comes from the official API plus history the app stores itself; anything marked v2 waits until v1 is stable.
+One **Today** screen answers "anything I need to do or know right now?" in five seconds. Six deeper screens sit behind it. Everything in v1 comes from the official API plus history the app stores itself; anything marked v2 waits until v1 is stable. The first two rows describe F3 and F4 as first built: [specs/006-deck-doctor-v2](../specs/006-deck-doctor-v2/spec.md) now says what each shows.
 
 | Screen | What you see | Why you'd open it | Release |
 | --- | --- | --- | --- |
@@ -32,6 +32,8 @@ One **Today** screen answers "anything I need to do or know right now?" in five 
 All screens work on your phone as an installable web app. The one hard limit to design around is the API's **25-battle window**. Stats get richer every day the app runs, and anything before day one is only what the last 25 battles show.
 
 ## How the deck doctor finds weaknesses
+
+**Since F4b**, both screens follow [specs/006-deck-doctor-v2](../specs/006-deck-doctor-v2/spec.md#what-this-replaces), which says what changed. The deck doctor shows the ladder deck and this week's war decks, with swaps as pictures. The archetype, level and time-of-day panels below are no longer shown.
 
 The deck doctor uses simple, explainable statistics, not a black box. Every claim it makes shows its sample size, and it stays quiet when the sample is too small. These rules go into the deck-doctor spec as acceptance criteria, so agents implement exactly this.
 

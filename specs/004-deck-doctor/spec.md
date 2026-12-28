@@ -6,6 +6,9 @@
 
 **Status**: Ready
 
+**Changed by**: [F4b](../006-deck-doctor-v2/spec.md#what-this-replaces) replaces which panels the deck doctor shows, its suggestions and its card roles. Its table lists each rule
+replaced; the others still apply.
+
 **Input**: Issue #100, "F4 Deck doctor": "Implement the rules in docs/playbook.md "How the deck doctor finds weaknesses" exactly, including the minimum sample sizes. Every insight shows n and links to the battles behind it. Suggestions are template-based, not AI-generated."
 
 ## Clarifications

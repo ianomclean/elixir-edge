@@ -1,13 +1,15 @@
 # Runbook: the deck doctor and its job (F4)
 
-The deck doctor works out the owner's decks, matchups, card levels, time pattern and suggestions from stored battles on
+The deck doctor works out the owner's ladder deck and war decks, what beats them and the swaps to try from stored battles on
 each request, and stores none of it. It never calls the game API. Design:
+[specs/006-deck-doctor-v2](../../specs/006-deck-doctor-v2/spec.md), over the rules of
 [specs/004-deck-doctor](../../specs/004-deck-doctor/spec.md). Code: `apps/api/src/deck-doctor/`, and the job in
 `apps/api/src/ingest/top-deck-sample.ts`.
 
 ## The job F4 adds
 
-Once a day it averages the elixir of top players' decks for each win condition. It is recorded as
+Once a day it averages the elixir of top players' decks for each win condition, and counts the battles and wins of each card
+in those decks (F4b). It is recorded as
 [F2's jobs](clan-sync.md#how-it-runs) are, under three kinds in `sync_run`:
 
 | Kind              | When (UTC)                     | What it does                                                     | Signal to `HC_TOP_DECK_SAMPLE_URL` |
@@ -16,7 +18,8 @@ Once a day it averages the elixir of top players' decks for each win condition. 
 | `top-deck-batch`  | From 07:15, 2 minutes apart    | Reads up to 10 players' battle logs, stores counts               | None                               |
 | `top-deck-finish` | 10 minutes after the last batch | Adds the batches up if 90% of players were read                 | Success, or `/fail`                |
 
-`card-list-sync` (F3) now also stores each card's elixir cost.
+`card-list-sync` (F3) now also stores each card's elixir cost, and the addresses of its pictures (F4b). A card with no stored
+address shows by name until the next run.
 
 ## Healthchecks configuration (owner, once)
 
@@ -45,8 +48,7 @@ stays on the screen, marked out of date after 48 hours, and the next day's run i
 ## The card-role list
 
 `apps/api/src/deck-doctor/card-roles.ts` says what each card does. The owner approves every change by PR. A card that isn't
-on it shows as "Not classified", and no gap is reported in a deck holding it. The "All decks" view names every such card, and
-each daily `card-list-sync` sends one Sentry warning per card, "Card not classified: … (date)", until it is on the list. After a new
+on it is named behind a tap in the Deck check, and no gap is reported in a deck holding it. Each daily `card-list-sync` sends one Sentry warning per card, "Card not classified: … (date)", until it is on the list. After a new
 card comes out:
 
 1. Find its ID:
