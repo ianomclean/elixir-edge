@@ -1,9 +1,17 @@
 // The battles behind each claim (specs/004-deck-doctor FR-023, contracts/deck-doctor-api.md). A claim
-// is a name, such as `card:26000055`, for one filter over the owner's battles. Pure.
+// is a name, such as `card:26000055`, for one filter over the owner's battles, and can be narrowed to one
+// deck and one mode (specs/006-deck-doctor-v2 FR-006, FR-007). Pure.
 import { isAgainst } from "./archetypes";
 import { levelGroup } from "./levels";
-import { deckCards, type Battles, type CountedBattle, type PlayedBattle } from "./records";
+import {
+  deckCards,
+  type Battles,
+  type CountedBattle,
+  type Mode,
+  type PlayedBattle,
+} from "./records";
 import { SESSION_LENGTHS, timeBattles, type TimedBattle } from "./time-pattern";
+import { isDay, windowEnding } from "./trend";
 
 /** The battles a claim counts, newest first. */
 type Select = (battles: Battles) => readonly PlayedBattle[];
@@ -16,6 +24,10 @@ export interface Claim {
 
 const cardId = (value: string): number | null => (/^\d{1,9}$/.test(value) ? Number(value) : null);
 
+const MODES: readonly Mode[] = ["ladder_pol", "war", "other"];
+/** A mode by name, or null. */
+export const parseMode = (value: string): Mode | null => MODES.find((m) => m === value) ?? null;
+
 /** The filter of a claim about counted battles, and the card it is about. */
 function countedFilter(
   kind: string,
@@ -26,9 +38,12 @@ function countedFilter(
   const id = cardId(value);
   switch (kind) {
     case "mode":
-      return ["ladder_pol", "war", "other"].includes(value)
-        ? { keep: (b) => b.mode === value }
-        : null;
+      return parseMode(value) ? { keep: (b) => b.mode === value } : null;
+    case "days": {
+      if (!isDay(value)) return null;
+      const { from, before } = windowEnding(value);
+      return { keep: (b) => b.time >= from && b.time < before };
+    }
     case "card":
       return id === null ? null : { cardId: id, keep: (b) => b.opponentCards.includes(id) };
     case "archetype":
@@ -59,14 +74,21 @@ function timeFilter(
   return null;
 }
 
-/** A claim by name, for one deck or, with `deck` null, for all. Null when there is no such claim. */
-export function parseClaim(name: string, deck: string | null): Claim | null {
+/**
+ * A claim by name, for one deck and one mode or, where they are null, for all. Null when there is no
+ * such claim.
+ */
+export function parseClaim(
+  name: string,
+  deck: string | null,
+  mode: Mode | null = null,
+): Claim | null {
   if (deck !== null && deckCards(deck) === null) return null;
   const [kind = "", value, ...rest] = name.split(":");
   if (rest.length > 0) return null;
   const inTime = timeFilter(kind, value);
   if (inTime) {
-    if (deck !== null) return null;
+    if (deck !== null || mode !== null) return null;
     const select: Select = ({ played }) =>
       timeBattles(played)
         .filter(inTime)
@@ -78,6 +100,11 @@ export function parseClaim(name: string, deck: string | null): Claim | null {
   return {
     cardId: filter.cardId ?? null,
     select: ({ counted }) =>
-      counted.filter((b) => (deck === null || b.deck === deck) && filter.keep(b)),
+      counted.filter(
+        (b) =>
+          (deck === null || b.deck === deck) &&
+          (mode === null || b.mode === mode) &&
+          filter.keep(b),
+      ),
   };
 }

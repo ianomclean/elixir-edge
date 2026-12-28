@@ -15,6 +15,20 @@ export const DeckCardSchema = CardSchema.extend({ slot: z.enum(["evolution", "he
 
 const Deck = z.array(DeckCardSchema).length(8);
 
+/** A card as the app shows it (specs/006-deck-doctor-v2 FR-004). */
+export const ShownCardSchema = CardSchema.extend({
+  elixirCost: z.int().min(0).nullable(),
+  /** The address of the game's own picture of it, for its slot if it is in one. */
+  picture: z.url().nullable(),
+});
+export const ShownDeckCardSchema = ShownCardSchema.extend({
+  slot: z.enum(["evolution", "hero"]).nullable(),
+});
+export const LevelledCardSchema = ShownDeckCardSchema.extend({
+  /** On the game's own scale, the same for every rarity (FR-011). */
+  level: z.int(),
+});
+
 export const ElixirSchema = z.strictObject({
   /** Null when no card's cost is known. */
   average: z.number().min(0).nullable(),
@@ -258,19 +272,15 @@ export const DeckViewSchema = z.strictObject({
   ...matchups,
 });
 
-export const EvidenceCardSchema = DeckCardSchema.extend({
-  level: z.int(),
-  /** The card's own maximum level: it differs by rarity. */
-  maxLevel: z.int(),
-});
-
 /** One page of the battles behind a claim (FR-023). */
 export const EvidenceSchema = z.strictObject({
   claim,
   /** The card the claim is about, if any. */
-  card: CardSchema.nullable(),
+  card: ShownCardSchema.nullable(),
   /** The deck the claim is about, or null for all decks. */
-  deck: Deck.nullable(),
+  deck: z.array(ShownDeckCardSchema).length(8).nullable(),
+  /** The mode the claim is about, or null for all. */
+  mode: mode.nullable(),
   /** The claim's n. */
   total: z.int().min(0),
   page: z.int().min(1),
@@ -283,9 +293,9 @@ export const EvidenceSchema = z.strictObject({
       result: z.enum(["win", "loss", "draw"]),
       ownCrowns: z.int().min(0),
       opponentCrowns: z.int().min(0),
-      own: z.array(EvidenceCardSchema),
+      own: z.array(LevelledCardSchema),
       /** One deck for each opponent: two in 2v2, which only the time pattern counts. */
-      opponents: z.array(z.array(EvidenceCardSchema)),
+      opponents: z.array(z.array(LevelledCardSchema)),
     }),
   ),
 });
@@ -304,5 +314,7 @@ export type TimePattern = z.infer<typeof TimePatternSchema>;
 export type Suggestions = z.infer<typeof SuggestionsSchema>;
 export type CardsPanel = z.infer<typeof CardsPanelSchema>;
 export type Archetype = z.infer<typeof ArchetypeSchema>;
-export type EvidenceCard = z.infer<typeof EvidenceCardSchema>;
+export type ShownCard = z.infer<typeof ShownCardSchema>;
+export type ShownDeckCard = z.infer<typeof ShownDeckCardSchema>;
+export type LevelledCard = z.infer<typeof LevelledCardSchema>;
 export type Evidence = z.infer<typeof EvidenceSchema>;

@@ -1,6 +1,6 @@
 import { cleanup, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { Evidence, EvidenceCard } from "@/lib/deck-doctor";
+import type { Evidence, LevelledCard } from "@/lib/deck-doctor";
 import {
   DECK,
   DECK_PATH,
@@ -17,22 +17,24 @@ afterEach(() => {
   window.history.replaceState(null, "", "/");
 });
 
-const played = (...first: EvidenceCard[]) =>
+const NOTHING_MORE = { elixirCost: null, picture: null };
+const played = (...first: LevelledCard[]) =>
   deckOf()
-    .map((c): EvidenceCard => ({ ...c, level: 11, maxLevel: 16 }))
+    .map((c): LevelledCard => ({ ...c, ...NOTHING_MORE, level: 11 }))
     .toSpliced(0, first.length, ...first);
-const HOG: EvidenceCard = {
+const HOG: LevelledCard = {
   id: 26000021,
   name: "Hog Rider",
+  ...NOTHING_MORE,
   slot: "hero",
   level: 12,
-  maxLevel: 14,
 };
 
 const evidence = (changes: Partial<Evidence> = {}): Evidence => ({
   claim: "card:26000021",
-  card: { id: 26000021, name: "Hog Rider" },
+  card: { id: 26000021, name: "Hog Rider", ...NOTHING_MORE },
   deck: null,
+  mode: null,
   total: 1,
   page: 1,
   pages: 1,
@@ -57,15 +59,15 @@ describe("the battles behind a claim (FR-023)", () => {
     const battle = panel("Against Hog Rider").getByRole("listitem").textContent;
     // 23:30 UTC in July is 00:30 the next day in the UK.
     expect(battle).toMatch(/^Lost 0–2, 2 July 2026, 00:30, War/);
-    expect(battle).toContain("You: Card 1 level 11 of 16, ");
-    expect(battle).toContain("Opponent: Hog Rider (Hero) level 12 of 14, ");
+    expect(battle).toContain("You: Card 1 level 11, ");
+    expect(battle).toContain("Opponent: Hog Rider (Hero) level 12, ");
     expect(panel("Against Hog Rider").text()).toContain("1 battle, newest first.");
   });
 
   it("US3 AS1: says how many there are and pages through them all", async () => {
     await openApp(
       `/deck-doctor/battles?claim=battles&deck=${DECK}&page=2`,
-      evidence({ claim: "battles", card: null, deck: deckOf(), total: 60, page: 2, pages: 3 }),
+      evidence({ claim: "battles", card: null, deck: played(), total: 60, page: 2, pages: 3 }),
     );
     expect(panel("Every battle counted").text()).toContain(
       "60 battles, newest first. Page 2 of 3.",

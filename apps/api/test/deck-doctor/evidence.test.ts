@@ -108,9 +108,11 @@ describe("GET /api/deck-doctor/battles (FR-023)", () => {
     expect(battle?.own[0]).toEqual({
       id: HOG,
       name: "Hog Rider",
+      elixirCost: null,
+      picture: null,
       slot: "evolution",
-      level: 12,
-      maxLevel: 14,
+      // 2 below its own maximum of 14, on the game's scale of 16 (F4b FR-011).
+      level: 14,
     });
     expect(battle?.opponents[0]?.[0]).toMatchObject({ id: GOLEM, name: null, level: 16 });
     expect(JSON.stringify(body)).not.toMatch(/PQL|tag/i);
@@ -138,7 +140,29 @@ describe("GET /api/deck-doctor/battles (FR-023)", () => {
     const [newest] = (await overview()).decks;
     const evidence = await getEvidence("battles", newest?.deck);
     expect(evidence.total).toBe(6);
-    expect(evidence.deck).toEqual(newest?.cards);
+    expect(evidence.deck).toMatchObject(newest?.cards ?? []);
+  });
+
+  it("keeps to one mode, named in the answer (F4b FR-006)", async () => {
+    await storeDoctorBattles(MIXED);
+    expect(await getEvidence("battles", undefined, "war")).toMatchObject({ total: 7, mode: "war" });
+    expect(await getEvidence("battles")).toMatchObject({ total: 43, mode: null });
+  });
+
+  it("shows each card's cost and its slot's own picture (F4b FR-004)", async () => {
+    const at = (name: string) => `https://api-assets.clashroyale.com/${name}.png`;
+    await env.DB.prepare(
+      "UPDATE card SET elixir_cost = 4, picture = ?, picture_evolution = ? WHERE id = 26000021",
+    )
+      .bind(at("hog"), at("hog-evolution"))
+      .run();
+    await storeDoctorBattles([
+      { own: [{ id: HOG, slot: "evolution" }, ...deck().slice(1)], opponents: [deck(HOG)] },
+    ]);
+    const { battles, card } = await getEvidence("card:26000021");
+    expect(card).toMatchObject({ elixirCost: 4, picture: at("hog") });
+    expect(battles[0]?.own[0]).toMatchObject({ elixirCost: 4, picture: at("hog-evolution") });
+    expect(battles[0]?.opponents[0]?.[0]).toMatchObject({ picture: at("hog") });
   });
 
   it.each([
@@ -146,6 +170,8 @@ describe("GET /api/deck-doctor/battles (FR-023)", () => {
     "?claim=",
     "?claim=x",
     "?claim=battles&deck=x",
+    "?claim=battles&mode=x",
+    "?claim=battles&mode=",
     "?claim=battles&page=0",
     "?claim=battles&page=1.5",
     "?claim=battles&page=-1",

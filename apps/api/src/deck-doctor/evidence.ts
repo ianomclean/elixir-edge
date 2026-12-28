@@ -2,10 +2,11 @@
 // tag, so the 90-day deletion of other players' tags changes nothing (FR-026).
 import { z } from "zod";
 import { StoredCardSchema } from "../battles/normalise";
+import { gameLevel, topLevelOf, type StoredLevel } from "./card-levels";
 import type { Claim } from "./claims";
-import type { Evidence, EvidenceCard } from "./contract";
-import type { Battles } from "./records";
-import { cardOf, namedDeck, type StoredCards } from "./views";
+import type { Evidence, LevelledCard } from "./contract";
+import type { Battles, Mode } from "./records";
+import { shownCard, shownDeck, type StoredCards } from "./views";
 
 export const PAGE_SIZE = 25;
 
@@ -27,6 +28,7 @@ export interface EvidenceRequest {
   name: string;
   claim: Claim;
   deck: string | null;
+  mode: Mode | null;
   /** 1 and up. */
   page: number;
 }
@@ -35,7 +37,8 @@ export async function loadEvidence(
   db: D1Database,
   battles: Battles,
   cards: StoredCards,
-  { name, claim, deck, page }: EvidenceRequest,
+  owned: readonly StoredLevel[],
+  { name, claim, deck, mode: ofMode, page }: EvidenceRequest,
 ): Promise<Evidence> {
   const counted = claim.select(battles);
   const rows = counted.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE).map((b) => b.row);
@@ -51,19 +54,30 @@ export async function loadEvidence(
     )
     .bind(JSON.stringify(rows))
     .all<EvidenceRow>();
-  const byRow = new Map(results.map((r) => [r.row, r]));
+  const byRow = new Map(
+    results.map((r) => [
+      r.row,
+      {
+        ...r,
+        own: DecksSchema.parse([JSON.parse(r.own)]).flat(),
+        opponents: DecksSchema.parse(JSON.parse(r.opponents)),
+      },
+    ]),
+  );
+  const shown = [...byRow.values()].flatMap(({ own, opponents }) => [own, ...opponents]);
+  const topLevel = topLevelOf(owned, ...shown);
 
-  const named = (deckCards: z.infer<typeof DecksSchema>[number]): EvidenceCard[] =>
+  const named = (deckCards: z.infer<typeof DecksSchema>[number]): LevelledCard[] =>
     deckCards.map(({ id, slot, level, maxLevel }) => ({
-      ...cardOf(cards, id),
+      ...shownCard(cards, id, slot),
       slot,
-      level,
-      maxLevel,
+      level: gameLevel({ level, maxLevel }, topLevel),
     }));
   return {
     claim: name,
-    card: claim.cardId === null ? null : cardOf(cards, claim.cardId),
-    deck: deck === null ? null : namedDeck(cards, deck),
+    card: claim.cardId === null ? null : shownCard(cards, claim.cardId),
+    deck: deck === null ? null : shownDeck(cards, deck),
+    mode: ofMode,
     total: counted.length,
     page,
     pages: Math.ceil(counted.length / PAGE_SIZE),
@@ -71,9 +85,8 @@ export async function loadEvidence(
       const row = byRow.get(id);
       if (!row) return [];
       const { time, mode, result, ownCrowns, opponentCrowns } = row;
-      const [own = []] = DecksSchema.parse([JSON.parse(row.own)]);
-      const opponents = DecksSchema.parse(JSON.parse(row.opponents)).map(named);
-      return [{ time, mode, result, ownCrowns, opponentCrowns, own: named(own), opponents }];
+      const decks = { own: named(row.own), opponents: row.opponents.map(named) };
+      return [{ time, mode, result, ownCrowns, opponentCrowns, ...decks }];
     }),
   };
 }

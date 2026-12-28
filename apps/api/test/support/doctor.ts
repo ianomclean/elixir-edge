@@ -1,7 +1,16 @@
 // Pure helpers for the deck doctor's rules: counted battles made by hand. No D1, so the mutation
 // tests can use them too.
 import type { CountedBattle } from "../../src/deck-doctor/records";
-import type { DoctorData } from "../../src/deck-doctor/views";
+import type { DoctorData, StoredCard } from "../../src/deck-doctor/views";
+
+/** A stored card with no pictures. */
+export const storedCard = (name: string, elixirCost: number | null): StoredCard => ({
+  name,
+  elixirCost,
+  picture: null,
+  pictureEvolution: null,
+  pictureHero: null,
+});
 
 let row = 0;
 

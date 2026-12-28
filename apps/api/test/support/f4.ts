@@ -116,8 +116,14 @@ export async function getDoctor(path: string, status = 200): Promise<unknown> {
 }
 
 /** Every page of the battles behind a claim. */
-export async function getEvidence(claim: string, deckId?: string): Promise<Evidence> {
-  const query = new URLSearchParams({ claim, ...(deckId === undefined ? {} : { deck: deckId }) });
+export async function getEvidence(
+  claim: string,
+  deckId?: string,
+  mode?: string,
+): Promise<Evidence> {
+  const query = new URLSearchParams({ claim });
+  if (deckId !== undefined) query.set("deck", deckId);
+  if (mode !== undefined) query.set("mode", mode);
   const get = async (page: number) =>
     EvidenceSchema.parse(await getDoctor(`/battles?${query.toString()}&page=${String(page)}`));
   const first = await get(1);

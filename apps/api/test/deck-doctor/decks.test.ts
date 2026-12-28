@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { modeRates, winPercent, winRate } from "../../src/deck-doctor/decks";
 import { deckView } from "../../src/deck-doctor/views";
-import { doctorData, someBattles } from "../support/doctor";
+import { doctorData, someBattles, storedCard } from "../support/doctor";
 
-const cards = new Map([[1, { name: "Knight", elixirCost: 3 }]]);
+const cards = new Map([[1, storedCard("Knight", 3)]]);
 
 describe("win rate by mode (FR-007)", () => {
   it("US1 AS3: 3 wins, 1 loss and 1 draw in ladder is 60%, n=5", () => {

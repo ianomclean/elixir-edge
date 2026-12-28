@@ -1,5 +1,6 @@
 // Builds the deck doctor's responses from the owner's battles and the stored cards (specs/004-deck-
 // doctor/contracts/deck-doctor-api.md). Pure: load.ts reads D1.
+import { pictureFor, type CardPictures } from "../cards/pictures";
 import { isStale } from "../today/freshness";
 import { rateArchetypes } from "./archetypes";
 import { hasRole, notClassified } from "./card-roles";
@@ -16,6 +17,8 @@ import type {
   Mode,
   Overview,
   Range,
+  ShownCard,
+  ShownDeckCard,
   Suggestions,
   TimePattern,
 } from "./contract";
@@ -31,8 +34,13 @@ import type { OwnedCard } from "./swap";
 import { findTimePattern } from "./time-pattern";
 import { SAMPLE_FRESH_MS, type WinConditionCount } from "./top-decks";
 
-/** The stored cards by ID (F3's list, with F4's elixir cost). */
-export type StoredCards = ReadonlyMap<number, { name: string; elixirCost: number | null }>;
+export interface StoredCard extends CardPictures {
+  name: string;
+  elixirCost: number | null;
+}
+
+/** The stored cards by ID. */
+export type StoredCards = ReadonlyMap<number, StoredCard>;
 
 /** The latest complete top-deck sample. */
 export interface TopDeckSample {
@@ -54,6 +62,23 @@ export const cardOf = (cards: StoredCards, id: number): Card => ({
   id,
   name: cards.get(id)?.name ?? null,
 });
+
+/** A card with its cost and the picture for its slot; both null when it isn't stored yet. */
+export function shownCard(
+  cards: StoredCards,
+  id: number,
+  slot: ShownDeckCard["slot"] = null,
+): ShownCard {
+  const card = cards.get(id);
+  return {
+    ...cardOf(cards, id),
+    elixirCost: card?.elixirCost ?? null,
+    picture: card ? pictureFor(card, slot) : null,
+  };
+}
+
+export const shownDeck = (cards: StoredCards, deck: string): ShownDeckCard[] =>
+  (deckCards(deck) ?? []).map(({ id, slot }) => ({ ...shownCard(cards, id, slot), slot }));
 
 export const namedDeck = (cards: StoredCards, deck: string): DeckCard[] =>
   (deckCards(deck) ?? []).map(({ id, slot }) => ({ ...cardOf(cards, id), slot }));

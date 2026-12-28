@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { isAgainst, rateArchetypes } from "../../src/deck-doctor/archetypes";
 import { deckView, overview } from "../../src/deck-doctor/views";
-import { doctorData, someBattles } from "../support/doctor";
+import { doctorData, someBattles, storedCard } from "../support/doctor";
 
 const [HOG, GOLEM, MINER, KNIGHT] = [26000021, 26000009, 26000032, 26000000];
 const against = (n: number, losses: number, ...opponentCards: number[]) =>
   someBattles(n, losses, { opponentCards });
-const cards = new Map([[HOG, { name: "Hog Rider", elixirCost: 4 }]]);
+const cards = new Map([[HOG, storedCard("Hog Rider", 4)]]);
 
 describe("rateArchetypes (FR-009)", () => {
   it("US2 AS4: judges 4 battles against Hog Rider but not 3 against Golem", () => {

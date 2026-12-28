@@ -12,7 +12,7 @@ import {
   isEvidence,
   MODES,
   type Evidence,
-  type EvidenceCard,
+  type LevelledCard,
 } from "@/lib/deck-doctor";
 import { ukDateTime } from "@/lib/format";
 import { useApi } from "@/lib/use-api";
@@ -20,13 +20,11 @@ import { Loading } from "./DeckDoctorScreen";
 
 const RESULTS = { win: "Won", loss: "Lost", draw: "Drew" };
 
-function DeckLine({ label, cards }: { label: string; cards: EvidenceCard[] }) {
+function DeckLine({ label, cards }: { label: string; cards: LevelledCard[] }) {
   return (
     <p>
       <span className="font-semibold">{`${label}: `}</span>
-      {cards
-        .map((c) => `${cardName(c)} level ${String(c.level)} of ${String(c.maxLevel)}`)
-        .join(", ")}
+      {cards.map((c) => `${cardName(c)} level ${String(c.level)}`).join(", ")}
     </p>
   );
 }

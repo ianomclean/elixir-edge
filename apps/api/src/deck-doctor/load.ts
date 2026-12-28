@@ -5,7 +5,7 @@ import type { Env } from "../env";
 import { normaliseTag } from "../ingest/client";
 import { parseBattles, type Battles } from "./records";
 import type { OwnedCard } from "./swap";
-import type { StoredCards, TopDeckSample } from "./views";
+import type { StoredCard, StoredCards, TopDeckSample } from "./views";
 
 export type DoctorEnv = Pick<Env, "DB" | "CR_PLAYER_TAG">;
 
@@ -57,9 +57,12 @@ export async function loadBattles(env: DoctorEnv): Promise<Battles> {
 
 export async function loadCards(db: D1Database): Promise<StoredCards> {
   const { results } = await db
-    .prepare("SELECT id, name, elixir_cost AS elixirCost FROM card")
-    .all<{ id: number; name: string; elixirCost: number | null }>();
-  return new Map(results.map(({ id, name, elixirCost }) => [id, { name, elixirCost }]));
+    .prepare(
+      `SELECT id, name, elixir_cost AS elixirCost, picture, picture_evolution AS pictureEvolution,
+         picture_hero AS pictureHero FROM card`,
+    )
+    .all<StoredCard & { id: number }>();
+  return new Map(results.map(({ id, ...card }) => [id, card]));
 }
 
 /** The latest complete sample (FR-021): batch 0 of the one row left when a sample finishes. */

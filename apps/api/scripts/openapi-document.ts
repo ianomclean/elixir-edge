@@ -67,15 +67,16 @@ export function openApiDocument({ today, overview, deckView, evidence }: Contrac
           operationId: "getDeckDoctorBattles",
           summary: "The battles behind a claim, newest first, 25 to a page",
           description:
-            "Needs a Cloudflare Access token. Claims are listed in specs/004-deck-doctor/contracts/deck-doctor-api.md.",
+            "Needs a Cloudflare Access token. Claims are listed in specs/006-deck-doctor-v2/contracts/deck-doctor-api.md.",
           parameters: [
             query("claim", "string", true),
             query("deck", "string"),
+            query("mode", "string"),
             query("page", "integer"),
           ],
           responses: {
             "200": { description: "One page of battles", content: json(evidence) },
-            "400": { description: "No such claim, deck or page" },
+            "400": { description: "No such claim, deck, mode or page" },
             ...forbidden,
           },
         },

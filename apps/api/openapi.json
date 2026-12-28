@@ -2228,7 +2228,7 @@
       "get": {
         "operationId": "getDeckDoctorBattles",
         "summary": "The battles behind a claim, newest first, 25 to a page",
-        "description": "Needs a Cloudflare Access token. Claims are listed in specs/004-deck-doctor/contracts/deck-doctor-api.md.",
+        "description": "Needs a Cloudflare Access token. Claims are listed in specs/006-deck-doctor-v2/contracts/deck-doctor-api.md.",
         "parameters": [
           {
             "name": "claim",
@@ -2240,6 +2240,14 @@
           },
           {
             "name": "deck",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "mode",
             "in": "query",
             "required": false,
             "schema": {
@@ -2280,9 +2288,20 @@
                           "nullable": true,
                           "type": "string",
                           "minLength": 1
+                        },
+                        "elixirCost": {
+                          "nullable": true,
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "picture": {
+                          "nullable": true,
+                          "type": "string",
+                          "format": "uri"
                         }
                       },
-                      "required": ["id", "name"],
+                      "required": ["id", "name", "elixirCost", "picture"],
                       "additionalProperties": false
                     },
                     "deck": {
@@ -2303,15 +2322,31 @@
                             "type": "string",
                             "minLength": 1
                           },
+                          "elixirCost": {
+                            "nullable": true,
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "picture": {
+                            "nullable": true,
+                            "type": "string",
+                            "format": "uri"
+                          },
                           "slot": {
                             "nullable": true,
                             "type": "string",
                             "enum": ["evolution", "hero"]
                           }
                         },
-                        "required": ["id", "name", "slot"],
+                        "required": ["id", "name", "elixirCost", "picture", "slot"],
                         "additionalProperties": false
                       }
+                    },
+                    "mode": {
+                      "nullable": true,
+                      "type": "string",
+                      "enum": ["ladder_pol", "war", "other"]
                     },
                     "total": {
                       "type": "integer",
@@ -2371,6 +2406,17 @@
                                   "type": "string",
                                   "minLength": 1
                                 },
+                                "elixirCost": {
+                                  "nullable": true,
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 9007199254740991
+                                },
+                                "picture": {
+                                  "nullable": true,
+                                  "type": "string",
+                                  "format": "uri"
+                                },
                                 "slot": {
                                   "nullable": true,
                                   "type": "string",
@@ -2380,14 +2426,9 @@
                                   "type": "integer",
                                   "minimum": -9007199254740991,
                                   "maximum": 9007199254740991
-                                },
-                                "maxLevel": {
-                                  "type": "integer",
-                                  "minimum": -9007199254740991,
-                                  "maximum": 9007199254740991
                                 }
                               },
-                              "required": ["id", "name", "slot", "level", "maxLevel"],
+                              "required": ["id", "name", "elixirCost", "picture", "slot", "level"],
                               "additionalProperties": false
                             }
                           },
@@ -2408,6 +2449,17 @@
                                     "type": "string",
                                     "minLength": 1
                                   },
+                                  "elixirCost": {
+                                    "nullable": true,
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "picture": {
+                                    "nullable": true,
+                                    "type": "string",
+                                    "format": "uri"
+                                  },
                                   "slot": {
                                     "nullable": true,
                                     "type": "string",
@@ -2417,14 +2469,16 @@
                                     "type": "integer",
                                     "minimum": -9007199254740991,
                                     "maximum": 9007199254740991
-                                  },
-                                  "maxLevel": {
-                                    "type": "integer",
-                                    "minimum": -9007199254740991,
-                                    "maximum": 9007199254740991
                                   }
                                 },
-                                "required": ["id", "name", "slot", "level", "maxLevel"],
+                                "required": [
+                                  "id",
+                                  "name",
+                                  "elixirCost",
+                                  "picture",
+                                  "slot",
+                                  "level"
+                                ],
                                 "additionalProperties": false
                               }
                             }
@@ -2443,14 +2497,23 @@
                       }
                     }
                   },
-                  "required": ["claim", "card", "deck", "total", "page", "pages", "battles"],
+                  "required": [
+                    "claim",
+                    "card",
+                    "deck",
+                    "mode",
+                    "total",
+                    "page",
+                    "pages",
+                    "battles"
+                  ],
                   "additionalProperties": false
                 }
               }
             }
           },
           "400": {
-            "description": "No such claim, deck or page"
+            "description": "No such claim, deck, mode or page"
           },
           "403": {
             "description": "No valid Access token"

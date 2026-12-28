@@ -2,7 +2,7 @@
 // Access like every other, and over stored data only (FR-027).
 import { Hono } from "hono";
 import type { Env } from "../env";
-import { parseClaim } from "./claims";
+import { parseClaim, parseMode } from "./claims";
 import { DeckViewSchema, EvidenceSchema, OverviewSchema } from "./contract";
 import { loadEvidence } from "./evidence";
 import { loadBattles, loadCards, loadOwned, loadSample } from "./load";
@@ -25,10 +25,18 @@ export const deckDoctorRoutes = new Hono<{ Bindings: Env }>()
     return view ? c.json(DeckViewSchema.parse(view)) : c.json({ error: "not_found" }, 404);
   })
   .get("/battles", async (c) => {
-    const { claim: name = "", deck = null, page = "1" } = c.req.query();
-    const claim = parseClaim(name, deck);
-    if (!claim || !/^[1-9]\d{0,5}$/.test(page)) return c.json({ error: "bad_request" }, 400);
-    const [battles, cards] = await Promise.all([loadBattles(c.env), loadCards(c.env.DB)]);
-    const request = { name, claim, deck, page: Number(page) };
-    return c.json(EvidenceSchema.parse(await loadEvidence(c.env.DB, battles, cards, request)));
+    const { claim: name = "", deck = null, mode: modeName, page = "1" } = c.req.query();
+    const mode = modeName === undefined ? null : parseMode(modeName);
+    const claim = parseClaim(name, deck, mode);
+    if (!claim || (mode === null && modeName !== undefined) || !/^[1-9]\d{0,5}$/.test(page)) {
+      return c.json({ error: "bad_request" }, 400);
+    }
+    const [battles, cards, owned] = await Promise.all([
+      loadBattles(c.env),
+      loadCards(c.env.DB),
+      loadOwned(c.env),
+    ]);
+    const request = { name, claim, deck, mode, page: Number(page) };
+    const evidence = await loadEvidence(c.env.DB, battles, cards, owned, request);
+    return c.json(EvidenceSchema.parse(evidence));
   });

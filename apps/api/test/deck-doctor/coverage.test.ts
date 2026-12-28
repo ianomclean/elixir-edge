@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { checkCoverage, type CoverageItem } from "../../src/deck-doctor/coverage";
 import { deckView } from "../../src/deck-doctor/views";
-import { doctorData, someBattles } from "../support/doctor";
+import { doctorData, someBattles, storedCard } from "../support/doctor";
 
 // Listed cards with one role each, or none (KNIGHT, GOBLINS…).
 const [ARCHERS, MUSKETEER, HOG, PEKKA, CANNON] = [26000001, 26000014, 26000021, 26000004, 27000000];
@@ -79,10 +79,10 @@ describe("checkCoverage (FR-010)", () => {
 
 describe("the deck view's coverage and elixir", () => {
   const names = new Map([
-    [HOG, { name: "Hog Rider", elixirCost: 4 }],
-    [BALLOON, { name: "Balloon", elixirCost: 5 }],
-    [LAVA, { name: "Lava Hound", elixirCost: 7 }],
-    [ARCHERS, { name: "Archers", elixirCost: null }],
+    [HOG, storedCard("Hog Rider", 4)],
+    [BALLOON, storedCard("Balloon", 5)],
+    [LAVA, storedCard("Lava Hound", 7)],
+    [ARCHERS, storedCard("Archers", null)],
   ]);
   const view = (cards: number[], overrides: Parameters<typeof doctorData>[1] = {}) => {
     const key = cards.toSorted((a, b) => a - b).join("-");

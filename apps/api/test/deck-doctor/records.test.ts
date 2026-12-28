@@ -9,7 +9,7 @@ import {
   type DeckCard,
 } from "../../src/deck-doctor/records";
 import { overview } from "../../src/deck-doctor/views";
-import { counted } from "../support/doctor";
+import { counted, storedCard } from "../support/doctor";
 
 const plain = (...ids: number[]): DeckCard[] => ids.map((id) => ({ id, slot: null }));
 
@@ -146,8 +146,8 @@ describe("averageElixir", () => {
 
 describe("overview (FR-002, FR-005)", () => {
   const cards = new Map([
-    [1, { name: "Knight", elixirCost: 3 }],
-    [2, { name: "Mirror", elixirCost: null }],
+    [1, storedCard("Knight", 3)],
+    [2, storedCard("Mirror", null)],
   ]);
 
   it("names each deck's cards and says which its average leaves out", () => {
