@@ -1,12 +1,7 @@
-import { cleanup } from "@testing-library/react";
+import { cleanup, fireEvent } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { panel, renderToday } from "@/test/render-today";
 import { FRESH } from "@/test/today";
-
-const TITLE = "Nemesis card";
-const noFigures = () => {
-  expect(panel(TITLE).text().replace("Fetched 11:45", "")).not.toMatch(/%|\d battles?/);
-};
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -17,27 +12,42 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe("the nemesis panel", () => {
-  it("US3 AS1: shows the card and both rates with their battles, for the last 30 days", async () => {
-    await renderToday({
-      nemesis: {
-        status: "ok",
-        card: "Mega Knight",
-        lossPercent: 75,
-        battles: 8,
-        overallLossPercent: 50,
-        overallBattles: 20,
-        ...FRESH,
-      },
-    });
-    for (const text of [
-      "Mega Knight",
-      "75% lost, 8 battles",
-      "50% lost overall, 20 battles",
-      "Last 30 days",
-    ]) {
-      expect(panel(TITLE).getByText(text)).toBeTruthy();
-    }
+const TITLE = "Today's nemesis";
+const nemesis = {
+  status: "ok",
+  card: {
+    id: 26000055,
+    name: "Mega Knight",
+    elixirCost: 7,
+    picture: "https://api-assets.clashroyale.com/cards/300/mk.png",
+  },
+  lossPercent: 75,
+  losses: 6,
+  battles: 8,
+  overallLossPercent: 50,
+  overallBattles: 20,
+  ...FRESH,
+} as const;
+
+describe("today's nemesis (FR-029)", () => {
+  it("US4 AS5: shows the picture, 6 of 8 lost in the last 30 days, and the way to its fix", async () => {
+    await renderToday({ nemesis });
+    expect(panel(TITLE).getByRole("img", { name: "Mega Knight" })).toBeTruthy();
+    expect(panel(TITLE).getByText("6 of 8")).toBeTruthy();
+    expect(panel(TITLE).getByText("battles lost against it")).toBeTruthy();
+    expect(panel(TITLE).getByText("last 30 days")).toBeTruthy();
+    expect(panel(TITLE).getByRole("link", { name: "See the fix" }).getAttribute("href")).toBe(
+      "/deck-doctor?answer=26000055",
+    );
+  });
+
+  it("keeps the overall loss rate and its battles behind a tap", async () => {
+    await renderToday({ nemesis });
+    expect(panel(TITLE).text()).not.toMatch(/%/);
+    fireEvent.click(panel(TITLE).getByRole("button", { name: "Compared with your other battles" }));
+    expect(
+      panel(TITLE).getByText("You lost 75% of 8 battles against it, and 50% of 20 battles overall"),
+    ).toBeTruthy();
   });
 
   it.each([
@@ -46,15 +56,15 @@ describe("the nemesis panel", () => {
       "none_above_overall",
       "No card beats you more often than your overall loss rate in the last 30 days.",
     ],
-  ] as const)("US3 AS3: says why there is no card (%s), with no figures", async (reason, text) => {
+  ] as const)("says why there is no card (%s), with no fix", async (reason, words) => {
     await renderToday({ nemesis: { status: "none", reason, ...FRESH } });
-    expect(panel(TITLE).getByText(text)).toBeTruthy();
-    expect(panel(TITLE).text()).not.toMatch(/%/);
+    expect(panel(TITLE).getByText(words)).toBeTruthy();
+    expect(panel(TITLE).queryByRole("link")).toBeNull();
   });
 
-  it("US3 AS5: says the card's name is not available yet, with no figures", async () => {
+  it("says the card's name is not available yet", async () => {
     await renderToday({ nemesis: { status: "name_unavailable", ...FRESH } });
     expect(panel(TITLE).getByText("The card's name is not available yet.")).toBeTruthy();
-    noFigures();
+    expect(panel(TITLE).queryByRole("link")).toBeNull();
   });
 });

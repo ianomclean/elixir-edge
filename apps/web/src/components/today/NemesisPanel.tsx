@@ -1,6 +1,8 @@
+import { CardPicture } from "@/components/CardPicture";
+import { Reveal } from "@/components/Reveal";
+import { cardName, DECK_DOCTOR_PATH } from "@/lib/deck-doctor";
 import { plural } from "@/lib/format";
 import type { Today } from "@/lib/use-today";
-import { Figure } from "./Figure";
 import type { Loaded } from "./Panel";
 
 const REASONS = {
@@ -9,24 +11,42 @@ const REASONS = {
     "No card beats you more often than your overall loss rate in the last 30 days.",
 };
 
-const rate = (percent: number, battles: number, overall = "") =>
-  `${String(percent)}% lost${overall}, ${plural(battles, "battle", "battles")}`;
+const rate = (percent: number, battles: number) =>
+  `${String(percent)}% of ${plural(battles, "battle", "battles")}`;
 
-/** The nemesis card, both loss rates and the battles behind each (FR-010, FR-024). */
+/** The card the owner loses to most, and the way to its fix (FR-029, FR-030). */
 export function NemesisPanel({ nemesis }: { nemesis: Loaded<Today["nemesis"]> }) {
   switch (nemesis.status) {
     case "none":
-      return <p>{REASONS[nemesis.reason]}</p>;
+      return <p className="text-sm">{REASONS[nemesis.reason]}</p>;
     case "name_unavailable":
-      return <p>The card's name is not available yet.</p>;
-    case "ok":
+      return <p className="text-sm">The card's name is not available yet.</p>;
+    case "ok": {
+      const { card, lossPercent, losses, battles, overallLossPercent, overallBattles } = nemesis;
       return (
-        <>
-          <Figure>{nemesis.card}</Figure>
-          <p>{rate(nemesis.lossPercent, nemesis.battles)}</p>
-          <p>{rate(nemesis.overallLossPercent, nemesis.overallBattles, " overall")}</p>
-          <p>Last 30 days</p>
-        </>
+        <div className="flex flex-col items-center gap-1 text-center text-sm">
+          <CardPicture card={card} className="w-14" />
+          <span className="font-semibold">{cardName(card)}</span>
+          <p>
+            <span className="block font-display text-2xl leading-tight">
+              {`${String(losses)} of ${String(battles)}`}
+            </span>{" "}
+            <span className="block">battles lost against it</span>
+          </p>
+          <div className="flex flex-wrap items-center justify-center">
+            <span className="text-muted-foreground">last 30 days</span>
+            <Reveal label="Compared with your other battles">
+              {`You lost ${rate(lossPercent, battles)} against it, and ${rate(overallLossPercent, overallBattles)} overall`}
+            </Reveal>
+          </div>
+          <a
+            href={`${DECK_DOCTOR_PATH}?answer=${String(card.id)}`}
+            className="flex min-h-11 items-center font-bold text-gold underline underline-offset-2"
+          >
+            See the fix
+          </a>
+        </div>
       );
+    }
   }
 }

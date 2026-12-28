@@ -55,7 +55,6 @@ function screenAt({ pathname, search }: Location): Screen {
     title: "Elixir Edge",
     content: (
       <>
-        <ScreenTitle>Today</ScreenTitle>
         <TodayScreen />
         <SystemStatus />
       </>
