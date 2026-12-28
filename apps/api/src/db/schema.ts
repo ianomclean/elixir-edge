@@ -343,10 +343,26 @@ export const card = sqliteTable(
     name: text("name").notNull(),
     /** Null where the game gives none, as for Mirror. */
     elixirCost: integer("elixir_cost"),
+    /**
+     * F4b (specs/006-deck-doctor-v2 FR-033): the addresses of the card's own pictures, or null. Only
+     * the game API's picture host (src/cards/pictures.ts).
+     */
+    picture: text("picture"),
+    pictureEvolution: text("picture_evolution"),
+    pictureHero: text("picture_hero"),
   },
   (t) => [
     check("card_name_check", sql`${t.name} <> ''`),
     check("card_elixir_cost_check", sql`${t.elixirCost} >= 0`),
+    check("card_picture_check", sql`${t.picture} LIKE 'https://api-assets.clashroyale.com/%'`),
+    check(
+      "card_picture_evolution_check",
+      sql`${t.pictureEvolution} LIKE 'https://api-assets.clashroyale.com/%'`,
+    ),
+    check(
+      "card_picture_hero_check",
+      sql`${t.pictureHero} LIKE 'https://api-assets.clashroyale.com/%'`,
+    ),
   ],
 );
 
@@ -383,6 +399,30 @@ export const topDeckWinCondition = sqliteTable(
     check("top_deck_win_condition_batch_check", sql`${t.batch} >= 0`),
     check("top_deck_win_condition_decks_check", sql`${t.decks} >= 1`),
     check("top_deck_win_condition_average_elixir_check", sql`${t.averageElixir} > 0`),
+  ],
+);
+
+/**
+ * F4b (specs/006-deck-doctor-v2 FR-038): battles and wins of sampled decks holding a win condition and
+ * another card. Batches as in `top_deck_sample`. Card IDs only: no player's tag, name or deck.
+ */
+export const topDeckPair = sqliteTable(
+  "top_deck_pair",
+  {
+    sampledAt: text("sampled_at").notNull(),
+    batch: integer("batch").notNull(),
+    winConditionId: integer("win_condition_id").notNull(),
+    cardId: integer("card_id").notNull(),
+    battles: integer("battles").notNull(),
+    /** A draw is a battle but not a win. */
+    wins: integer("wins").notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.sampledAt, t.batch, t.winConditionId, t.cardId] }),
+    check("top_deck_pair_batch_check", sql`${t.batch} >= 0`),
+    check("top_deck_pair_card_check", sql`${t.cardId} <> ${t.winConditionId}`),
+    check("top_deck_pair_battles_check", sql`${t.battles} >= 1`),
+    check("top_deck_pair_wins_check", sql`${t.wins} BETWEEN 0 AND ${t.battles}`),
   ],
 );
 

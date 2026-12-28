@@ -22,7 +22,11 @@ beforeEach(async () => {
   mockAccessCerts();
   await env.DB.batch(
     [...STORED].map(([id, { name, elixirCost }]) =>
-      env.DB.prepare("INSERT INTO card VALUES (?, ?, ?)").bind(id, name, elixirCost),
+      env.DB.prepare("INSERT INTO card (id, name, elixir_cost) VALUES (?, ?, ?)").bind(
+        id,
+        name,
+        elixirCost,
+      ),
     ),
   );
 });

@@ -64,6 +64,8 @@ export const sampleRows = async () => ({
 
 export async function clearTopDecks(): Promise<void> {
   await env.DB.batch(
-    ["top_deck_sample", "top_deck_win_condition"].map((t) => env.DB.prepare(`DELETE FROM ${t}`)),
+    ["top_deck_sample", "top_deck_win_condition", "top_deck_pair"].map((t) =>
+      env.DB.prepare(`DELETE FROM ${t}`),
+    ),
   );
 }

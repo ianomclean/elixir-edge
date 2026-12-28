@@ -1,0 +1,1526 @@
+{
+  "version": "6",
+  "dialect": "sqlite",
+  "id": "2f0edb39-8776-490e-b5e1-c5f303546b0e",
+  "prevId": "1eb0c308-71a4-40b4-a996-cacdc0346b13",
+  "tables": {
+    "battle": {
+      "name": "battle",
+      "columns": {
+        "battle_id": {
+          "name": "battle_id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "battle_time": {
+          "name": "battle_time",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "stored_at": {
+          "name": "stored_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "type": {
+          "name": "type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "game_mode_id": {
+          "name": "game_mode_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "game_mode_name": {
+          "name": "game_mode_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "mode_class": {
+          "name": "mode_class",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "owner_crowns": {
+          "name": "owner_crowns",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "opponent_crowns": {
+          "name": "opponent_crowns",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "result": {
+          "name": "result",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "battle_time_idx": {
+          "name": "battle_time_idx",
+          "columns": [
+            "battle_time"
+          ],
+          "isUnique": false
+        },
+        "battle_stored_at_idx": {
+          "name": "battle_stored_at_idx",
+          "columns": [
+            "stored_at"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "battle_mode_class_check": {
+          "name": "battle_mode_class_check",
+          "value": "\"battle\".\"mode_class\" IN ('ladder_pol', 'war', 'other')"
+        },
+        "battle_result_check": {
+          "name": "battle_result_check",
+          "value": "\"battle\".\"result\" IN ('win', 'loss', 'draw')"
+        }
+      }
+    },
+    "battle_player": {
+      "name": "battle_player",
+      "columns": {
+        "battle_id": {
+          "name": "battle_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "role": {
+          "name": "role",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "position": {
+          "name": "position",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "tag": {
+          "name": "tag",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "starting_trophies": {
+          "name": "starting_trophies",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "trophy_change": {
+          "name": "trophy_change",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "cards": {
+          "name": "cards",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "battle_player_role_tag_idx": {
+          "name": "battle_player_role_tag_idx",
+          "columns": [
+            "role",
+            "tag"
+          ],
+          "isUnique": false,
+          "where": "\"battle_player\".\"tag\" IS NOT NULL"
+        },
+        "battle_player_tag_idx": {
+          "name": "battle_player_tag_idx",
+          "columns": [
+            "tag"
+          ],
+          "isUnique": false,
+          "where": "\"battle_player\".\"tag\" IS NOT NULL"
+        }
+      },
+      "foreignKeys": {
+        "battle_player_battle_id_battle_battle_id_fk": {
+          "name": "battle_player_battle_id_battle_battle_id_fk",
+          "tableFrom": "battle_player",
+          "tableTo": "battle",
+          "columnsFrom": [
+            "battle_id"
+          ],
+          "columnsTo": [
+            "battle_id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "battle_player_battle_id_role_position_pk": {
+          "columns": [
+            "battle_id",
+            "role",
+            "position"
+          ],
+          "name": "battle_player_battle_id_role_position_pk"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "battle_player_role_check": {
+          "name": "battle_player_role_check",
+          "value": "\"battle_player\".\"role\" IN ('owner', 'member', 'teammate', 'opponent')"
+        }
+      }
+    },
+    "card": {
+      "name": "card",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "elixir_cost": {
+          "name": "elixir_cost",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "picture": {
+          "name": "picture",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "picture_evolution": {
+          "name": "picture_evolution",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "picture_hero": {
+          "name": "picture_hero",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "card_name_check": {
+          "name": "card_name_check",
+          "value": "\"card\".\"name\" <> ''"
+        },
+        "card_elixir_cost_check": {
+          "name": "card_elixir_cost_check",
+          "value": "\"card\".\"elixir_cost\" >= 0"
+        },
+        "card_picture_check": {
+          "name": "card_picture_check",
+          "value": "\"card\".\"picture\" LIKE 'https://api-assets.clashroyale.com/%'"
+        },
+        "card_picture_evolution_check": {
+          "name": "card_picture_evolution_check",
+          "value": "\"card\".\"picture_evolution\" LIKE 'https://api-assets.clashroyale.com/%'"
+        },
+        "card_picture_hero_check": {
+          "name": "card_picture_hero_check",
+          "value": "\"card\".\"picture_hero\" LIKE 'https://api-assets.clashroyale.com/%'"
+        }
+      }
+    },
+    "clan_member": {
+      "name": "clan_member",
+      "columns": {
+        "tag": {
+          "name": "tag",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "first_seen_at": {
+          "name": "first_seen_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "left_at": {
+          "name": "left_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "clan_member_left_at_idx": {
+          "name": "clan_member_left_at_idx",
+          "columns": [
+            "left_at"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "clan_ranking": {
+      "name": "clan_ranking",
+      "columns": {
+        "clan_tag": {
+          "name": "clan_tag",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "fetched_at": {
+          "name": "fetched_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "rank": {
+          "name": "rank",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "clans_listed": {
+          "name": "clans_listed",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {
+        "clan_ranking_clan_tag_fetched_at_pk": {
+          "columns": [
+            "clan_tag",
+            "fetched_at"
+          ],
+          "name": "clan_ranking_clan_tag_fetched_at_pk"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "clan_ranking_rank_check": {
+          "name": "clan_ranking_rank_check",
+          "value": "\"clan_ranking\".\"rank\" >= 1"
+        },
+        "clan_ranking_clans_listed_check": {
+          "name": "clan_ranking_clans_listed_check",
+          "value": "\"clan_ranking\".\"clans_listed\" >= 1"
+        }
+      }
+    },
+    "clan_snapshot": {
+      "name": "clan_snapshot",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": true
+        },
+        "clan_tag": {
+          "name": "clan_tag",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "taken_at": {
+          "name": "taken_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "clan_score": {
+          "name": "clan_score",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "clan_war_trophies": {
+          "name": "clan_war_trophies",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "member_count": {
+          "name": "member_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "clan_snapshot_tag_taken_at_unique": {
+          "name": "clan_snapshot_tag_taken_at_unique",
+          "columns": [
+            "clan_tag",
+            "taken_at"
+          ],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "finished_race": {
+      "name": "finished_race",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": true
+        },
+        "season_id": {
+          "name": "season_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "section_index": {
+          "name": "section_index",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "finished_at": {
+          "name": "finished_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "trophy_change": {
+          "name": "trophy_change",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "finished_race_season_section_unique": {
+          "name": "finished_race_season_section_unique",
+          "columns": [
+            "season_id",
+            "section_index"
+          ],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "finished_race_clan": {
+      "name": "finished_race_clan",
+      "columns": {
+        "race_id": {
+          "name": "race_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "rank": {
+          "name": "rank",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "clan_tag": {
+          "name": "clan_tag",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "fame": {
+          "name": "fame",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "finished_race_clan_race_id_finished_race_id_fk": {
+          "name": "finished_race_clan_race_id_finished_race_id_fk",
+          "tableFrom": "finished_race_clan",
+          "tableTo": "finished_race",
+          "columnsFrom": [
+            "race_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "finished_race_clan_race_id_clan_tag_pk": {
+          "columns": [
+            "race_id",
+            "clan_tag"
+          ],
+          "name": "finished_race_clan_race_id_clan_tag_pk"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "headline": {
+      "name": "headline",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "title": {
+          "name": "title",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "published_on": {
+          "name": "published_on",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "link": {
+          "name": "link",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "headline_id_check": {
+          "name": "headline_id_check",
+          "value": "\"headline\".\"id\" = 1"
+        },
+        "headline_title_check": {
+          "name": "headline_title_check",
+          "value": "length(\"headline\".\"title\") BETWEEN 1 AND 200"
+        }
+      }
+    },
+    "health": {
+      "name": "health",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "checked_at": {
+          "name": "checked_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "member_snapshot": {
+      "name": "member_snapshot",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": true
+        },
+        "tag": {
+          "name": "tag",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "taken_at": {
+          "name": "taken_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "role": {
+          "name": "role",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "trophies": {
+          "name": "trophies",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "donations": {
+          "name": "donations",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "last_seen": {
+          "name": "last_seen",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "member_snapshot_tag_taken_at_unique": {
+          "name": "member_snapshot_tag_taken_at_unique",
+          "columns": [
+            "tag",
+            "taken_at"
+          ],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "profile_snapshot": {
+      "name": "profile_snapshot",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": true
+        },
+        "player_tag": {
+          "name": "player_tag",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "taken_at": {
+          "name": "taken_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "trophies": {
+          "name": "trophies",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "best_trophies": {
+          "name": "best_trophies",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "pol_league_number": {
+          "name": "pol_league_number",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "pol_trophies": {
+          "name": "pol_trophies",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "pol_rank": {
+          "name": "pol_rank",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "current_deck": {
+          "name": "current_deck",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "cards": {
+          "name": "cards",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "profile_snapshot_tag_taken_at_unique": {
+          "name": "profile_snapshot_tag_taken_at_unique",
+          "columns": [
+            "player_tag",
+            "taken_at"
+          ],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "quarantined_response": {
+      "name": "quarantined_response",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": true
+        },
+        "endpoint": {
+          "name": "endpoint",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "tag": {
+          "name": "tag",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "fetched_at": {
+          "name": "fetched_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "size_bytes": {
+          "name": "size_bytes",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "sha256": {
+          "name": "sha256",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "issues": {
+          "name": "issues",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "body": {
+          "name": "body",
+          "type": "blob",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "replayed_at": {
+          "name": "replayed_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "quarantined_response_endpoint_sha_unique": {
+          "name": "quarantined_response_endpoint_sha_unique",
+          "columns": [
+            "endpoint",
+            "sha256"
+          ],
+          "isUnique": true
+        },
+        "quarantined_response_fetched_idx": {
+          "name": "quarantined_response_fetched_idx",
+          "columns": [
+            "fetched_at"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "quarantined_response_endpoint_check": {
+          "name": "quarantined_response_endpoint_check",
+          "value": "\"quarantined_response\".\"endpoint\" IN ('battlelog', 'player', 'clan', 'members', 'currentriverrace', 'riverracelog', 'clanrankings', 'cards', 'polplayers', 'toplog')"
+        },
+        "quarantined_response_size_check": {
+          "name": "quarantined_response_size_check",
+          "value": "\"quarantined_response\".\"size_bytes\" <= 1048576"
+        },
+        "quarantined_response_status_check": {
+          "name": "quarantined_response_status_check",
+          "value": "\"quarantined_response\".\"status\" IN ('pending', 'replayed')"
+        }
+      }
+    },
+    "race_clan": {
+      "name": "race_clan",
+      "columns": {
+        "snapshot_id": {
+          "name": "snapshot_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "clan_tag": {
+          "name": "clan_tag",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "fame": {
+          "name": "fame",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "decks_used_today": {
+          "name": "decks_used_today",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "finish_time": {
+          "name": "finish_time",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "race_clan_snapshot_id_race_snapshot_id_fk": {
+          "name": "race_clan_snapshot_id_race_snapshot_id_fk",
+          "tableFrom": "race_clan",
+          "tableTo": "race_snapshot",
+          "columnsFrom": [
+            "snapshot_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "race_clan_snapshot_id_clan_tag_pk": {
+          "columns": [
+            "snapshot_id",
+            "clan_tag"
+          ],
+          "name": "race_clan_snapshot_id_clan_tag_pk"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "race_participant": {
+      "name": "race_participant",
+      "columns": {
+        "snapshot_id": {
+          "name": "snapshot_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "tag": {
+          "name": "tag",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "fame": {
+          "name": "fame",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "decks_used_today": {
+          "name": "decks_used_today",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "decks_used": {
+          "name": "decks_used",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "race_participant_tag_idx": {
+          "name": "race_participant_tag_idx",
+          "columns": [
+            "tag"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "race_participant_snapshot_id_race_snapshot_id_fk": {
+          "name": "race_participant_snapshot_id_race_snapshot_id_fk",
+          "tableFrom": "race_participant",
+          "tableTo": "race_snapshot",
+          "columnsFrom": [
+            "snapshot_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "race_participant_snapshot_id_tag_pk": {
+          "columns": [
+            "snapshot_id",
+            "tag"
+          ],
+          "name": "race_participant_snapshot_id_tag_pk"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "race_snapshot": {
+      "name": "race_snapshot",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": true
+        },
+        "clan_tag": {
+          "name": "clan_tag",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "taken_at": {
+          "name": "taken_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "period_type": {
+          "name": "period_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "period_index": {
+          "name": "period_index",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "race_snapshot_tag_taken_at_unique": {
+          "name": "race_snapshot_tag_taken_at_unique",
+          "columns": [
+            "clan_tag",
+            "taken_at"
+          ],
+          "isUnique": true
+        },
+        "race_snapshot_taken_at_idx": {
+          "name": "race_snapshot_taken_at_idx",
+          "columns": [
+            "taken_at"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "raw_response": {
+      "name": "raw_response",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": true
+        },
+        "endpoint": {
+          "name": "endpoint",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "tag": {
+          "name": "tag",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "fetched_at": {
+          "name": "fetched_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "sha256": {
+          "name": "sha256",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "body": {
+          "name": "body",
+          "type": "blob",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "parser_version": {
+          "name": "parser_version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "raw_response_endpoint_tag_fetched_idx": {
+          "name": "raw_response_endpoint_tag_fetched_idx",
+          "columns": [
+            "endpoint",
+            "tag",
+            "fetched_at"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "raw_response_endpoint_check": {
+          "name": "raw_response_endpoint_check",
+          "value": "\"raw_response\".\"endpoint\" IN ('battlelog', 'player', 'clan', 'members', 'currentriverrace', 'riverracelog', 'clanrankings', 'cards', 'polplayers', 'toplog')"
+        }
+      }
+    },
+    "sync_run": {
+      "name": "sync_run",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": true
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "scheduled_time": {
+          "name": "scheduled_time",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "started_at": {
+          "name": "started_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "finished_at": {
+          "name": "finished_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "outcome": {
+          "name": "outcome",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "include_profile": {
+          "name": "include_profile",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "battles_fetched": {
+          "name": "battles_fetched",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "battles_new": {
+          "name": "battles_new",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "profile_stored": {
+          "name": "profile_stored",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "members_listed": {
+          "name": "members_listed",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "members_joined": {
+          "name": "members_joined",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "members_left": {
+          "name": "members_left",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "error_cause": {
+          "name": "error_cause",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "sync_run_started_at_idx": {
+          "name": "sync_run_started_at_idx",
+          "columns": [
+            "started_at"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "sync_run_outcome_check": {
+          "name": "sync_run_outcome_check",
+          "value": "\"sync_run\".\"outcome\" IN ('running', 'success', 'failed')"
+        }
+      }
+    },
+    "top_deck_pair": {
+      "name": "top_deck_pair",
+      "columns": {
+        "sampled_at": {
+          "name": "sampled_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "batch": {
+          "name": "batch",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "win_condition_id": {
+          "name": "win_condition_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "card_id": {
+          "name": "card_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "battles": {
+          "name": "battles",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "wins": {
+          "name": "wins",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {
+        "top_deck_pair_sampled_at_batch_win_condition_id_card_id_pk": {
+          "columns": [
+            "sampled_at",
+            "batch",
+            "win_condition_id",
+            "card_id"
+          ],
+          "name": "top_deck_pair_sampled_at_batch_win_condition_id_card_id_pk"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "top_deck_pair_batch_check": {
+          "name": "top_deck_pair_batch_check",
+          "value": "\"top_deck_pair\".\"batch\" >= 0"
+        },
+        "top_deck_pair_card_check": {
+          "name": "top_deck_pair_card_check",
+          "value": "\"top_deck_pair\".\"card_id\" <> \"top_deck_pair\".\"win_condition_id\""
+        },
+        "top_deck_pair_battles_check": {
+          "name": "top_deck_pair_battles_check",
+          "value": "\"top_deck_pair\".\"battles\" >= 1"
+        },
+        "top_deck_pair_wins_check": {
+          "name": "top_deck_pair_wins_check",
+          "value": "\"top_deck_pair\".\"wins\" BETWEEN 0 AND \"top_deck_pair\".\"battles\""
+        }
+      }
+    },
+    "top_deck_sample": {
+      "name": "top_deck_sample",
+      "columns": {
+        "sampled_at": {
+          "name": "sampled_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "batch": {
+          "name": "batch",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "players_read": {
+          "name": "players_read",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {
+        "top_deck_sample_sampled_at_batch_pk": {
+          "columns": [
+            "sampled_at",
+            "batch"
+          ],
+          "name": "top_deck_sample_sampled_at_batch_pk"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "top_deck_sample_batch_check": {
+          "name": "top_deck_sample_batch_check",
+          "value": "\"top_deck_sample\".\"batch\" >= 0"
+        },
+        "top_deck_sample_players_read_check": {
+          "name": "top_deck_sample_players_read_check",
+          "value": "\"top_deck_sample\".\"players_read\" >= 0"
+        }
+      }
+    },
+    "top_deck_win_condition": {
+      "name": "top_deck_win_condition",
+      "columns": {
+        "sampled_at": {
+          "name": "sampled_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "batch": {
+          "name": "batch",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "card_id": {
+          "name": "card_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "decks": {
+          "name": "decks",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "average_elixir": {
+          "name": "average_elixir",
+          "type": "real",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {
+        "top_deck_win_condition_sampled_at_batch_card_id_pk": {
+          "columns": [
+            "sampled_at",
+            "batch",
+            "card_id"
+          ],
+          "name": "top_deck_win_condition_sampled_at_batch_card_id_pk"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "top_deck_win_condition_batch_check": {
+          "name": "top_deck_win_condition_batch_check",
+          "value": "\"top_deck_win_condition\".\"batch\" >= 0"
+        },
+        "top_deck_win_condition_decks_check": {
+          "name": "top_deck_win_condition_decks_check",
+          "value": "\"top_deck_win_condition\".\"decks\" >= 1"
+        },
+        "top_deck_win_condition_average_elixir_check": {
+          "name": "top_deck_win_condition_average_elixir_check",
+          "value": "\"top_deck_win_condition\".\"average_elixir\" > 0"
+        }
+      }
+    }
+  },
+  "views": {},
+  "enums": {},
+  "_meta": {
+    "schemas": {},
+    "tables": {},
+    "columns": {}
+  },
+  "internal": {
+    "indexes": {}
+  }
+}

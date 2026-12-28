@@ -43,3 +43,6 @@ INSERT OR IGNORE INTO `sync_run` (`id`, `kind`, `scheduled_time`, `started_at`, 
 INSERT OR IGNORE INTO `card` (`id`, `name`, `elixir_cost`) VALUES (26000007, 'Witch', 5), (26000049, 'Bats', 2), (26000064, 'Firecracker', 3), (28000001, 'Arrows', 3), (26000010, 'Skeletons', 1), (26000030, 'Ice Spirit', 1), (26000038, 'Ice Golem', 2), (28000011, 'The Log', 2);
 INSERT OR IGNORE INTO `top_deck_sample` (`sampled_at`, `batch`, `players_read`) VALUES ('2026-12-04T07:15:00.000Z', 0, 141);
 INSERT OR IGNORE INTO `top_deck_win_condition` (`sampled_at`, `batch`, `card_id`, `decks`, `average_elixir`) VALUES ('2026-12-04T07:15:00.000Z', 0, 26000021, 12, 3.1);
+
+-- Deck doctor v2 (F4b): how sampled Hog Rider decks did with each other card, and with fewer than 20 battles.
+INSERT OR IGNORE INTO `top_deck_pair` (`sampled_at`, `batch`, `win_condition_id`, `card_id`, `battles`, `wins`) VALUES ('2026-12-04T07:15:00.000Z', 0, 26000021, 26000014, 80, 41), ('2026-12-04T07:15:00.000Z', 0, 26000021, 28000011, 19, 12);

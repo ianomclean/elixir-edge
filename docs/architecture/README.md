@@ -80,12 +80,13 @@ The seed is data only (INSERT, INSERT OR REPLACE/IGNORE, DELETE FROM), and every
 | `finished_race` | `id` PK, `season_id`, `section_index` (unique together), `finished_at`, `trophy_change` | Each finished race from the race log, stored once |
 | `finished_race_clan` | PK (`race_id`, `clan_tag`); `rank`, `name`, `fame` | Each clan's finish in a finished race |
 | `clan_ranking` | PK (`clan_tag`, `fetched_at`); `rank` (NULL when not listed), `clans_listed` | The configured clan's place in the UK clan ranking (F3). Deleted by the first daily retention run after it is 48 hours old. No other clan's data |
-| `card` | `id` PK, `name`, `elixir_cost` (NULL where the game gives none) | The game's cards. Kept, so older battles can be named (F3; elixir cost F4) |
+| `card` | `id` PK, `name`, `elixir_cost` (NULL where the game gives none), `picture`, `picture_evolution`, `picture_hero` (addresses on `https://api-assets.clashroyale.com/` only, or NULL) | The game's cards. Kept, so older battles can be named (F3; elixir cost F4; picture addresses F4b). The pictures themselves are never stored |
 | `headline` | `id` PK (always 1), `title` (≤ 200 characters), `published_on` (`YYYY-MM-DD`), `link` | The newest official blog post only (F3). The page is never stored |
 | `top_deck_sample` | `sampled_at` + `batch` PK, `players_read` | How many top players' logs a sample read (F4). Batch 0 is the latest complete sample; batches from 1 are of one being collected |
 | `top_deck_win_condition` | `sampled_at` + `batch` + `card_id` PK, `decks`, `average_elixir` | Sampled decks using each win condition and their average elixir (F4). No player's tag, name or deck |
+| `top_deck_pair` | `sampled_at` + `batch` + `win_condition_id` + `card_id` PK, `battles`, `wins` | Path of Legends battles and wins of sampled decks holding a win condition and another card (F4b). Batches as in `top_deck_sample`. No player's tag, name or deck |
 
-Full rules: [specs/001-battle-sync/data-model.md](../../specs/001-battle-sync/data-model.md), [specs/002-clan-river-race-sync/data-model.md](../../specs/002-clan-river-race-sync/data-model.md), [specs/003-today-screen/data-model.md](../../specs/003-today-screen/data-model.md) and [specs/004-deck-doctor/data-model.md](../../specs/004-deck-doctor/data-model.md).
+Full rules: [specs/001-battle-sync/data-model.md](../../specs/001-battle-sync/data-model.md), [specs/002-clan-river-race-sync/data-model.md](../../specs/002-clan-river-race-sync/data-model.md), [specs/003-today-screen/data-model.md](../../specs/003-today-screen/data-model.md), [specs/004-deck-doctor/data-model.md](../../specs/004-deck-doctor/data-model.md) and [specs/006-deck-doctor-v2/data-model.md](../../specs/006-deck-doctor-v2/data-model.md).
 
 ## API
 

@@ -37,7 +37,8 @@ describe("F4 schema", () => {
       "decks",
       "average_elixir",
     ]);
-    expect(await columns("card")).toEqual(["id", "name", "elixir_cost"]);
+    // F4b adds the picture addresses (f4b-schema.test.ts).
+    expect((await columns("card")).slice(0, 3)).toEqual(["id", "name", "elixir_cost"]);
   });
 
   it("holds one row per batch, and per win condition in it", async () => {

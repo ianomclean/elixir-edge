@@ -34,8 +34,8 @@ describe("F3 schema", () => {
       "rank",
       "clans_listed",
     ]);
-    // F4 adds elixir_cost (f4-schema.test.ts).
-    expect(await columns("card")).toEqual(["id", "name", "elixir_cost"]);
+    // F4 and F4b add to it (f4b-schema.test.ts).
+    expect((await columns("card")).slice(0, 2)).toEqual(["id", "name"]);
     expect(await columns("headline")).toEqual(["id", "title", "published_on", "link"]);
   });
 
