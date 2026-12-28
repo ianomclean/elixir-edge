@@ -1,18 +1,19 @@
-// The deck doctor's data and wording (specs/004-deck-doctor). Types only from the API: the Worker
+// The deck doctor's data and wording (specs/006-deck-doctor-v2). Types only from the API: the Worker
 // validates each response against its contract before sending it.
 import type {
   Card,
-  DeckCard,
   Evidence,
   Ladder,
   LadderView,
-  Mode,
+  ShownDeckCard,
   War,
 } from "../../../api/src/deck-doctor/contract";
 import { plural, ukDate } from "./format";
 import { hasFields } from "./use-api";
 
 export type * from "../../../api/src/deck-doctor/contract";
+
+export type Mode = Evidence["battles"][number]["mode"];
 
 export const DECK_DOCTOR_PATH = "/deck-doctor";
 export const WAR_PATH = `${DECK_DOCTOR_PATH}?tab=war`;
@@ -30,7 +31,7 @@ export const isWar = (body: unknown): body is War =>
 export interface Counted {
   claim: string;
   deck: string | null;
-  mode: Mode["mode"] | null;
+  mode: Mode | null;
   page?: number;
 }
 
@@ -46,23 +47,24 @@ function battlesQuery({ claim, deck, mode, page = 1 }: Counted): string {
 export const battlesHref = (counted: Counted) => `${BATTLES_PATH}?${battlesQuery(counted)}`;
 export const battlesUrl = (counted: Counted) => `${API}/battles?${battlesQuery(counted)}`;
 
-export const MODES: Record<Mode["mode"], string> = {
+export const MODES: Record<Mode, string> = {
   ladder_pol: "Ladder or Path of Legends",
   war: "War",
   other: "Other modes",
 };
 
 /** The mode an address names, or null: every mode. */
-export const modeNamed = (name: string | null): Mode["mode"] | null =>
-  name !== null && Object.hasOwn(MODES, name) ? (name as Mode["mode"]) : null;
+export const modeNamed = (name: string | null): Mode | null =>
+  name !== null && Object.hasOwn(MODES, name) ? (name as Mode) : null;
 
 const SLOTS = { evolution: " (Evolution)", hero: " (Hero)" };
 
 /** A card whose name isn't stored yet is never shown as another card. */
-export const cardName = (card: Card | DeckCard): string =>
+export const cardName = (card: Card | ShownDeckCard): string =>
   `${card.name ?? "unknown card"}${"slot" in card && card.slot ? SLOTS[card.slot] : ""}`;
 
-export const cardNames = (cards: readonly (Card | DeckCard)[]) => cards.map(cardName).join(", ");
+export const cardNames = (cards: readonly (Card | ShownDeckCard)[]) =>
+  cards.map(cardName).join(", ");
 
 /** What a deck is named after (FR-008). */
 export const winConditionName = ({ winCondition }: Pick<LadderView, "winCondition">): string =>

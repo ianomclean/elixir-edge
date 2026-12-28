@@ -4,10 +4,8 @@ import { z } from "zod";
 
 export interface Contracts {
   today: z.ZodType;
-  overview: z.ZodType;
   ladder: z.ZodType;
   war: z.ZodType;
-  deckView: z.ZodType;
   evidence: z.ZodType;
 }
 
@@ -22,7 +20,7 @@ const query = (name: string, type: "string" | "integer", required = false) => ({
 });
 const forbidden = { "403": { description: "No valid Access token" } };
 
-export function openApiDocument({ today, overview, ladder, war, deckView, evidence }: Contracts) {
+export function openApiDocument({ today, ladder, war, evidence }: Contracts) {
   return {
     openapi: "3.0.3",
     info: { title: "Elixir Edge API", version: "0.1.0" },
@@ -35,17 +33,6 @@ export function openApiDocument({ today, overview, ladder, war, deckView, eviden
             "Needs a Cloudflare Access token. Always 200: each panel's status says whether it has data.",
           responses: {
             "200": { description: "Every panel", content: json(today) },
-            ...forbidden,
-          },
-        },
-      },
-      "/api/deck-doctor": {
-        get: {
-          operationId: "getDeckDoctor",
-          summary: "The deck doctor over every deck the owner has played",
-          description: "Needs a Cloudflare Access token.",
-          responses: {
-            "200": { description: "All decks", content: json(overview) },
             ...forbidden,
           },
         },
@@ -69,20 +56,6 @@ export function openApiDocument({ today, overview, ladder, war, deckView, eviden
           responses: {
             "200": { description: "The War decks tab", content: json(war) },
             ...forbidden,
-          },
-        },
-      },
-      "/api/deck-doctor/decks/{deck}": {
-        get: {
-          operationId: "getDeckDoctorDeck",
-          summary: "The deck doctor for one deck",
-          description:
-            "Needs a Cloudflare Access token. A deck is its 8 card IDs in ascending order, joined by -, each with e or h in an Evolution or Hero slot.",
-          parameters: [{ name: "deck", in: "path", required: true, schema: { type: "string" } }],
-          responses: {
-            "200": { description: "One deck", content: json(deckView) },
-            ...forbidden,
-            "404": { description: "The owner has not played this deck" },
           },
         },
       },

@@ -1,6 +1,5 @@
 import { env } from "cloudflare:workers";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { OverviewSchema } from "../../src/deck-doctor/contract";
 import {
   runTopDeckBatch,
   runTopDeckFinish,
@@ -68,12 +67,18 @@ it("the whole top-deck job stores no player's tag, name or battle (FR-020, FR-02
 
 it("no response holds a tag or a player's name (FR-026)", async () => {
   mockAccessCerts();
-  await storeDoctorBattles([...times(20, { result: "loss" }), { teammate: true }]);
-  const overview = OverviewSchema.parse(await getDoctor(""));
+  await storeDoctorBattles([
+    ...times(20, { result: "loss" }),
+    { mode: "war", time: new Date().toISOString() },
+    { teammate: true },
+  ]);
   const bodies = [
-    overview,
-    await getDoctor(`/decks/${overview.decks[0]?.deck ?? ""}`),
-    await getEvidence("time"),
+    await getDoctor("/ladder"),
+    await getDoctor("/war"),
+    await getEvidence("battles"),
+    await getEvidence("card:99000000"),
   ];
+  expect(bodies[0]).toMatchObject({ deck: { used: 20 } });
+  expect(bodies[1]).toMatchObject({ decks: [{ number: 1 }] });
   for (const body of bodies) expect(JSON.stringify(body)).not.toMatch(PERSONAL);
 });

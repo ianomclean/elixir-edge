@@ -1,4 +1,4 @@
-// A listed deck with one gap, for the swap and suggestion tests: it has 1 card that hits air. Pure.
+// A listed deck with one gap, for the swap tests: it has 1 card that hits air. Pure.
 import { storedCard } from "./doctor";
 
 export const [KNIGHT, ARCHERS, GOBLINS, MINIONS, BALLOON] = [

@@ -1,15 +1,9 @@
-// The deck doctor's routes (specs/004-deck-doctor/contracts/deck-doctor-api.md): read-only, behind
+// The deck doctor's routes (specs/006-deck-doctor-v2/contracts/deck-doctor-api.md): read-only, behind
 // Access like every other, and over stored data only (FR-027).
 import { Hono } from "hono";
 import type { Env } from "../env";
 import { parseClaim, parseMode } from "./claims";
-import {
-  DeckViewSchema,
-  EvidenceSchema,
-  LadderSchema,
-  OverviewSchema,
-  WarSchema,
-} from "./contract";
+import { EvidenceSchema, LadderSchema, WarSchema } from "./contract";
 import { namedAfter } from "./deck-figures";
 import { loadEvidence } from "./evidence";
 import { ladderView, latestLadderBattle } from "./ladder-view";
@@ -23,26 +17,10 @@ import {
   loadTopRates,
   loadWarBattles,
 } from "./load";
-import { deckView, overview } from "./views";
 import { warView, weekDecks } from "./war-view";
 import { warWeek, WEEK_MS } from "./war-week";
 
 export const deckDoctorRoutes = new Hono<{ Bindings: Env }>()
-  .get("/", async (c) => {
-    const [battles, cards] = await Promise.all([loadBattles(c.env), loadCards(c.env.DB)]);
-    return c.json(OverviewSchema.parse(overview(battles, cards)));
-  })
-  .get("/decks/:deck", async (c) => {
-    const [battles, cards, sample, owned] = await Promise.all([
-      loadBattles(c.env),
-      loadCards(c.env.DB),
-      loadSample(c.env.DB),
-      loadOwned(c.env),
-    ]);
-    const data = { battles, cards, sample, owned, now: new Date() };
-    const view = deckView(data, c.req.param("deck"));
-    return view ? c.json(DeckViewSchema.parse(view)) : c.json({ error: "not_found" }, 404);
-  })
   .get("/ladder", async (c) => {
     const [battles, cards, sample, owned] = await Promise.all([
       loadBattles(c.env),

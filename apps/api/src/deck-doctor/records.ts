@@ -10,30 +10,18 @@ export interface DeckCard {
   slot: Slot;
 }
 
-/** Any battle the owner played, for the time pattern (FR-004). */
-export interface PlayedBattle {
+/** A battle with one player and one 8-card deck on each side: the only ones counted (FR-004). */
+export interface CountedBattle extends OneDeckBattle {
   /** battle_player's row number for the owner's side, unique to the battle. */
   row: number;
   /** UTC ISO-8601. */
   time: string;
-  result: OneDeckBattle["result"];
-}
-
-/** A battle with one player and one 8-card deck on each side: the only ones counted (FR-004). */
-export interface CountedBattle extends PlayedBattle, OneDeckBattle {
   mode: Mode;
   /** The owner's deck: see `deckKey`. */
   deck: string;
-  /**
-   * The owner's card levels minus the opponent's, added up over the 8 cards: eighths of an average
-   * level (FR-011). Each level is measured from its card's own maximum (research.md R4).
-   */
-  levelGap: number;
 }
 
 export interface Battles {
-  /** Newest first. */
-  played: PlayedBattle[];
   /** Newest first. */
   counted: CountedBattle[];
 }
@@ -66,7 +54,7 @@ export type BattleRecord = [
   row: number,
   time: string,
   mode: Mode,
-  result: PlayedBattle["result"],
+  result: CountedBattle["result"],
   type: string,
   /** Comma-separated card IDs, a space, then e, h or - for each card. */
   ownDeck: string | null,
@@ -77,7 +65,6 @@ export type BattleRecord = [
   opponentSize: number,
   /** 1 when there was a second opponent. */
   secondOpponent: 0 | 1,
-  levelGap: number | null,
 ];
 
 function keyOf(ownDeck: string): string {
@@ -96,25 +83,19 @@ export function parseBattles(chunks: readonly string[]): Battles {
   records.sort((a, b) => (a[1] < b[1] ? 1 : a[1] > b[1] ? -1 : b[0] - a[0]));
 
   const decks = new Map<string, string>();
-  const played: PlayedBattle[] = [];
   const counted: CountedBattle[] = [];
   for (const record of records) {
     const [row, time, mode, result, type, ownDeck, ownSize, teammate] = record;
-    const [, , , , , , , , opponentCards, opponentSize, secondOpponent, levelGap] = record;
+    const [, , , , , , , , opponentCards, opponentSize, secondOpponent] = record;
     const ownSizes = teammate ? [ownSize, 0] : [ownSize];
     const opponentSizes = secondOpponent ? [opponentSize, 0] : [opponentSize];
-    if (ownDeck === null || levelGap === null || !hasOneDeckASide(type, ownSizes, opponentSizes)) {
-      played.push({ row, time, result });
-      continue;
-    }
+    if (ownDeck === null || !hasOneDeckASide(type, ownSizes, opponentSizes)) continue;
     let deck = decks.get(ownDeck);
     if (deck === undefined) {
       deck = keyOf(ownDeck);
       decks.set(ownDeck, deck);
     }
-    const battle: CountedBattle = { row, time, result, mode, deck, opponentCards, levelGap };
-    played.push(battle);
-    counted.push(battle);
+    counted.push({ row, time, result, mode, deck, opponentCards });
   }
-  return { played, counted };
+  return { counted };
 }

@@ -1,4 +1,4 @@
-// The responses of the deck doctor routes (specs/004-deck-doctor/contracts/deck-doctor-api.md). The
+// The responses of the deck doctor routes (specs/006-deck-doctor-v2/contracts/deck-doctor-api.md). The
 // source for apps/api/openapi.json and the web app's types. Every object is strict: a field that
 // isn't listed here, such as a player's name or tag, can't be sent (FR-026).
 import { z } from "zod";
@@ -10,10 +10,6 @@ export const CardSchema = z.strictObject({
   /** Null: not stored yet, shown as "unknown card". */
   name: z.string().min(1).nullable(),
 });
-
-export const DeckCardSchema = CardSchema.extend({ slot: z.enum(["evolution", "hero"]).nullable() });
-
-const Deck = z.array(DeckCardSchema).length(8);
 
 /** A card as the app shows it (specs/006-deck-doctor-v2 FR-004). */
 export const ShownCardSchema = CardSchema.extend({
@@ -54,171 +50,8 @@ const tooFew = {
 const claim = z.string().min(1);
 
 const mode = z.enum(["ladder_pol", "war", "other"]);
-export const ModeSchema = z.discriminatedUnion("status", [
-  z.strictObject({
-    mode,
-    status: z.literal("ok"),
-    winPercent: percent,
-    battles: z.int().min(5),
-    claim,
-  }),
-  z.strictObject({ mode, ...tooFew }),
-]);
-
-/** The overall loss rate in the same view. */
+/** The overall loss rate over the same battles. */
 const overall = z.strictObject({ lossPercent: percent, battles: count, claim });
-
-export const CardsPanelSchema = z.discriminatedUnion("status", [
-  z.strictObject({
-    status: z.literal("ok"),
-    overall,
-    /** Only cards above the overall rate, furthest above first (FR-008). */
-    cards: z
-      .array(
-        z.strictObject({ card: CardSchema, lossPercent: percent, battles: z.int().min(6), claim }),
-      )
-      .max(10),
-    /** Cards in too few battles to judge, and the most battles any of them is in. */
-    unjudged: z.strictObject({ cards: z.int().min(0), mostBattles: z.int().min(0), needed: count }),
-  }),
-  /** No card is in enough battles: `battles` is the most any card is in. */
-  z.strictObject(tooFew),
-]);
-
-export const ArchetypeSchema = z.discriminatedUnion("status", [
-  z.strictObject({
-    status: z.literal("ok"),
-    /** Null: no listed win condition. */
-    archetype: CardSchema.nullable(),
-    winPercent: percent,
-    battles: z.int().min(4),
-    claim,
-  }),
-  z.strictObject({ archetype: CardSchema.nullable(), ...tooFew }),
-]);
-
-/** Card levels against the opponent's (FR-011). */
-export const LevelsSchema = z.discriminatedUnion("status", [
-  z.strictObject({
-    status: z.literal("ok"),
-    battles: z.int().min(10),
-    claim,
-    /** The owner's average card level minus the opponent's. */
-    averageGap: z.number(),
-    /** Under-levelled, even and over-levelled, in that order. */
-    groups: z
-      .array(
-        z.strictObject({
-          group: z.enum(["under", "even", "over"]),
-          wins: z.int().min(0),
-          losses: z.int().min(0),
-          draws: z.int().min(0),
-          battles: z.int().min(0),
-          claim,
-        }),
-      )
-      .length(3),
-  }),
-  z.strictObject(tooFew),
-]);
-
-/** What beats the owner, in both views (FR-003). */
-const matchups = {
-  cardsYouLoseTo: CardsPanelSchema,
-  /** The lowest win rate first (FR-009), then those met in too few battles. */
-  archetypes: z.array(ArchetypeSchema),
-  levels: LevelsSchema,
-};
-
-const timeRate = { status: z.literal("ok"), winPercent: percent, battles: z.int().min(5), claim };
-const hour = z.int().min(0).max(23);
-const session = z.enum(["short", "medium", "long"]);
-
-/** When the owner wins and loses, over every battle they played (FR-012). */
-export const TimePatternSchema = z.discriminatedUnion("status", [
-  z.strictObject({
-    status: z.literal("ok"),
-    battles: z.int().min(20),
-    claim,
-    /** UK hours with at least one battle, in the order of the day. */
-    hours: z
-      .array(
-        z.discriminatedUnion("status", [
-          z.strictObject({ hour, ...timeRate }),
-          z.strictObject({ hour, ...tooFew }),
-        ]),
-      )
-      .max(24),
-    /** Sessions of 1 to 3, 4 to 6, and 7 or more battles. */
-    sessions: z
-      .array(
-        z.discriminatedUnion("status", [
-          z.strictObject({ session, ...timeRate }),
-          z.strictObject({ session, ...tooFew }),
-        ]),
-      )
-      .length(3),
-    overall,
-    /** Battles straight after 3 or more losses in a row in a session. */
-    tilt: z.discriminatedUnion("status", [
-      z.strictObject({
-        status: z.literal("ok"),
-        lossPercent: percent,
-        battles: z.int().min(5),
-        claim,
-      }),
-      z.strictObject(tooFew),
-    ]),
-  }),
-  z.strictObject(tooFew),
-]);
-
-export const OverviewSchema = z.strictObject({
-  /** Null before the first counted battle. */
-  range: RangeSchema.nullable(),
-  /** The most recently played first. */
-  decks: z.array(
-    z.strictObject({
-      deck: z.string(),
-      cards: Deck,
-      battles: count,
-      lastPlayed: z.iso.datetime(),
-      elixir: ElixirSchema,
-    }),
-  ),
-  ...matchups,
-  /** For all decks only (FR-003). */
-  time: TimePatternSchema,
-  /** Every stored card that is not on the role list, in a deck or not (FR-015). */
-  unclassified: z.array(CardSchema),
-});
-
-export const CoverageSchema = z.strictObject({
-  /** The battles with this deck: a coverage gap needs no minimum (FR-006). */
-  battles: count,
-  claim,
-  /** The deck's cards that are not on the role list (FR-015). */
-  unclassified: z.array(CardSchema),
-  /** In FR-010's order. */
-  items: z
-    .array(
-      z.strictObject({
-        item: z.enum([
-          "hitsAir",
-          "smallSpell",
-          "secondSpell",
-          "winCondition",
-          "tankKiller",
-          "building",
-        ]),
-        status: z.enum(["met", "gap", "optional", "unknown"]),
-        have: z.int().min(0),
-        need: z.int().min(1),
-        cards: z.array(CardSchema),
-      }),
-    )
-    .length(6),
-});
 
 /** The deck's average elixir beside top players' (FR-019, FR-021). */
 export const ElixirComparisonSchema = ElixirSchema.extend({
@@ -233,43 +66,6 @@ export const ElixirComparisonSchema = ElixirSchema.extend({
       z.strictObject({ card: CardSchema, decks: z.literal(0) }),
     ]),
   ),
-});
-
-/** Fixed sentences filled with figures from the other panels, never written by an AI (FR-013). */
-export const SuggestionsSchema = z.strictObject({
-  /** The battles checked, all with this deck. */
-  battles: count,
-  claim,
-  items: z
-    .array(
-      z.strictObject({
-        text: z.string(),
-        /** The battles behind each figure in the text. */
-        evidence: z
-          .array(
-            z.strictObject({
-              label: z.string(),
-              claim,
-              /** `all`: with any deck, as a losing run has none of its own. */
-              scope: z.enum(["deck", "all"]),
-              battles: count,
-            }),
-          )
-          .min(1),
-      }),
-    )
-    .max(3),
-});
-
-export const DeckViewSchema = z.strictObject({
-  deck: z.string(),
-  cards: Deck,
-  range: RangeSchema,
-  suggestions: SuggestionsSchema,
-  modes: z.array(ModeSchema).length(3),
-  coverage: CoverageSchema,
-  elixir: ElixirComparisonSchema,
-  ...matchups,
 });
 
 const winRate = z.discriminatedUnion("status", [
@@ -451,26 +247,16 @@ export const EvidenceSchema = z.strictObject({
       ownCrowns: z.int().min(0),
       opponentCrowns: z.int().min(0),
       own: z.array(LevelledCardSchema),
-      /** One deck for each opponent: two in 2v2, which only the time pattern counts. */
+      /** One deck for each opponent: every claim counts one-deck battles, so one. */
       opponents: z.array(z.array(LevelledCardSchema)),
     }),
   ),
 });
 
 export type Card = z.infer<typeof CardSchema>;
-export type DeckCard = z.infer<typeof DeckCardSchema>;
 export type Elixir = z.infer<typeof ElixirSchema>;
 export type Range = z.infer<typeof RangeSchema>;
-export type Overview = z.infer<typeof OverviewSchema>;
-export type Mode = z.infer<typeof ModeSchema>;
-export type DeckView = z.infer<typeof DeckViewSchema>;
-export type Coverage = z.infer<typeof CoverageSchema>;
 export type ElixirComparison = z.infer<typeof ElixirComparisonSchema>;
-export type Levels = z.infer<typeof LevelsSchema>;
-export type TimePattern = z.infer<typeof TimePatternSchema>;
-export type Suggestions = z.infer<typeof SuggestionsSchema>;
-export type CardsPanel = z.infer<typeof CardsPanelSchema>;
-export type Archetype = z.infer<typeof ArchetypeSchema>;
 export type ShownCard = z.infer<typeof ShownCardSchema>;
 export type ShownDeckCard = z.infer<typeof ShownDeckCardSchema>;
 export type LevelledCard = z.infer<typeof LevelledCardSchema>;

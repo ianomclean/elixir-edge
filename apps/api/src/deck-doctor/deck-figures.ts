@@ -7,8 +7,7 @@ import { findIdeas } from "./ideas";
 import { winConditionOf } from "./ladder";
 import type { CountedBattle, DeckCard } from "./records";
 import { MIN_MODE_BATTLES, tooFew } from "./samples";
-import type { OwnedCard } from "./swap";
-import type { TopRate } from "./swaps";
+import type { OwnedCard, TopRate } from "./swaps";
 import {
   elixirOf,
   rangeOf,

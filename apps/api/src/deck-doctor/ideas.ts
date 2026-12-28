@@ -6,11 +6,22 @@ import { hasRole } from "./card-roles";
 import type { Ideas, LevelledCard, ShownCard } from "./contract";
 import { checkCoverage, type Coverage, type CoverageItem } from "./coverage";
 import { averageElixir } from "./elixir";
-import { cardsAboveOverall, lossPercent, rateCards, type CardRate } from "./loss-rates";
+import {
+  cardsAboveOverall,
+  isWellAbove,
+  lossPercent,
+  rateCards,
+  type CardRate,
+} from "./loss-rates";
 import type { CountedBattle } from "./records";
-import { isWellAbove } from "./suggestions";
-import type { OwnedCard } from "./swap";
-import { answerTo, MIN_TOP_PLAYER_BATTLES, rankSwaps, type Swap, type TopRate } from "./swaps";
+import {
+  answerTo,
+  MIN_TOP_PLAYER_BATTLES,
+  rankSwaps,
+  type OwnedCard,
+  type Swap,
+  type TopRate,
+} from "./swaps";
 import { shownCard, type StoredCards } from "./views";
 
 type Idea = Ideas["items"][number];

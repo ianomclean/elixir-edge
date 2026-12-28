@@ -1,9 +1,9 @@
 import { env } from "cloudflare:workers";
 import { beforeAll, describe, expect, it } from "vitest";
-import { loadBattles, loadCards, loadOwned, loadSample } from "../../src/deck-doctor/load";
-import { deckView, overview } from "../../src/deck-doctor/views";
+import { LadderSchema, WarSchema } from "../../src/deck-doctor/contract";
+import { deckDoctorRoutes } from "../../src/deck-doctor/routes";
 import { clearTodayTables, countingDb, deck, storedCards } from "../support/f3";
-import { OWNER_TAG } from "../support/f2";
+import { CLAN_TAG, OWNER_TAG } from "../support/f2";
 import { syncEnv } from "../support/sync";
 
 // SC-005, SC-009 and research.md R1: the deck doctor over 5,000 stored battles, years of play.
@@ -27,8 +27,8 @@ beforeAll(async () => {
     env.DB.prepare(
       `${numbers} INSERT INTO battle (battle_id, battle_time, stored_at, type, game_mode_id,
          game_mode_name, mode_class, owner_crowns, opponent_crowns, result)
-       SELECT 'scale-' || i, strftime('%Y-%m-%dT%H:%M:%S.000Z', 1700000000 + i * 4000, 'unixepoch'), '2026-01-01',
-         'PvP', 1, 'Ladder', 'ladder_pol', 1, 0, iif(i % 2, 'win', 'loss') FROM n`,
+       SELECT 'scale-' || i, strftime('%Y-%m-%dT%H:%M:%S.000Z', 'now', ((i - ${String(BATTLES)}) * 4000) || ' seconds'), '2026-01-01',
+         'PvP', 1, 'Ladder', iif(i / 20 % 5, 'ladder_pol', 'war'), 1, 0, iif(i % 2, 'win', 'loss') FROM n`,
     ),
     player("owner", OWNER_TAG, 1),
     player("opponent", "#PQL00088", 7),
@@ -36,25 +36,26 @@ beforeAll(async () => {
 }, 60_000);
 
 describe("over 5,000 battles", () => {
-  it("reads under 100,000 rows a request, and answers well within 2 seconds", async () => {
-    const { db, rowsRead } = countingDb();
-    const doctorEnv = syncEnv({ DB: db });
-    const started = performance.now();
-    const [battles, cards, sample, owned] = await Promise.all([
-      loadBattles(doctorEnv),
-      loadCards(db),
-      loadSample(db),
-      loadOwned(doctorEnv),
-    ]);
-    const all = overview(battles, cards);
-    const data = { battles, cards, sample, owned, now: new Date() };
-    const one = deckView(data, all.decks[0]?.deck ?? "");
-    const took = performance.now() - started;
+  it.each(["/ladder", "/war"])(
+    "%s reads under 100,000 rows, and answers well within 2 seconds",
+    async (path) => {
+      const { db, rowsRead } = countingDb();
+      const started = performance.now();
+      // Without Access and Sentry in front, which can't have the counting database.
+      const res = await deckDoctorRoutes.request(
+        path,
+        {},
+        syncEnv({ DB: db, CR_CLAN_TAG: CLAN_TAG }),
+      );
+      const body: unknown = await res.json();
+      const took = performance.now() - started;
 
-    expect(all.range?.battles).toBe(BATTLES);
-    expect(one?.range.battles).toBeGreaterThan(100);
-    expect(rowsRead()).toBeGreaterThan(BATTLES);
-    expect(rowsRead()).toBeLessThan(ROWS_PER_REQUEST);
-    expect(took).toBeLessThan(1500);
-  }, 60_000);
+      if (path === "/ladder") expect(LadderSchema.parse(body).deck?.range?.battles).toBe(200);
+      else expect(WarSchema.parse(body).decks).not.toHaveLength(0);
+      expect(rowsRead()).toBeGreaterThan(BATTLES);
+      expect(rowsRead()).toBeLessThan(ROWS_PER_REQUEST);
+      expect(took).toBeLessThan(1500);
+    },
+    60_000,
+  );
 });

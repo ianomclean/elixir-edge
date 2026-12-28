@@ -2,7 +2,6 @@
 // FR-016, research.md R6). Pure: the same data always gives the same order.
 import { hasRole, isClassified, type CardRole } from "./card-roles";
 import { checkCoverage, type CoverageItem } from "./coverage";
-import type { OwnedCard } from "./swap";
 
 /** Battles a card needs in the top-player sample before its win rate there counts (FR-016). */
 export const MIN_TOP_PLAYER_BATTLES = 20;
@@ -11,6 +10,14 @@ const HEAVY_TROOP_COST = 5;
 const isTroop = (id: number) => Math.floor(id / 1_000_000) === 26;
 
 /** Battles, and how many were won: a draw is a battle but not a win. */
+/** A card in the owner's latest profile snapshot. */
+export interface OwnedCard {
+  id: number;
+  level: number;
+  /** The card's own maximum level. */
+  maxLevel: number;
+}
+
 export interface TopRate {
   battles: number;
   wins: number;

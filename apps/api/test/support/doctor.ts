@@ -24,7 +24,6 @@ export function counted(overrides: Partial<CountedBattle> = {}): CountedBattle {
     mode: "ladder_pol",
     deck: "1-2-3-4-5-6-7-8",
     opponentCards: [11, 12, 13, 14, 15, 16, 17, 18],
-    levelGap: 0,
     ...overrides,
   };
 }
@@ -48,7 +47,7 @@ export function doctorData(
   // As stored battles are read: newest first.
   const counted = battles.toSorted((a, b) => (a.time < b.time ? 1 : -1));
   return {
-    battles: { played: counted, counted },
+    battles: { counted },
     cards: new Map(),
     sample: null,
     owned: [],

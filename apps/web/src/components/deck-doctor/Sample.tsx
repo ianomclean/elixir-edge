@@ -2,7 +2,7 @@ import { createContext, use, type ReactNode } from "react";
 import { battlesHref, battlesText, type Mode } from "@/lib/deck-doctor";
 
 /** The deck and mode a tab's claims are about (specs/006-deck-doctor-v2 FR-006). */
-export const ClaimContext = createContext<{ deck: string | null; mode: Mode["mode"] | null }>({
+export const ClaimContext = createContext<{ deck: string | null; mode: Mode | null }>({
   deck: null,
   mode: null,
 });

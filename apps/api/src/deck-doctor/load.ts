@@ -5,8 +5,7 @@ import { StoredCardSchema } from "../battles/normalise";
 import type { Env } from "../env";
 import { normaliseTag } from "../ingest/client";
 import { parseBattles, type Battles } from "./records";
-import type { OwnedCard } from "./swap";
-import type { TopRate } from "./swaps";
+import type { OwnedCard, TopRate } from "./swaps";
 import type { BattleCard } from "./deck-figures";
 import type { WarBattle } from "./war-decks";
 import { WEEK_MS, type RaceSnapshot } from "./war-week";
@@ -17,13 +16,6 @@ export type DoctorEnv = Pick<Env, "DB" | "CR_PLAYER_TAG">;
 const EIGHT = [0, 1, 2, 3, 4, 5, 6, 7];
 const each = (sql: (path: string) => string, join: string) =>
   EIGHT.map((i) => sql(`$[${String(i)}]`)).join(join);
-/** How far a deck's 8 cards are below their maximum levels, in total. */
-const belowMax = (side: string) =>
-  each(
-    (card) =>
-      `json_extract(${side}.cards, '${card}.maxLevel') - json_extract(${side}.cards, '${card}.level')`,
-    " + ",
-  );
 const cardIds = (side: string) => each((card) => `json_extract(${side}.cards, '${card}.id')`, ", ");
 
 /** Whether the battle has this other player: 1 or 0. */
@@ -37,8 +29,7 @@ const RECORD = `json_array(
   ${cardIds("me").replaceAll(", json", " || ',' || json")} || ' ' ||
     ${each((card) => `coalesce(substr(json_extract(me.cards, '${card}.slot'), 1, 1), '-')`, " || ")},
   json_array_length(me.cards), ${has("teammate", 0)},
-  json_array(${cardIds("o")}), json_array_length(o.cards), ${has("opponent", 1)},
-  (${belowMax("o")}) - (${belowMax("me")}))`;
+  json_array(${cardIds("o")}), json_array_length(o.cards), ${has("opponent", 1)})`;
 
 /**
  * Every battle of the owner's, a month to a row, so no value nears D1's 2 MB limit. Cards are read by
@@ -167,9 +158,10 @@ export async function loadRaceSnapshots(
 
 /** The owner's war battles from a time on, with their cards: duels and boat battles too. */
 export async function loadWarBattles(env: DoctorEnv, since: string): Promise<WarBattle[]> {
+  // The + keeps SQLite off the index by tag: for each battle it would read all of the owner's.
   const { results } = await env.DB.prepare(
     `SELECT b.battle_time AS time, b.type, me.rowid AS row FROM battle b
-     CROSS JOIN battle_player me ON me.battle_id = b.battle_id AND me.role = 'owner' AND me.tag = ?
+     CROSS JOIN battle_player me ON me.battle_id = b.battle_id AND me.role = 'owner' AND +me.tag = ?
      WHERE b.battle_time >= ? AND b.mode_class = 'war'`,
   )
     .bind(normaliseTag(env.CR_PLAYER_TAG), since)
