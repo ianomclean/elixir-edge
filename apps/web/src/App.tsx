@@ -21,7 +21,7 @@ function screenAt({ pathname, search }: Location): Screen {
       content: (
         <>
           <ScreenTitle>Deck doctor</ScreenTitle>
-          <LadderTab />
+          <LadderTab answer={query.has("answer") ? Number(query.get("answer")) : null} />
         </>
       ),
     };

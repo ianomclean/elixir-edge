@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Panel } from "@/components/Panel";
 import { Reveal } from "@/components/Reveal";
 import {
@@ -15,6 +16,7 @@ import { Chips } from "./Chips";
 import { DeckCards } from "./DeckCards";
 import { Loading } from "./Loading";
 import { ClaimContext } from "./Sample";
+import { SwapPanel } from "./SwapPanel";
 import { Tiles } from "./Tiles";
 
 /** "Hog Rider 2.6" (FR-008). */
@@ -29,7 +31,10 @@ export function rangeText(range: LadderView["range"]): string {
   return `${battlesText(range.battles)}, ${dates}: those with one player and one 8-card deck on each side`;
 }
 
-function LadderDeck({ deck }: { deck: LadderView }) {
+function LadderDeck({ deck, answer }: { deck: LadderView; answer: number | null }) {
+  const { items } = deck.swaps;
+  const answering = answer === null ? 0 : items.findIndex((i) => i.answers.includes(answer));
+  const [shown, setShown] = useState(Math.max(0, answering));
   return (
     <ClaimContext value={{ deck: deck.deck, mode: "ladder_pol" }}>
       <Panel
@@ -44,21 +49,39 @@ function LadderDeck({ deck }: { deck: LadderView }) {
           </>
         }
       >
-        <DeckCards cards={deck.cards} />
+        <DeckCards cards={deck.cards} out={items[shown]?.out.id} />
         <Tiles deck={deck} />
       </Panel>
-      <Chips chips={deck.chips} unclassified={deck.unclassified} />
       <BeatsPanel beats={deck.beats} />
+      <SwapPanel
+        title="A swap to try"
+        ideas={deck.swaps}
+        shown={shown}
+        onNext={() => {
+          setShown((shown + 1) % items.length);
+        }}
+        cards={deck.cards}
+        copyLabel="Copy new deck to Clash Royale"
+        note={answering < 0 ? "No swap for this card" : undefined}
+      />
+      <Chips chips={deck.chips} unclassified={deck.unclassified} />
     </ClaimContext>
   );
 }
 
-/** The Ladder deck tab (specs/006-deck-doctor-v2 US1). */
-export function LadderTab() {
+interface Props {
+  /** The card whose fix "See the fix" on Today asked for (FR-030). */
+  answer?: number | null;
+}
+
+/** The Ladder deck tab (specs/006-deck-doctor-v2 US1, US2). */
+export function LadderTab({ answer = null }: Props) {
   const { state, retry } = useApi(LADDER_URL, isLadder);
   return (
     <Loading state={state} retry={retry}>
-      {({ deck }) => (deck ? <LadderDeck deck={deck} /> : <p>No ladder battles yet</p>)}
+      {({ deck }) =>
+        deck ? <LadderDeck deck={deck} answer={answer} /> : <p>No ladder battles yet</p>
+      }
     </Loading>
   );
 }

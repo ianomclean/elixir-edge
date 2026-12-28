@@ -3,7 +3,7 @@ import { act, render, screen, within } from "@testing-library/react";
 import { createElement } from "react";
 import { vi } from "vitest";
 import { App } from "@/App";
-import type { Ladder, LadderView, LevelledCard, ShownCard } from "@/lib/deck-doctor";
+import type { Ideas, Ladder, LadderView, LevelledCard, ShownCard } from "@/lib/deck-doctor";
 
 export const DECK = "1-2-3-4-5-6-7-8";
 
@@ -43,6 +43,26 @@ const chip = (
   metBy: name === "bigSpell" ? "secondSmallSpell" : null,
 });
 
+type Idea = Ideas["items"][number];
+
+/** A swap of the deck's first card, or `out`, for a card named `into`. */
+export const idea = (into: string, changes: Partial<Idea> = {}): Idea => ({
+  out: { ...shown(90, "Card 1"), slot: null, level: 14 },
+  in: { ...shown(26000001, into), slot: null, level: 13 },
+  answers: [],
+  reasons: [
+    {
+      kind: "gap",
+      text: "Only 1 of your cards hits air",
+      evidence: [{ label: "42 battles", claim: "battles", battles: 42 }],
+      sample: null,
+    },
+  ],
+  ...changes,
+});
+
+export const ideasOf = (...items: Idea[]): Ideas => ({ battles: 42, claim: "battles", items });
+
 export function ladderBody(changes: Partial<LadderView> = {}): Ladder & { deck: LadderView } {
   return {
     generatedAt: "2026-12-10T12:00:00.000Z",
@@ -53,6 +73,7 @@ export function ladderBody(changes: Partial<LadderView> = {}): Ladder & { deck: 
       elixir: { average: 3, leftOut: [] },
       range: { battles: 42, from: "2026-12-01T12:00:00.000Z", to: "2026-12-09T12:00:00.000Z" },
       winRate: { status: "ok", winPercent: 54, battles: 42, claim: "battles" },
+      swaps: ideasOf(),
       used: 42,
       of: 50,
       elixirComparison: {
