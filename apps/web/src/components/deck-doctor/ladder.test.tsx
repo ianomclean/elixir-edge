@@ -204,8 +204,8 @@ describe("the chips (FR-018)", () => {
       "!Air defence 1 of 2: gap",
       "!Building: gap",
     ]);
-    expect(tap(/^Air defence/).textContent).toBe("Musketeer");
-    expect(tap(/^Building/).textContent).toBe("None of your cards");
+    expect(tap(/^Air defence/).textContent).toBe("Air defence: Musketeer");
+    expect(tap(/^Building/).textContent).toBe("Building: none of your cards");
   });
 
   it("says when an item can't be checked, and which card isn't on the list", async () => {
@@ -215,7 +215,7 @@ describe("the chips (FR-018)", () => {
       unclassified: [{ id: 9, name: "New Card" }],
     });
     expect(tap(/^Building: can't check/).textContent).toBe(
-      "None of your cards. Not on the card list yet: New Card",
+      "Building: none of your cards. Not on the card list yet: New Card",
     );
   });
 });

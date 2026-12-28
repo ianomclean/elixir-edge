@@ -44,7 +44,8 @@ export function Chips({ chips, unclassified }: { chips: Chip[]; unclassified: Ca
                 </>
               }
             >
-              {chip.cards.length > 0 ? cardNames(chip.cards) : "None of your cards"}
+              {`${NAMES[chip.chip]}: `}
+              {chip.cards.length > 0 ? cardNames(chip.cards) : "none of your cards"}
               {unclassified.length > 0 && `. Not on the card list yet: ${cardNames(unclassified)}`}
             </Reveal>
           );

@@ -1,12 +1,13 @@
 // The deck doctor's data and wording (specs/004-deck-doctor). Types only from the API: the Worker
 // validates each response against its contract before sending it.
 import type { Card, DeckCard, Evidence, Ladder, Mode } from "../../../api/src/deck-doctor/contract";
-import { plural } from "./format";
+import { plural, ukDate } from "./format";
 import { hasFields } from "./use-api";
 
 export type * from "../../../api/src/deck-doctor/contract";
 
 export const DECK_DOCTOR_PATH = "/deck-doctor";
+export const WAR_PATH = `${DECK_DOCTOR_PATH}?tab=war`;
 export const BATTLES_PATH = `${DECK_DOCTOR_PATH}/battles`;
 const API = "/api/deck-doctor";
 export const LADDER_URL = `${API}/ladder`;
@@ -60,34 +61,9 @@ export const battlesText = (n: number) => plural(n, "battle", "battles");
 export const isEvidence = (body: unknown): body is Evidence =>
   hasFields(body, ["claim", "total", "battles"]);
 
-/** "20:00 to 21:00". */
-export const hourText = (hour: number): string =>
-  [hour, hour + 1].map((h) => `${String(h % 24).padStart(2, "0")}:00`).join(" to ");
-
-export const SESSIONS = {
-  short: "1 to 3 battles",
-  medium: "4 to 6 battles",
-  long: "7 or more battles",
-};
-
-const CLAIMS: Record<string, string> = {
-  battles: "Every battle counted",
-  "level:under": "Your cards lower",
-  "level:even": "Card levels about even",
-  "level:over": "Your cards higher",
-  time: "Every battle of any type",
-  "session:short": `In a sitting of ${SESSIONS.short}`,
-  "session:medium": `In a sitting of ${SESSIONS.medium}`,
-  "session:long": `In a sitting of ${SESSIONS.long}`,
-  tilt: "Straight after 3 or more losses in a row",
-  "archetype:none": "Against decks with no listed win condition",
-};
-
 /** What a claim's battles have in common. */
 export function claimTitle({ claim, card }: Pick<Evidence, "claim" | "card">): string {
   const [kind, value = ""] = claim.split(":");
   if (card) return `Against ${cardName(card)}`;
-  if (kind === "hour") return `Played ${hourText(Number(value))}, UK time`;
-  if (kind === "mode") return MODES[value as Mode["mode"]];
-  return CLAIMS[claim] ?? "Battles";
+  return kind === "days" ? `In the 10 days up to ${ukDate(value)}` : "Every battle counted";
 }
