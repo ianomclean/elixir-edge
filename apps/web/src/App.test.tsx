@@ -110,6 +110,37 @@ describe("the Today screen", () => {
   });
 });
 
+describe("the tab bar (specs/006-deck-doctor-v2 FR-002)", () => {
+  afterEach(() => {
+    window.history.replaceState(null, "", "/");
+  });
+
+  it.each([
+    ["/", "Today", "Today"],
+    ["/deck-doctor", "Deck doctor", "Deck doctor"],
+    ["/deck-doctor/battles?claim=battles", "Deck doctor", "Battles"],
+  ])("US5 AS1: at %s marks %s, under one title, with the notice", async (path, tab, title) => {
+    window.history.replaceState(null, "", path);
+    render(<App />);
+    const tabs = within(screen.getByRole("navigation", { name: "Screens" })).getAllByRole("link");
+    expect(tabs.map((a) => [a.textContent, a.getAttribute("href")])).toEqual([
+      ["Today", "/"],
+      ["Deck doctor", "/deck-doctor"],
+    ]);
+    const current = tabs.filter((a) => a.getAttribute("aria-current") === "page");
+    expect(current.map((a) => a.textContent)).toEqual([tab]);
+    expect(screen.getAllByRole("heading", { level: 1 }).map((h) => h.textContent)).toEqual([title]);
+    expect(notice()).toBe(FAN_CONTENT_NOTICE);
+    await settle();
+  });
+
+  it("has no Clan tab until there is a Clan screen", async () => {
+    render(<App />);
+    expect(screen.queryByRole("link", { name: "Clan" })).toBeNull();
+    await settle();
+  });
+});
+
 describe("coming back to the screen (FR-013)", () => {
   const setVisibility = (state: DocumentVisibilityState) => {
     vi.spyOn(document, "visibilityState", "get").mockReturnValue(state);

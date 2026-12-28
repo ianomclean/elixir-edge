@@ -42,7 +42,7 @@ means `apps/web/`.
 
 **Independent Test**: Open each screen by keyboard and on a small display.
 
-- [ ] T007 [US5] Add the bottom tab bar in `web/src/components/TabBar.tsx` and use it in `web/src/components/Layout.tsx` and `web/src/App.tsx`. Test first: `web/src/App.test.tsx`: Today and Deck doctor only, the current one marked, the notice on every screen (US5 AS 1; FR-002, FR-036)
+- [x] T007 [US5] Add the bottom tab bar in `web/src/components/TabBar.tsx` and use it in `web/src/components/Layout.tsx` and `web/src/App.tsx`. Test first: `web/src/App.test.tsx`: Today and Deck doctor only, the current one marked, the notice on every screen (US5 AS 1; FR-002, FR-036)
 
 ## Phase 4: User Story 1 - See how my Ladder deck is doing (Priority: P1) 🎯 MVP
 

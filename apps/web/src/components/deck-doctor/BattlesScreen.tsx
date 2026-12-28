@@ -56,7 +56,6 @@ export function BattlesScreen({ claim, deck, page }: Props) {
   const link = "flex min-h-11 items-center underline";
   return (
     <>
-      <h2 className="text-lg font-bold">The battles behind a figure</h2>
       <a href={deck === null ? DECK_DOCTOR_PATH : deckHref(deck)} className={`${link} text-sm`}>
         Back to the deck doctor
       </a>
