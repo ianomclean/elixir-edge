@@ -55,6 +55,10 @@ _GATE: Must pass before Phase 0 research. Re-checked after Phase 1 design (below
 
 **Tier of the work** (factory/policy.yml): tier 2.
 
+**One exception, approved by the owner in a session on 2026-12-29**: `apps/api/test/auth/access.test.ts` also checks the
+security headers, so FR-005's picture host changes its expected header by one entry. `CLAUDE.md` puts auth changes in their own
+PR; the owner chose to keep this line in the feature PR. No sign-in code or sign-in test changes.
+
 ## Project Structure
 
 ### Documentation (this feature)
