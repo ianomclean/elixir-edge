@@ -8,11 +8,15 @@ import {
   lossPercent,
   type OneDeckBattle,
 } from "../deck-doctor/loss-rates";
+import type { ModeClass } from "../battles/normalise";
+import { costIn } from "../deck-doctor/deck-figures";
+import { winConditionOf } from "../deck-doctor/ladder";
+import { shownCard, type StoredCard, type StoredCards } from "../deck-doctor/views";
 import type { Env } from "../env";
 import { normaliseTag } from "../ingest/client";
 import { TodaySchema, type PanelName, type Today } from "./contract";
 import { isStale, NEWS_WINDOW_MS, SYNC_WINDOW_MS } from "./freshness";
-import { racePosition, type RacingClan } from "./race-position";
+import { inRaceOrder, racePosition, type RacingClan } from "./race-position";
 import { rankMovement } from "./rank-movement";
 import { isBaseline, ukMidnight } from "./uk-time";
 import { decksLeft, isWarPeriod, warDayEnd, type PeriodSnapshot } from "./war-day";
@@ -99,15 +103,22 @@ async function race(ctx: TodayContext): Promise<Today["race"]> {
   if (latest.periodType === "none") return { status: "no_race", ...fetched };
   const { results } = await ctx.db
     .prepare(
-      `SELECT clan_tag AS clanTag, fame, finish_time AS finishTime FROM race_clan
+      `SELECT clan_tag AS clanTag, name, fame, finish_time AS finishTime FROM race_clan
        WHERE snapshot_id = ?`,
     )
     .bind(latest.id)
-    .all<RacingClan>();
+    .all<RacingClan & { name: string }>();
   const place = racePosition(results, ctx.clanTag());
   if (!place) throw new Error("The clan is not in its own race snapshot");
-  if (place.position === null) return { status: "not_moving", clans: place.clans, ...fetched };
-  return { status: "ok", ...place, ...fetched };
+  const bars = inRaceOrder(results).map(({ clanTag, name, fame }) => ({
+    name,
+    fame,
+    own: clanTag === ctx.clanTag(),
+  }));
+  if (place.position === null) {
+    return { status: "not_moving", clans: place.clans, bars, ...fetched };
+  }
+  return { status: "ok", ...place, bars, ...fetched };
 }
 
 /**
@@ -141,7 +152,11 @@ interface OwnerBattle {
   id: string;
   time: string;
   type: string;
+  modeClass: ModeClass;
   result: Result;
+  ownCrowns: number;
+  opponentCrowns: number;
+  trophyChange: number | null;
 }
 
 const BATTLE_PAGE = 200;
@@ -156,7 +171,8 @@ async function ownerBattlePage(ctx: TodayContext, beforeRow: number): Promise<Ow
   const { results } = await ctx.db
     .prepare(
       `SELECT me.rowid AS row, b.battle_id AS id, b.battle_time AS time, b.type AS type,
-         b.result AS result
+         b.mode_class AS modeClass, b.result AS result, b.owner_crowns AS ownCrowns,
+         b.opponent_crowns AS opponentCrowns, me.trophy_change AS trophyChange
        FROM battle_player me CROSS JOIN battle b ON b.battle_id = me.battle_id
        WHERE me.role = 'owner' AND me.tag = ? AND me.rowid < ?
        ORDER BY me.rowid DESC LIMIT ${String(BATTLE_PAGE)}`,
@@ -219,13 +235,59 @@ async function record(ctx: TodayContext): Promise<Today["record"]> {
   };
 }
 
-/** The owner's 5 most recent battles, whatever day they were played (FR-009). */
+const lastBattleMode = ({ type, modeClass }: OwnerBattle) =>
+  modeClass !== "ladder_pol" ? modeClass : type === "pathOfLegend" ? "path_of_legends" : "ladder";
+
+/** The owner's 5 most recent battles, whatever day they were played (FR-009; F4b FR-031). */
 async function lastBattles(ctx: TodayContext): Promise<Today["lastBattles"]> {
   const fetched = await battlesFetched(ctx);
   if (!fetched) return { status: "no_data" };
   const battles = await ownerBattlePage(ctx, Number.MAX_SAFE_INTEGER);
   battles.sort((a, b) => b.time.localeCompare(a.time) || a.id.localeCompare(b.id));
-  return { status: "ok", results: battles.slice(0, 5).map((b) => b.result), ...fetched };
+  const last = battles.slice(0, 5);
+  const decks = await decksIn(ctx, last);
+  const opposing = (battle: OwnerBattle) => {
+    const { ownerDecks, opponentDecks } = decks.get(battle.id) ?? NO_DECKS;
+    const one = isOneDeckBattle({ type: battle.type, ownerDecks, opponentDecks });
+    return one ? (opponentDecks[0] ?? null) : null;
+  };
+  const cards = await storedCards(
+    ctx,
+    last.flatMap((battle) => opposing(battle) ?? []),
+  );
+  const opponent = (battle: OwnerBattle) => {
+    const deck = opposing(battle);
+    if (!deck) return { status: "not_shown" as const };
+    const card = winConditionOf(deck, costIn(cards));
+    return card === null
+      ? { status: "none" as const }
+      : { status: "win_condition" as const, card: shownCard(cards, card) };
+  };
+  return {
+    status: "ok",
+    battles: last.map((battle) => ({
+      time: battle.time,
+      result: battle.result,
+      ownCrowns: battle.ownCrowns,
+      opponentCrowns: battle.opponentCrowns,
+      mode: lastBattleMode(battle),
+      trophyChange: battle.trophyChange,
+      opponent: opponent(battle),
+    })),
+    ...fetched,
+  };
+}
+
+/** The stored cards with these IDs. */
+async function storedCards(ctx: TodayContext, ids: readonly number[]): Promise<StoredCards> {
+  const { results } = await ctx.db
+    .prepare(
+      `SELECT id, name, elixir_cost AS elixirCost, picture, picture_evolution AS pictureEvolution,
+         picture_hero AS pictureHero FROM card WHERE id IN (SELECT value FROM json_each(?))`,
+    )
+    .bind(JSON.stringify(ids))
+    .all<StoredCard & { id: number }>();
+  return new Map(results.map(({ id, ...card }) => [id, card]));
 }
 
 const NEMESIS_WINDOW_MS = 30 * 86_400_000;
@@ -237,9 +299,14 @@ interface DeckRow {
   cards: string;
 }
 
-/** The owner's battles since `from` in which each side had one player with one deck. */
-async function oneDeckBattles(ctx: TodayContext, from: Date): Promise<OneDeckBattle[]> {
-  const battles = await ownerBattlesSince(ctx, from);
+interface Decks {
+  ownerDecks: number[][];
+  opponentDecks: number[][];
+}
+const NO_DECKS: Decks = { ownerDecks: [], opponentDecks: [] };
+
+/** Each battle's decks on both sides, by battle ID. */
+async function decksIn(ctx: TodayContext, battles: readonly OwnerBattle[]) {
   const { results } = await ctx.db
     .prepare(
       `SELECT battle_id AS id, role, cards FROM battle_player
@@ -248,18 +315,21 @@ async function oneDeckBattles(ctx: TodayContext, from: Date): Promise<OneDeckBat
     .bind(JSON.stringify(battles.map((b) => b.id)))
     .all<DeckRow>();
   const decks = new Map(
-    battles.map((b) => [b.id, { ownerDecks: [] as number[][], opponentDecks: [] as number[][] }]),
+    battles.map((b): [string, Decks] => [b.id, { ownerDecks: [], opponentDecks: [] }]),
   );
   for (const { id, role, cards } of results) {
     const deck = CardIdsSchema.parse(JSON.parse(cards)).map((c) => c.id);
     decks.get(id)?.[role === "opponent" ? "opponentDecks" : "ownerDecks"].push(deck);
   }
+  return decks;
+}
+
+/** The owner's battles since `from` in which each side had one player with one deck. */
+async function oneDeckBattles(ctx: TodayContext, from: Date): Promise<OneDeckBattle[]> {
+  const battles = await ownerBattlesSince(ctx, from);
+  const decks = await decksIn(ctx, battles);
   return battles
-    .map(({ id, type, result }) => ({
-      type,
-      result,
-      ...(decks.get(id) ?? { ownerDecks: [], opponentDecks: [] }),
-    }))
+    .map(({ id, type, result }) => ({ type, result, ...(decks.get(id) ?? NO_DECKS) }))
     .filter(isOneDeckBattle)
     .map(({ result, opponentDecks }) => ({ result, opponentCards: opponentDecks[0] ?? [] }));
 }
@@ -271,15 +341,13 @@ async function nemesis(ctx: TodayContext): Promise<Today["nemesis"]> {
   const from = new Date(ctx.now.getTime() - NEMESIS_WINDOW_MS);
   const found = findNemesis(await oneDeckBattles(ctx, from));
   if ("reason" in found) return { status: "none", reason: found.reason, ...fetched };
-  const card = await ctx.db
-    .prepare("SELECT name FROM card WHERE id = ?")
-    .bind(found.cardId)
-    .first<{ name: string }>();
-  if (!card) return { status: "name_unavailable", ...fetched };
+  const cards = await storedCards(ctx, [found.cardId]);
+  if (!cards.has(found.cardId)) return { status: "name_unavailable", ...fetched };
   return {
     status: "ok",
-    card: card.name,
+    card: shownCard(cards, found.cardId),
     lossPercent: lossPercent(found.card),
+    losses: found.card.losses,
     battles: found.card.battles,
     overallLossPercent: lossPercent(found.overall),
     overallBattles: found.overall.battles,

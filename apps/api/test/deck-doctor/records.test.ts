@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { listDecks } from "../../src/deck-doctor/decks";
 import { averageElixir } from "../../src/deck-doctor/elixir";
 import {
   deckCards,
@@ -8,8 +7,8 @@ import {
   type BattleRecord,
   type DeckCard,
 } from "../../src/deck-doctor/records";
-import { overview } from "../../src/deck-doctor/views";
-import { counted } from "../support/doctor";
+import { elixirOf, rangeOf } from "../../src/deck-doctor/views";
+import { counted, storedCard } from "../support/doctor";
 
 const plain = (...ids: number[]): DeckCard[] => ids.map((id) => ({ id, slot: null }));
 
@@ -65,7 +64,6 @@ const RECORD: BattleRecord = [
   [11, 12, 13, 14, 15, 16, 17, 18],
   8,
   0,
-  -3,
 ];
 /** A record with fields changed by position. */
 const record = (changes: Record<number, unknown> = {}) =>
@@ -74,16 +72,14 @@ const parse = (...chunks: unknown[][]) => parseBattles(chunks.map((c) => JSON.st
 
 describe("parseBattles (FR-004)", () => {
   it("reads a counted battle", () => {
-    const { played, counted } = parse([record()]);
-    const battle = { row: 1, time: "2026-01-05T12:00:00.000Z", result: "loss" };
-    expect(played).toMatchObject([battle]);
-    expect(counted).toEqual([
+    expect(parse([record()]).counted).toEqual([
       {
-        ...battle,
+        row: 1,
+        time: "2026-01-05T12:00:00.000Z",
+        result: "loss",
         mode: "war",
         deck: "1-2-3-4-5-6-7-8e",
         opponentCards: [11, 12, 13, 14, 15, 16, 17, 18],
-        levelGap: -3,
       },
     ]);
   });
@@ -92,23 +88,20 @@ describe("parseBattles (FR-004)", () => {
     ["a duel by type", { 4: "riverRaceDuel" }],
     ["a boat battle by type", { 4: "boatBattle" }],
     ["a duel by its 24 cards", { 6: 24 }],
-    ["an opponent's odd deck size", { 9: 7, 11: null }],
-    ["the owner's odd deck size", { 5: null, 6: 7, 11: null }],
+    ["an opponent's odd deck size", { 9: 7 }],
+    ["the owner's odd deck size", { 5: null, 6: 7 }],
     ["2v2 by the teammate", { 7: 1 }],
     ["2v2 by the second opponent", { 10: 1 }],
-  ])("US2 AS6: counts %s in the time pattern only", (_name, changes) => {
-    const { played, counted } = parse([record(changes)]);
-    expect(played).toEqual([{ row: 1, time: "2026-01-05T12:00:00.000Z", result: "loss" }]);
-    expect(counted).toEqual([]);
+  ])("leaves out %s", (_name, changes) => {
+    expect(parse([record(changes)]).counted).toEqual([]);
   });
 
   it("puts the newest first across chunks, then the last stored", () => {
     const at = (row: number, time: string) => record({ 0: row, 1: `2026-01-${time}:00.000Z` });
-    const { played, counted } = parse(
+    const { counted } = parse(
       [at(9, "05T12:00"), at(10, "05T12:00")],
       [at(3, "07T12:00"), at(4, "06T12:00")],
     );
-    expect(played.map((b) => b.row)).toEqual([3, 4, 10, 9]);
     expect(counted.map((b) => b.row)).toEqual([3, 4, 10, 9]);
   });
 
@@ -119,19 +112,7 @@ describe("parseBattles (FR-004)", () => {
   });
 
   it("reads nothing from no battles", () => {
-    expect(parseBattles([])).toEqual({ played: [], counted: [] });
-  });
-});
-
-describe("listDecks (FR-002)", () => {
-  it("counts each deck's battles, the most recently played first", () => {
-    const [a, b] = ["1-2-3-4-5-6-7-8", "1-2-3-4-5-6-7-9"];
-    const at = (deck: string, day: string) =>
-      counted({ deck, time: `2026-01-${day}T12:00:00.000Z` });
-    expect(listDecks([at(b, "09"), at(a, "08"), at(b, "07"), at(b, "06")])).toEqual([
-      { deck: b, battles: 3, lastPlayed: "2026-01-09T12:00:00.000Z" },
-      { deck: a, battles: 1, lastPlayed: "2026-01-08T12:00:00.000Z" },
-    ]);
+    expect(parseBattles([])).toEqual({ counted: [] });
   });
 });
 
@@ -144,37 +125,29 @@ describe("averageElixir", () => {
   });
 });
 
-describe("overview (FR-002, FR-005)", () => {
-  const cards = new Map([
-    [1, { name: "Knight", elixirCost: 3 }],
-    [2, { name: "Mirror", elixirCost: null }],
-  ]);
-
-  it("names each deck's cards and says which its average leaves out", () => {
-    const battles = [counted({ deck: "1e-2-3-4-5-6-7-8" })];
-    const { decks } = overview({ played: battles, counted: battles }, cards);
-    expect(decks[0]?.cards.slice(0, 3)).toEqual([
-      { id: 1, name: "Knight", slot: "evolution" },
-      { id: 2, name: "Mirror", slot: null },
-      { id: 3, name: null, slot: null },
+describe("elixirOf", () => {
+  it("says which cards the average leaves out", () => {
+    const cards = new Map([
+      [1, storedCard("Knight", 3)],
+      [2, storedCard("Mirror", null)],
     ]);
-    expect(decks[0]?.elixir.average).toBe(3);
-    expect(decks[0]?.elixir.leftOut.slice(0, 2)).toEqual([
+    const deck = [
+      { id: 1, name: "Knight" },
       { id: 2, name: "Mirror" },
       { id: 3, name: null },
-    ]);
+    ];
+    expect(elixirOf(cards, deck)).toEqual({ average: 3, leftOut: deck.slice(1) });
   });
+});
 
-  it("gives the dates of the first and last battle", () => {
+describe("rangeOf (F4 FR-005)", () => {
+  it("gives the number of battles and the times of the first and last", () => {
     const battles = ["09", "08", "07"].map((d) => counted({ time: `2026-01-${d}T12:00:00.000Z` }));
-    expect(overview({ played: battles, counted: battles }, cards).range).toEqual({
+    expect(rangeOf(battles)).toEqual({
       battles: 3,
       from: "2026-01-07T12:00:00.000Z",
       to: "2026-01-09T12:00:00.000Z",
     });
-    expect(overview({ played: battles, counted: [] }, cards)).toMatchObject({
-      range: null,
-      decks: [],
-    });
+    expect(rangeOf([])).toBeNull();
   });
 });

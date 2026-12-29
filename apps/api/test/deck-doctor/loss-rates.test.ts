@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   cardsAboveOverall,
   findNemesis,
+  isWellAbove,
   isOneDeckBattle,
   lossPercent,
   rateCards,
@@ -168,4 +169,10 @@ describe("tooFew (FR-006)", () => {
   it("says how many battles there are and how many are needed, and no rate", () => {
     expect(tooFew(4, 5)).toEqual({ status: "too_few", battles: 4, needed: 5 });
   });
+});
+
+it("isWellAbove: exactly 10 points is, just below isn't, before rounding (F4b FR-013)", () => {
+  expect(isWellAbove({ battles: 10, losses: 6 }, { battles: 20, losses: 10 })).toBe(true);
+  expect(isWellAbove({ battles: 100, losses: 60 }, { battles: 1000, losses: 501 })).toBe(false);
+  expect(isWellAbove({ battles: 10, losses: 10 }, { battles: 20, losses: 20 })).toBe(false);
 });

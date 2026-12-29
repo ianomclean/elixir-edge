@@ -43,3 +43,23 @@ INSERT OR IGNORE INTO `sync_run` (`id`, `kind`, `scheduled_time`, `started_at`, 
 INSERT OR IGNORE INTO `card` (`id`, `name`, `elixir_cost`) VALUES (26000007, 'Witch', 5), (26000049, 'Bats', 2), (26000064, 'Firecracker', 3), (28000001, 'Arrows', 3), (26000010, 'Skeletons', 1), (26000030, 'Ice Spirit', 1), (26000038, 'Ice Golem', 2), (28000011, 'The Log', 2);
 INSERT OR IGNORE INTO `top_deck_sample` (`sampled_at`, `batch`, `players_read`) VALUES ('2026-12-04T07:15:00.000Z', 0, 141);
 INSERT OR IGNORE INTO `top_deck_win_condition` (`sampled_at`, `batch`, `card_id`, `decks`, `average_elixir`) VALUES ('2026-12-04T07:15:00.000Z', 0, 26000021, 12, 3.1);
+
+-- Deck doctor v2 (F4b): how sampled Hog Rider decks did with each other card, and with fewer than 20 battles.
+INSERT OR IGNORE INTO `top_deck_pair` (`sampled_at`, `batch`, `win_condition_id`, `card_id`, `battles`, `wins`) VALUES ('2026-12-04T07:15:00.000Z', 0, 26000021, 26000014, 80, 41), ('2026-12-04T07:15:00.000Z', 0, 26000021, 28000011, 19, 12);
+
+-- The pictures of every card above, as recorded in the fixtures (F4b). OR REPLACE, as an earlier preview may
+-- have stored the card without them, and the seed guard allows no UPDATE. Names and costs are as above.
+INSERT OR REPLACE INTO `card` (`id`, `name`, `elixir_cost`, `picture`, `picture_evolution`, `picture_hero`) VALUES
+  (26000000, 'Knight', NULL, 'https://api-assets.clashroyale.com/cards/300/jAj1Q5rclXxU9kVImGqSJxa4wEMfEhvwNQ_4jiGUuqg.png', 'https://api-assets.clashroyale.com/cardevolutions/300/jAj1Q5rclXxU9kVImGqSJxa4wEMfEhvwNQ_4jiGUuqg.png', 'https://api-assets.clashroyale.com/cardheroes/300/jAj1Q5rclXxU9kVImGqSJxa4wEMfEhvwNQ_4jiGUuqg.png'),
+  (26000014, 'Musketeer', NULL, 'https://api-assets.clashroyale.com/cards/300/Tex1C48UTq9FKtAX-3tzG0FJmc9jzncUZG3bb5Vf-Ds.png', 'https://api-assets.clashroyale.com/cardevolutions/300/Tex1C48UTq9FKtAX-3tzG0FJmc9jzncUZG3bb5Vf-Ds.png', 'https://api-assets.clashroyale.com/cardheroes/300/Tex1C48UTq9FKtAX-3tzG0FJmc9jzncUZG3bb5Vf-Ds.png'),
+  (26000021, 'Hog Rider', NULL, 'https://api-assets.clashroyale.com/cards/300/Ubu0oUl8tZkusnkZf8Xv9Vno5IO29Y-jbZ4fhoNJ5oc.png', NULL, NULL),
+  (27000000, 'Cannon', NULL, 'https://api-assets.clashroyale.com/cards/300/nZK1y-beLxO5vnlyUhK6-2zH2NzXJwqykcosqQ1cmZ8.png', 'https://api-assets.clashroyale.com/cardevolutions/300/nZK1y-beLxO5vnlyUhK6-2zH2NzXJwqykcosqQ1cmZ8.png', NULL),
+  (28000000, 'Fireball', NULL, 'https://api-assets.clashroyale.com/cards/300/lZD9MILQv7O-P3XBr_xOLS5idwuz3_7Ws9G60U36yhc.png', NULL, NULL),
+  (26000007, 'Witch', 5, 'https://api-assets.clashroyale.com/cards/300/cfwk1vzehVyHC-uloEIH6NOI0hOdofCutR5PyhIgO6w.png', 'https://api-assets.clashroyale.com/cardevolutions/300/cfwk1vzehVyHC-uloEIH6NOI0hOdofCutR5PyhIgO6w.png', NULL),
+  (26000049, 'Bats', 2, 'https://api-assets.clashroyale.com/cards/300/EnIcvO21hxiNpoI-zO6MDjLmzwPbq8Z4JPo2OKoVUjU.png', 'https://api-assets.clashroyale.com/cardevolutions/300/EnIcvO21hxiNpoI-zO6MDjLmzwPbq8Z4JPo2OKoVUjU.png', NULL),
+  (26000064, 'Firecracker', 3, 'https://api-assets.clashroyale.com/cards/300/c1rL3LO1U2D9-TkeFfAC18gP3AO8ztSwrcHMZplwL2Q.png', 'https://api-assets.clashroyale.com/cardevolutions/300/c1rL3LO1U2D9-TkeFfAC18gP3AO8ztSwrcHMZplwL2Q.png', NULL),
+  (28000001, 'Arrows', 3, 'https://api-assets.clashroyale.com/cards/300/Flsoci-Y6y8ZFVi5uRFTmgkPnCmMyMVrU7YmmuPvSBo.png', NULL, NULL),
+  (26000010, 'Skeletons', 1, 'https://api-assets.clashroyale.com/cards/300/oO7iKMU5m0cdxhYPZA3nWQiAUh2yoGgdThLWB1rVSec.png', 'https://api-assets.clashroyale.com/cardevolutions/300/oO7iKMU5m0cdxhYPZA3nWQiAUh2yoGgdThLWB1rVSec.png', NULL),
+  (26000030, 'Ice Spirit', 1, 'https://api-assets.clashroyale.com/cards/300/lv1budiafU9XmSdrDkk0NYyqASAFYyZ06CPysXKZXlA.png', 'https://api-assets.clashroyale.com/cardevolutions/300/lv1budiafU9XmSdrDkk0NYyqASAFYyZ06CPysXKZXlA.png', NULL),
+  (26000038, 'Ice Golem', 2, 'https://api-assets.clashroyale.com/cards/300/r05cmpwV1o7i7FHodtZwW3fmjbXCW34IJCsDEV5cZC4.png', NULL, 'https://api-assets.clashroyale.com/cardheroes/300/r05cmpwV1o7i7FHodtZwW3fmjbXCW34IJCsDEV5cZC4.png'),
+  (28000011, 'The Log', 2, 'https://api-assets.clashroyale.com/cards/300/_iDwuDLexHPFZ_x4_a0eP-rxCS6vwWgTs6DLauwwoaY.png', NULL, NULL);

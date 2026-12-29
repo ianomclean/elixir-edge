@@ -87,7 +87,7 @@ describe("the race position panel", () => {
 
   it("US1 AS6: two clans on 4000 behind one on 5000 are joint 2nd of 5", async () => {
     await storeRace({ takenAt: TAKEN, clans: five });
-    expect((await todayAt(NOW)).race).toEqual({
+    expect((await todayAt(NOW)).race).toMatchObject({
       status: "ok",
       position: 2,
       joint: true,
@@ -105,7 +105,7 @@ describe("the race position panel", () => {
 
   it("says the race has not started moving while every clan is on 0 fame", async () => {
     await storeRace({ takenAt: TAKEN, clans: [{ fame: 0 }, { fame: 0 }] });
-    expect((await todayAt(NOW)).race).toEqual({ status: "not_moving", clans: 2, ...FRESH });
+    expect((await todayAt(NOW)).race).toMatchObject({ status: "not_moving", clans: 2, ...FRESH });
   });
 
   it("US1 AS8: in no race, both panels say so and give no figures", async () => {

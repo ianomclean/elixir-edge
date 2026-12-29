@@ -6,7 +6,7 @@ import { EvidenceSchema, type Evidence } from "../../src/deck-doctor/contract";
 import type { Env } from "../../src/env";
 import worker from "../../src/index";
 import { HEADER, mintToken } from "./access";
-import { OWNER_TAG } from "./f2";
+import { CLAN_TAG, OWNER_TAG } from "./f2";
 import { deck } from "./f3";
 import { syncEnv } from "./sync";
 
@@ -109,15 +109,25 @@ export async function getDoctor(path: string, status = 200): Promise<unknown> {
   const request = new Request(`https://example.com/api/deck-doctor${path}`, {
     headers: { [HEADER]: await mintToken() },
   });
-  const res = await (worker as unknown as Fetcher).fetch(request, syncEnv(), ctx);
+  const res = await (worker as unknown as Fetcher).fetch(
+    request,
+    syncEnv({ CR_CLAN_TAG: CLAN_TAG }),
+    ctx,
+  );
   await waitOnExecutionContext(ctx);
   if (res.status !== status) throw new Error(`${path}: ${String(res.status)}`);
   return res.json();
 }
 
 /** Every page of the battles behind a claim. */
-export async function getEvidence(claim: string, deckId?: string): Promise<Evidence> {
-  const query = new URLSearchParams({ claim, ...(deckId === undefined ? {} : { deck: deckId }) });
+export async function getEvidence(
+  claim: string,
+  deckId?: string,
+  mode?: string,
+): Promise<Evidence> {
+  const query = new URLSearchParams({ claim });
+  if (deckId !== undefined) query.set("deck", deckId);
+  if (mode !== undefined) query.set("mode", mode);
   const get = async (page: number) =>
     EvidenceSchema.parse(await getDoctor(`/battles?${query.toString()}&page=${String(page)}`));
   const first = await get(1);

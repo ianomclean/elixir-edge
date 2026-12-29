@@ -39,8 +39,9 @@ describe("the nemesis panel", () => {
     await against(12, 4, [KNIGHT]);
     expect((await todayAt(NOW)).nemesis).toEqual({
       status: "ok",
-      card: "Mega Knight",
+      card: { id: MEGA_KNIGHT, name: "Mega Knight", elixirCost: null, picture: null },
       lossPercent: 75,
+      losses: 6,
       battles: 8,
       overallLossPercent: 50,
       overallBattles: 20,
@@ -53,7 +54,7 @@ describe("the nemesis panel", () => {
     await against(5, 5, [HOG]);
     await against(8, 6, [MEGA_KNIGHT]);
     await against(7, 0, []);
-    expect((await todayAt(NOW)).nemesis).toMatchObject({ card: "Mega Knight" });
+    expect((await todayAt(NOW)).nemesis).toMatchObject({ card: { name: "Mega Knight" } });
   });
 
   it("US3 AS3: gives the reason, and no card or rate, when none qualifies", async () => {
@@ -79,7 +80,7 @@ describe("the nemesis panel", () => {
     await against(9, 9, [HOG], { type: "riverRaceDuel" });
     await against(9, 9, [HOG], { type: "boatBattle" });
     expect((await todayAt(NOW)).nemesis).toMatchObject({
-      card: "Mega Knight",
+      card: { name: "Mega Knight" },
       battles: 8,
       overallBattles: 16,
     });
@@ -100,7 +101,10 @@ describe("the nemesis panel", () => {
     await against(3, 1, [KNIGHT]);
     await against(4, 0, []);
     await nameCards();
-    expect((await todayAt(NOW)).nemesis).toMatchObject({ card: "Knight", overallBattles: 10 });
+    expect((await todayAt(NOW)).nemesis).toMatchObject({
+      card: { name: "Knight" },
+      overallBattles: 10,
+    });
   });
 
   it("counts every battle when there are more than one page of them", async () => {
@@ -108,7 +112,7 @@ describe("the nemesis panel", () => {
     await against(450, 0, []);
     await against(8, 8, [MEGA_KNIGHT]);
     expect((await todayAt(NOW)).nemesis).toMatchObject({
-      card: "Mega Knight",
+      card: { name: "Mega Knight" },
       overallBattles: 458,
     });
   });

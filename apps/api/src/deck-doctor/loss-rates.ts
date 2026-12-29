@@ -49,14 +49,14 @@ export interface LossRate {
 
 export const lossPercent = (rate: LossRate) => Math.round((100 * rate.losses) / rate.battles);
 
-export const lossRate = (battles: readonly Pick<OneDeckBattle, "result">[]): LossRate => ({
-  battles: battles.length,
-  losses: battles.filter((b) => b.result === "loss").length,
-});
-
 /** Above 0 when `a` is the higher rate. Whole numbers, so equal rates compare as equal. */
 export const compareRates = (a: LossRate, b: LossRate) =>
   a.losses * b.battles - b.losses * a.battles;
+
+/** 10 or more percentage points above, in whole numbers: decided before rounding. */
+export const isWellAbove = (rate: LossRate, overall: LossRate): boolean =>
+  10 * (rate.losses * overall.battles - overall.losses * rate.battles) >=
+  rate.battles * overall.battles;
 
 /** One opposing card, and the battles it was in. */
 export interface CardRate {

@@ -39,7 +39,7 @@ it("F3 stores no player's data, and no clan's but the configured one (FR-020, FR
   }
 });
 
-it("the response holds no tag and no player's or clan's name (FR-002, FR-021)", async () => {
+it("the response holds no tag and no player's name, and clans' names in the race only (FR-002; F4b FR-032)", async () => {
   expect(rankingBody(5, 1)).toMatch(PERSONAL);
   await storeBattles([{ time: SYNCED, result: "win", teammate: true }]);
   await storeProfile(SYNCED, 9000);
@@ -50,5 +50,7 @@ it("the response holds no tag and no player's or clan's name (FR-002, FR-021)", 
     .run();
   const today = await todayAt(NOW);
   expect(today).toMatchObject({ race: { status: "ok" }, ukRank: { status: "ok" } });
-  expect(JSON.stringify(today)).not.toMatch(PERSONAL);
+  const { race, ...others } = today;
+  expect(JSON.stringify(others)).not.toMatch(PERSONAL);
+  expect(JSON.stringify(race)).not.toMatch(/#|Test Player/);
 });

@@ -17,6 +17,10 @@ function compare(a: RacingClan, b: RacingClan): number {
   return b.fame - a.fame;
 }
 
+/** The clans in race order. Those that share a position are in the order of their tags. */
+export const inRaceOrder = <C extends RacingClan>(clans: readonly C[]): C[] =>
+  clans.toSorted((a, b) => compare(a, b) || (a.clanTag < b.clanTag ? -1 : 1));
+
 export type RacePosition =
   | { position: number; joint: boolean; clans: number }
   /** Nobody has moved yet: every clan is on 0 fame. */

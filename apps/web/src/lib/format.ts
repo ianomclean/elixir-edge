@@ -17,10 +17,22 @@ export function ukTime(at: string, now: Date): string {
   return day === DAY.format(now) ? time : `${day}, ${time}`;
 }
 
+const WEEKDAY = new Intl.DateTimeFormat("en-GB", {
+  timeZone,
+  weekday: "long",
+  day: "numeric",
+  month: "long",
+});
+/** "Thursday 10 December". */
+export const ukWeekday = (at: Date): string => WEEKDAY.format(at);
+
 /** A calendar date (YYYY-MM-DD) as "1 December 2026". */
 export function ukDate(date: string): string {
   return DATE.format(new Date(`${date}T12:00:00Z`));
 }
+
+/** A calendar date (YYYY-MM-DD) as "9 Dec". */
+export const ukShortDate = (date: string): string => DAY.format(new Date(`${date}T12:00:00Z`));
 
 export function ordinal(n: number): string {
   const teen = n % 100 >= 11 && n % 100 <= 13;
@@ -32,13 +44,13 @@ export function plural(n: number, one: string, many: string): string {
   return `${String(n)} ${n === 1 ? one : many}`;
 }
 
-/** Whole hours and minutes, rounded down: "5 h 32 min". */
+/** Whole hours and minutes, rounded down: "5h 32m". */
 export function timeLeft(ms: number): string {
   const minutes = Math.floor(ms / 60_000);
   const hours = Math.floor(minutes / 60);
   const parts = [
-    ...(hours > 0 ? [`${String(hours)} h`] : []),
-    ...(minutes % 60 > 0 ? [`${String(minutes % 60)} min`] : []),
+    ...(hours > 0 ? [`${String(hours)}h`] : []),
+    ...(minutes % 60 > 0 ? [`${String(minutes % 60)}m`] : []),
   ];
   return parts.join(" ") || "less than a minute";
 }

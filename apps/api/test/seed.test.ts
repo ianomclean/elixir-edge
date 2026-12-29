@@ -53,6 +53,10 @@ describe("the preview seed (apps/api/seed/preview.sql)", () => {
     }
   });
 
+  it("has synthetic top-deck pairs (F4b)", () => {
+    expect(seed).toMatch(/INSERT OR IGNORE INTO `top_deck_pair`/);
+  });
+
   it("applies cleanly to the migrated database, twice", async () => {
     for (let run = 0; run < 2; run++) {
       for (const statement of splitStatements(seed)) await env.DB.prepare(statement).run();

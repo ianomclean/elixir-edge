@@ -1,35 +1,39 @@
-import { ordinal } from "@/lib/format";
+import { plural } from "@/lib/format";
 import type { Today } from "@/lib/use-today";
-import { Figure } from "./Figure";
+import { Arrow } from "./Arrow";
 import type { Loaded } from "./Panel";
 
 type UkRank = Loaded<Today["ukRank"]>;
 type Movement = Extract<UkRank, { status: "ok" }>["movement"];
 
-function movementText(movement: Movement): string {
-  switch (movement?.direction) {
-    case undefined:
-      return "Movement since midnight not available";
-    case "up":
-      return `Up ${String(movement.places)} since midnight`;
-    case "down":
-      return `Down ${String(movement.places)} since midnight`;
+function MovementToday({ movement }: { movement: Movement }) {
+  if (movement === null) return <>Movement since midnight not available</>;
+  switch (movement.direction) {
     case "same":
-      return "No change since midnight";
+      return <>No change since midnight</>;
     case "new":
-      return "New on the list since midnight";
+      return <>New on the list since midnight</>;
+    default:
+      return (
+        <>
+          <Arrow direction={movement.direction} />
+          {` ${plural(movement.places, "place", "places")} since midnight`}
+        </>
+      );
   }
 }
 
-/** The clan's place in the UK clan ranking and its movement today (FR-012). */
+/** The clan's place in the UK clan ranking and its movement today (FR-037; F3 FR-012). */
 export function UkRankPanel({ ukRank }: { ukRank: UkRank }) {
   if (ukRank.status === "not_listed") {
-    return <Figure>{`Not in the UK top ${String(ukRank.clansListed)}`}</Figure>;
+    return <p className="font-semibold">{`Not in the UK top ${String(ukRank.clansListed)}`}</p>;
   }
   return (
-    <>
-      <Figure>{`${ordinal(ukRank.rank)} in the UK`}</Figure>
-      <p>{movementText(ukRank.movement)}</p>
-    </>
+    <div className="flex flex-wrap items-baseline justify-between gap-x-4">
+      <p className="font-display text-3xl leading-none">{`#${String(ukRank.rank)}`}</p>
+      <p className="text-sm font-semibold">
+        <MovementToday movement={ukRank.movement} />
+      </p>
+    </div>
   );
 }

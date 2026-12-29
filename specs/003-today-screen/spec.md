@@ -6,6 +6,9 @@
 
 **Status**: Ready
 
+**Changed by**: [F4b](../006-deck-doctor-v2/spec.md#what-this-replaces) replaces what the Today screen shows and how. Its table lists each rule
+replaced; the others still apply.
+
 **Input**: Issue #98, "F3 Today screen": "One mobile-first screen: my war decks left today and when the war day ends;
 clan position in the river race; trophies and W/L since midnight (UK time); last 5 battles; today's nemesis card; latest
 news headline; clan UK rank and movement."

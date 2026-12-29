@@ -262,6 +262,9 @@ importers:
 
   apps/web:
     dependencies:
+      '@fontsource/luckiest-guy':
+        specifier: ^5.3.1
+        version: 5.3.1
       '@sentry/browser':
         specifier: ^11.25.0
         version: 11.25.0
@@ -1590,6 +1593,9 @@ packages:
     peerDependenciesMeta:
       '@noble/hashes':
         optional: true
+
+  '@fontsource/luckiest-guy@5.3.1':
+    resolution: {integrity: sha512-yUCmCgdYxFSCzfli/nADlD5KNxUcLYbfqCNsifIxofK2XAa2UqAZgXDsBxIDO+SPr9eUj0dOJEPSvx4eBJU0NA==}
 
   '@humanfs/core@0.19.2':
     resolution: {integrity: sha512-UhXNm+CFMWcbChXywFwkmhqjs3PRCmcSa/hfBgLIb7oQ5HNb1wS0icWsGtSAUNgefHeI+eBrA8I1fxmbHsGdvA==}
@@ -6057,6 +6063,8 @@ snapshots:
       levn: 0.4.1
 
   '@exodus/bytes@1.16.0': {}
+
+  '@fontsource/luckiest-guy@5.3.1': {}
 
   '@humanfs/core@0.19.2':
     dependencies:

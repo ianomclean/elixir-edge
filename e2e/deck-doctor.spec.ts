@@ -1,160 +1,149 @@
-import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
-import type { DeckView, Evidence, Overview } from "../apps/api/src/deck-doctor/contract";
+import type {
+  Evidence,
+  Ladder,
+  LadderView,
+  LevelledCard,
+  War,
+} from "../apps/api/src/deck-doctor/contract";
 import { expect, test } from "./fixtures";
+import { expectGoodScreen, openSmall } from "./screens";
 
-// The Deck doctor in every state (specs/004-deck-doctor SC-002, SC-005, FR-028). Responses are
-// mocked, so the figures don't depend on what is stored; the last tests use the real ones.
-const WCAG_22_AA = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
-const NOTICE = /not affiliated with, endorsed, sponsored, or specifically approved by Supercell/;
-
-const DECK = "26000001-26000002-26000003-26000004-26000005-26000006-26000007-26000008";
+// The Deck doctor in every state (specs/006-deck-doctor-v2 SC-002, SC-004, SC-006 to SC-008).
+// Responses are mocked, so the figures don't depend on what is stored; the last tests use the real ones.
+const IDS = [1, 2, 3, 4, 5, 6, 7, 8].map((n) => 26000000 + n);
+const DECK = IDS.join("-");
 // The longest names in the game, and one that isn't stored.
 const NAMES = ["Goblin Demolisher", "Elite Barbarians", "Skeleton Barrel", "Three Musketeers"];
-const card = (i: number) => ({ id: 26000001 + i, name: NAMES[i % 5] ?? null });
-const deck = Array.from({ length: 8 }, (_, i) => ({
+const card = (i: number) => {
+  const name = NAMES[i % 5] ?? null;
+  const picture = name && `https://api-assets.clashroyale.com/cards/300/${String(i)}.png`;
+  return { id: IDS[i] ?? 27000000 + i, name, elixirCost: name ? 4 : null, picture };
+};
+const cards: LevelledCard[] = IDS.map((_, i) => ({
   ...card(i),
   slot: ([null, "evolution", "hero"] as const)[i % 3] ?? null,
+  level: 14,
 }));
+const [first, , third] = cards as [LevelledCard, LevelledCard, LevelledCard];
 const range = {
   battles: 1234,
   from: "2026-06-01T12:00:00.000Z",
   to: "2026-12-09T12:00:00.000Z",
 };
-const overall = { lossPercent: 48, battles: 1234, claim: "battles" };
-const few = (needed: number) => ({ status: "too_few" as const, battles: needed - 1, needed });
-
-const both = {
-  cardsYouLoseTo: {
-    status: "ok",
-    overall,
-    cards: Array.from({ length: 5 }, (_, i) => ({
-      card: card(i),
-      lossPercent: 71,
-      battles: 14,
-      claim: `card:${String(card(i).id)}`,
-    })),
-    unjudged: { cards: 12, mostBattles: 5, needed: 6 },
-  },
-  archetypes: [
-    { status: "ok", archetype: card(2), winPercent: 25, battles: 14, claim: "archetype:26000003" },
-    { status: "ok", archetype: null, winPercent: 50, battles: 8, claim: "archetype:none" },
-    { archetype: card(3), ...few(4) },
-  ],
-  levels: {
-    status: "ok",
-    battles: 1234,
-    claim: "battles",
-    averageGap: -0.7,
-    groups: (["under", "even", "over"] as const).map((group) => ({
-      group,
-      wins: 200,
-      losses: 201,
-      draws: 10,
-      battles: 411,
-      claim: `level:${group}`,
-    })),
-  },
-} satisfies Partial<Overview>;
-
-const filledOverview: Overview = {
-  range,
-  decks: [
+const rate = { status: "ok" as const, winPercent: 52, battles: 1234, claim: "battles" };
+const swaps: LadderView["swaps"] = {
+  battles: 1234,
+  claim: "battles",
+  items: [
     {
-      deck: DECK,
-      cards: deck,
-      battles: 1234,
-      lastPlayed: range.to,
-      elixir: { average: 3.1, leftOut: [{ id: 28000006, name: "Mirror" }] },
+      out: first,
+      in: { ...third, id: 27000003, slot: null },
+      answers: [26000043],
+      reasons: [
+        {
+          kind: "loss",
+          text: "You lose 70% to Skeleton Barrel vs 48% overall, and Three Musketeers answers it",
+          evidence: [
+            { label: "10 battles against Skeleton Barrel", claim: "card:26000003", battles: 10 },
+            { label: "1,234 battles", claim: "battles", battles: 1234 },
+          ],
+          sample: null,
+        },
+        {
+          kind: "topPlayers",
+          text: "Top players win 54% with Three Musketeers in this deck (n=120)",
+          evidence: [],
+          sample: {
+            sampledAt: "2026-12-07T07:15:00.000Z",
+            outOfDate: true,
+            winCondition: card(2),
+          },
+        },
+        {
+          kind: "levels",
+          text: "Your Three Musketeers is level 14, the same as Goblin Demolisher. Deck 3.1 → 3.4 elixir",
+          evidence: [],
+          sample: null,
+        },
+      ],
     },
   ],
-  ...both,
-  time: {
-    status: "ok",
-    battles: 1300,
-    claim: "time",
-    hours: Array.from({ length: 24 }, (_, hour) =>
-      hour % 2
-        ? { hour, ...few(5) }
-        : { hour, status: "ok", winPercent: 52, battles: 60, claim: `hour:${String(hour)}` },
-    ),
-    sessions: [
-      { session: "short", status: "ok", winPercent: 52, battles: 600, claim: "session:short" },
-      { session: "medium", status: "ok", winPercent: 50, battles: 600, claim: "session:medium" },
-      { session: "long", ...few(5) },
-    ],
-    overall: { ...overall, claim: "time" },
-    tilt: { status: "ok", lossPercent: 60, battles: 50, claim: "tilt" },
-  },
-  unclassified: [card(0), card(3)],
 };
-const emptyOverview: Overview = {
-  range: null,
-  decks: [],
-  cardsYouLoseTo: few(6),
-  archetypes: [],
-  levels: few(10),
-  time: few(20),
-  unclassified: [],
-};
-const items = ["hitsAir", "smallSpell", "secondSpell", "winCondition", "tankKiller", "building"];
-const filledDeck: DeckView = {
+const figures = {
   deck: DECK,
-  cards: deck,
+  cards,
+  winCondition: card(2),
+  elixir: { average: 3.1, leftOut: [{ id: 26000005, name: null }] },
   range,
-  suggestions: {
-    battles: 1234,
-    claim: "battles",
-    items: [
-      {
-        text: "Your deck has 1 card that hits air, and you lose 70% to Skeleton Barrel (n=10) vs 48% overall (n=1234). Consider swapping Elite Barbarians for Three Musketeers.",
-        evidence: [
-          {
-            label: "Battles against Skeleton Barrel",
-            claim: "card:26000003",
-            scope: "deck",
-            battles: 10,
-          },
-          { label: "Battles with this deck", claim: "battles", scope: "deck", battles: 1234 },
-        ],
-      },
-    ],
-  },
-  modes: [
-    { mode: "ladder_pol", status: "ok", winPercent: 52, battles: 900, claim: "mode:ladder_pol" },
-    { mode: "war", status: "ok", winPercent: 50, battles: 330, claim: "mode:war" },
-    { mode: "other", ...few(5) },
-  ],
-  coverage: {
-    battles: 1234,
-    claim: "battles",
-    unclassified: [card(0), card(4)],
-    items: items.map((item, i) => ({
-      item: item as DeckView["coverage"]["items"][number]["item"],
-      status: (["gap", "met", "unknown", "met", "gap", "optional"] as const)[i] ?? "met",
-      have: i % 2,
-      need: 1,
-      cards: i % 2 ? [card(i), card(i + 1)] : [],
-    })),
-  },
-  elixir: {
-    average: 3.1,
-    leftOut: [],
-    battles: 1234,
-    claim: "battles",
-    sample: { sampledAt: "2026-12-01T07:15:00.000Z", outOfDate: true },
-    topPlayers: [
-      { card: card(2), decks: 12, average: 3.6 },
-      { card: card(3), decks: 0 },
-    ],
-  },
-  ...both,
+  winRate: rate,
+  swaps,
 };
-const played = deck.map((c) => ({ ...c, level: 14, maxLevel: 16 }));
+const chips = (["winCondition", "smallSpell", "bigSpell", "airDefence", "building"] as const).map(
+  (chip, i) => ({
+    chip,
+    status: (["met", "met", "met", "gap", "unknown"] as const)[i] ?? ("met" as const),
+    have: i < 3 ? 1 : 0,
+    need: 1,
+    cards: i < 3 ? [card(i)] : [],
+    metBy: chip === "bigSpell" ? ("bigSpell" as const) : null,
+  }),
+);
+const generatedAt = "2026-12-10T12:00:00.000Z";
+const ladder: Ladder = {
+  generatedAt,
+  deck: {
+    ...figures,
+    used: 42,
+    of: 50,
+    elixirComparison: {
+      ...figures.elixir,
+      battles: 1234,
+      claim: "battles",
+      sample: { sampledAt: "2026-12-07T07:15:00.000Z", outOfDate: true },
+      topPlayers: [{ card: card(2), decks: 12, average: 3.6 }],
+    },
+    trend: Array.from({ length: 10 }, (_, i) => {
+      const day = `2026-12-${String(i + 1).padStart(2, "0")}`;
+      return i < 2
+        ? { day, status: "too_few" as const, battles: i, needed: 5 }
+        : { day, ...rate, winPercent: 40 + i, battles: 20, claim: `days:${day}` };
+    }),
+    beats: {
+      status: "ok",
+      overall: { lossPercent: 48, battles: 1234, claim: "battles" },
+      cards: [0, 1, 2, 3].map((i) => ({
+        card: card(i),
+        lossPercent: 71 - i,
+        battles: 14,
+        claim: `card:${String(card(i).id)}`,
+      })),
+    },
+    chips,
+    unclassified: [{ id: 26000005, name: null }],
+  },
+};
+const war: War = {
+  generatedAt,
+  week: "this",
+  decks: ([1, 2, 3, 4] as const).map((number) => ({
+    ...figures,
+    number,
+    playedToday: number < 3,
+    winRate: number === 4 ? { status: "too_few" as const, battles: 3, needed: 5 } : rate,
+  })),
+  shared: [
+    { card: card(0), decks: [1, 3] },
+    { card: card(1), decks: [1, 2, 4] },
+  ],
+  differentCards: 29,
+  selected: 3,
+};
 const evidence: Evidence = {
   claim: "card:26000003",
   card: card(2),
-  deck,
+  deck: cards,
+  mode: "ladder_pol",
   total: 60,
   page: 2,
   pages: 3,
@@ -164,18 +153,33 @@ const evidence: Evidence = {
     result: "loss" as const,
     ownCrowns: 0,
     opponentCrowns: 3,
-    own: played,
-    opponents: [played, played],
+    own: cards,
+    opponents: [cards],
   })),
 };
+const noWar: War = {
+  generatedAt,
+  week: "last",
+  decks: [],
+  shared: [],
+  differentCards: 0,
+  selected: 1,
+};
 
+const BATTLES = `/battles?claim=card:26000003&deck=${DECK}&mode=ladder_pol`;
 const STATES = [
-  { name: "all decks, filled", path: "", body: filledOverview, shows: "vs 48% overall" },
-  { name: "all decks, no battles yet", path: "", body: emptyOverview, shows: "No battles" },
-  { name: "one deck, filled", path: `?deck=${DECK}`, body: filledDeck, shows: "Out of date." },
+  { name: "the Ladder deck", path: "", body: ladder, shows: "What beats this deck" },
+  {
+    name: "no Ladder deck yet",
+    path: "",
+    body: { generatedAt, deck: null },
+    shows: "No ladder battles yet",
+  },
+  { name: "the War decks", path: "?tab=war", body: war, shows: "This week" },
+  { name: "no war decks yet", path: "?tab=war", body: noWar, shows: "No war decks yet" },
   {
     name: "the battles behind a claim",
-    path: `/battles?claim=card:26000003&deck=${DECK}&page=2`,
+    path: `${BATTLES}&page=2`,
     body: evidence,
     shows: "Page 2 of 3",
   },
@@ -188,52 +192,121 @@ const mock = (page: Page, body: object | null) =>
   );
 
 for (const { name, path, body, shows } of STATES) {
-  test(`${name}: accessible, and no sideways scroll at 360 px`, async ({ page }) => {
-    await page.setViewportSize({ width: 360, height: 780 });
+  test(`US5 AS1, US5 AS4: ${name}: accessible, and fits at 360 px`, async ({ page }) => {
     await mock(page, body);
-    await page.goto(`/deck-doctor${path}`);
-    await expect(page.getByText(shows).first()).toBeVisible();
-    await expect(page.getByTestId("fan-content-notice")).toHaveText(NOTICE);
-    await expect(page).toHaveTitle(/^(?!.*(clash|royale|supercell)).*Elixir Edge$/i);
-    const { scrollWidth, clientWidth } = await page.evaluate(() => ({
-      scrollWidth: document.documentElement.scrollWidth,
-      clientWidth: document.documentElement.clientWidth,
-    }));
-    expect(scrollWidth).toBeLessThanOrEqual(clientWidth);
-    const results = await new AxeBuilder({ page }).withTags(WCAG_22_AA).analyze();
-    expect(results.violations.map((v) => `${v.id} (${v.impact ?? "?"}): ${v.help}`)).toEqual([]);
+    await openSmall(page, `/deck-doctor${path}`, shows);
+    await expectGoodScreen(page);
   });
 }
 
-test("opens from the Today screen, and a figure's n opens its battles", async ({ page }) => {
-  await page.route("**/api/deck-doctor", (route) => route.fulfill({ json: filledOverview }));
+test("US5 AS1: the tab bar opens the deck doctor, and a figure opens its battles", async ({
+  page,
+}) => {
+  await page.route("**/api/deck-doctor/ladder", (route) => route.fulfill({ json: ladder }));
   await page.route("**/api/deck-doctor/battles?**", (route) => route.fulfill({ json: evidence }));
   await page.goto("/");
-  await page.getByRole("link", { name: "Deck doctor" }).click();
-  await expect(page.getByRole("heading", { name: "All decks" })).toBeVisible();
+  const tabs = page.getByRole("navigation", { name: "Screens" });
+  await tabs.getByRole("link", { name: "Deck doctor" }).click();
+  await expect(tabs.getByRole("link", { name: "Deck doctor" })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
   const request = page.waitForRequest("**/api/deck-doctor/battles?**");
-  await page.getByRole("region", { name: "Cards you lose to" }).getByRole("link").first().click();
-  expect(new URL((await request).url()).searchParams.get("claim")).toBe("card:26000001");
-  await expect(page.getByText("60 battles, newest first")).toBeVisible();
+  await page
+    .getByRole("region", { name: "What beats this deck" })
+    .getByRole("link", { name: "tap to see them" })
+    .first()
+    .click();
+  const query = new URL((await request).url()).searchParams;
+  expect(query.get("claim")).toBe("card:26000001");
+  expect(query.get("mode")).toBe("ladder_pol");
+  expect(query.get("deck")).toBe(DECK);
+  await expect(page.getByText("Page 2 of 3")).toBeVisible();
   await page.goBack();
-  await expect(page.getByRole("heading", { name: "All decks" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "What beats this deck" })).toBeVisible();
 });
 
-// SC-005's 2 seconds, with the processor slowed 4 times to stand in for a mid-range phone.
-test("the real screen shows its figures in under 2 seconds", async ({ page }) => {
-  const cdp = await page.context().newCDPSession(page);
-  await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 });
-  // Warm-up: a first start of the Worker or the browser isn't what is measured.
+test("US5 AS2: an explanation opens and closes by keyboard", async ({ page }) => {
+  await mock(page, ladder);
   await page.goto("/deck-doctor");
-  await expect(page.getByRole("region", { name: "Your decks" })).toBeVisible();
-  const started = Date.now();
-  await page.goto("/deck-doctor");
-  await expect(page.getByRole("region", { name: "Your decks" })).toBeVisible();
-  expect(Date.now() - started).toBeLessThan(2000);
+  const button = page.getByRole("button", { name: "Which battles count?" });
+  await button.focus();
+  await page.keyboard.press("Enter");
+  await expect(button).toHaveAttribute("aria-expanded", "true");
+  await expect(page.getByText(/1 June 2026/).first()).toBeVisible();
+  await page.keyboard.press("Enter");
+  await expect(button).toHaveAttribute("aria-expanded", "false");
 });
 
-test("the real API refuses an unknown deck and claim", async ({ request }) => {
-  expect((await request.get("/api/deck-doctor")).status()).toBe(200);
-  expect((await request.get("/api/deck-doctor/decks/x")).status()).toBe(404);
+// Under the Worker's real headers, which could stop the new page (FR-019).
+test("the copy button opens the game's link with the 8 new cards", async ({ page, context }) => {
+  await context.route("https://link.clashroyale.com/**", (route) =>
+    route.fulfill({ contentType: "text/html", body: "<title>The game</title>" }),
+  );
+  await mock(page, ladder);
+  await page.goto("/deck-doctor");
+  const opened = context.waitForEvent("page");
+  await page.getByRole("link", { name: "Copy new deck to Clash Royale" }).click();
+  const link = new URL((await opened).url());
+  expect(link.origin + link.pathname).toBe("https://link.clashroyale.com/deck/en");
+  expect(link.searchParams.get("deck")).toBe([27000003, ...IDS.slice(1)].join(";"));
+});
+
+test("pictures that arrive late move nothing (SC-006)", async ({ page, context }) => {
+  let arrive: () => void = () => undefined;
+  const held = new Promise<void>((resolve) => (arrive = resolve));
+  await context.route("https://api-assets.clashroyale.com/**", async (route) => {
+    await held;
+    await route.fallback();
+  });
+  await mock(page, ladder);
+  await openSmall(page, "/deck-doctor", "What beats this deck");
+  const places = () =>
+    page.evaluate(() =>
+      [...document.querySelectorAll("section, img, li")].map((e) => {
+        const { top, height } = e.getBoundingClientRect();
+        return [Math.round(top), Math.round(height)];
+      }),
+    );
+  await page.evaluate(() => document.fonts.ready);
+  const before = await places();
+  arrive();
+  await expect
+    .poll(() =>
+      page
+        .locator("img")
+        .first()
+        .evaluate((i: HTMLImageElement) => i.naturalWidth),
+    )
+    .toBe(285);
+  expect(await places()).toEqual(before);
+});
+
+// SC-006's 2 seconds, with the processor slowed 4 times to stand in for a mid-range phone.
+for (const path of ["/deck-doctor", "/deck-doctor?tab=war"]) {
+  test(`the real ${path} shows its figures in under 2 seconds`, async ({ page }) => {
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 });
+    const loaded = async () => {
+      await expect(page.getByRole("navigation", { name: "Screens" })).toBeVisible();
+      await expect(page.getByText("Loading…")).toHaveCount(0);
+      await expect(page.getByRole("alert")).toHaveCount(0);
+    };
+    // Warm-up: a first start of the Worker or the browser isn't what is measured.
+    await page.goto(path);
+    await loaded();
+    const started = Date.now();
+    await page.goto(path);
+    await loaded();
+    expect(Date.now() - started).toBeLessThan(2000);
+  });
+}
+
+test("the real API answers both tabs, refuses an unknown claim, and has no old view", async ({
+  request,
+}) => {
+  expect((await request.get("/api/deck-doctor/ladder")).status()).toBe(200);
+  expect((await request.get("/api/deck-doctor/war")).status()).toBe(200);
   expect((await request.get("/api/deck-doctor/battles?claim=x")).status()).toBe(400);
+  expect((await request.get("/api/deck-doctor/decks/x")).status()).toBe(404);
 });

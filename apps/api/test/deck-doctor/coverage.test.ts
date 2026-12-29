@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { checkCoverage, type CoverageItem } from "../../src/deck-doctor/coverage";
-import { deckView } from "../../src/deck-doctor/views";
-import { doctorData, someBattles } from "../support/doctor";
+import { elixirComparison } from "../../src/deck-doctor/views";
+import { doctorData, storedCard } from "../support/doctor";
 
 // Listed cards with one role each, or none (KNIGHT, GOBLINS…).
 const [ARCHERS, MUSKETEER, HOG, PEKKA, CANNON] = [26000001, 26000014, 26000021, 26000004, 27000000];
@@ -77,20 +77,20 @@ describe("checkCoverage (FR-010)", () => {
   });
 });
 
-describe("the deck view's coverage and elixir", () => {
+describe("elixirComparison (F4 FR-019)", () => {
   const names = new Map([
-    [HOG, { name: "Hog Rider", elixirCost: 4 }],
-    [BALLOON, { name: "Balloon", elixirCost: 5 }],
-    [LAVA, { name: "Lava Hound", elixirCost: 7 }],
-    [ARCHERS, { name: "Archers", elixirCost: null }],
+    [HOG, storedCard("Hog Rider", 4)],
+    [BALLOON, storedCard("Balloon", 5)],
+    [LAVA, storedCard("Lava Hound", 7)],
+    [ARCHERS, storedCard("Archers", null)],
   ]);
-  const view = (cards: number[], overrides: Parameters<typeof doctorData>[1] = {}) => {
-    const key = cards.toSorted((a, b) => a - b).join("-");
-    return deckView(
-      doctorData(someBattles(3, 1, { deck: key }), { cards: names, ...overrides }),
-      key,
+  /** The comparison of a deck of 3 battles. */
+  const compare = (cards: number[], overrides: Parameters<typeof doctorData>[1] = {}) =>
+    elixirComparison(
+      3,
+      doctorData([], { cards: names, ...overrides }),
+      cards.map((id) => ({ id, name: names.get(id)?.name ?? null })),
     );
-  };
   const sample = {
     sampledAt: "2026-12-10T07:15:00.000Z",
     counts: [
@@ -99,24 +99,8 @@ describe("the deck view's coverage and elixir", () => {
     ],
   };
 
-  it("gives n, the claim and each unclassified card (FR-006, FR-015)", () => {
-    const coverage = view(deck(HOG, UNLISTED))?.coverage;
-    expect(coverage).toMatchObject({
-      battles: 3,
-      claim: "battles",
-      unclassified: [{ id: UNLISTED, name: null }],
-    });
-    expect(coverage?.items[3]).toEqual({
-      item: "winCondition",
-      status: "met",
-      have: 1,
-      need: 1,
-      cards: [{ id: HOG, name: "Hog Rider" }],
-    });
-  });
-
-  it("US4 AS5: compares with the sampled decks of its win condition", () => {
-    expect(view(deck(HOG, ARCHERS), { sample })?.elixir).toMatchObject({
+  it("compares with the sampled decks of its win condition", () => {
+    expect(compare(deck(HOG, ARCHERS), { sample })).toMatchObject({
       average: 4,
       battles: 3,
       claim: "battles",
@@ -125,23 +109,23 @@ describe("the deck view's coverage and elixir", () => {
     });
   });
 
-  it("US4 AS6: says no sampled deck uses it, with or without a sample", () => {
+  it("says no sampled deck uses it, with or without a sample", () => {
     const none = [{ card: { id: BALLOON, name: "Balloon" }, decks: 0 }];
-    expect(view(deck(BALLOON), { sample })?.elixir).toMatchObject({ average: 5, topPlayers: none });
-    expect(view(deck(BALLOON))?.elixir).toMatchObject({ sample: null, topPlayers: none });
+    expect(compare(deck(BALLOON), { sample })).toMatchObject({ average: 5, topPlayers: none });
+    expect(compare(deck(BALLOON))).toMatchObject({ sample: null, topPlayers: none });
   });
 
   it("compares each of two win conditions, and none without one", () => {
-    expect(view(deck(BALLOON, LAVA), { sample })?.elixir.topPlayers).toEqual([
+    expect(compare(deck(BALLOON, LAVA), { sample }).topPlayers).toEqual([
       { card: { id: BALLOON, name: "Balloon" }, decks: 0 },
       { card: { id: LAVA, name: "Lava Hound" }, decks: 4, average: 4.2 },
     ]);
-    expect(view(deck(), { sample })?.elixir.topPlayers).toEqual([]);
+    expect(compare(deck(), { sample }).topPlayers).toEqual([]);
   });
 
   it("marks a sample more than 48 hours old, not one exactly 48 (FR-021)", () => {
     const outOfDate = (now: string) =>
-      view(deck(HOG), { sample, now: new Date(now) })?.elixir.sample?.outOfDate;
+      compare(deck(HOG), { sample, now: new Date(now) }).sample?.outOfDate;
     expect(outOfDate("2026-12-12T07:15:00.000Z")).toBe(false);
     expect(outOfDate("2026-12-12T07:15:00.001Z")).toBe(true);
   });

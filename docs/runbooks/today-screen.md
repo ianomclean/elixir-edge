@@ -2,7 +2,8 @@
 
 The Today screen shows the owner's war decks, river race position, day so far, last battles, nemesis card, the clan's
 UK rank and the newest official headline. It only reads the database: `GET /api/today` never calls the game API or the
-blog. Design: [specs/003-today-screen](../../specs/003-today-screen/spec.md). Code: `apps/api/src/today/` (the
+blog. Design: [specs/003-today-screen](../../specs/003-today-screen/spec.md), as
+changed by [specs/006-deck-doctor-v2](../../specs/006-deck-doctor-v2/spec.md). Code: `apps/api/src/today/` (the
 endpoint), `apps/api/src/ingest/` (`clan-ranking-sync.ts`, `card-list-sync.ts`, `news-sync.ts`), `apps/api/src/news/`
 (reading the blog).
 

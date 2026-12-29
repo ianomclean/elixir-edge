@@ -12,6 +12,11 @@ function appURL(baseURL: string | undefined): string {
   return baseURL;
 }
 
+/** The only other host a screen loads from: the game's card pictures (006 FR-005). */
+const PICTURES = "https://api-assets.clashroyale.com/**";
+/** A blank picture of the real ones' size. */
+const PICTURE = `<svg xmlns="http://www.w3.org/2000/svg" width="285" height="420"><rect width="285" height="420" fill="#888"/></svg>`;
+
 /**
  * Every request to the app is signed in, and only requests to the app. Against a preview, it
  * carries an Access service token, which Cloudflare Access exchanges for the JWT the Worker checks.
@@ -44,6 +49,10 @@ export const test = base.extend<{ accessHeaders: Record<string, string> }>({
     await context.route(
       (url) => url.origin === origin,
       (route) => route.continue({ headers: { ...route.request().headers(), ...accessHeaders } }),
+    );
+    // Never the real host, whatever is stored.
+    await context.route(PICTURES, (route) =>
+      route.fulfill({ contentType: "image/svg+xml", body: PICTURE }),
     );
     await use(context);
   },

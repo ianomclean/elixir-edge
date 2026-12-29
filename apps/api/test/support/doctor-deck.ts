@@ -1,4 +1,6 @@
-// A listed deck with one gap, for the swap and suggestion tests: it has 1 card that hits air. Pure.
+// A listed deck with one gap, for the swap tests: it has 1 card that hits air. Pure.
+import { storedCard } from "./doctor";
+
 export const [KNIGHT, ARCHERS, GOBLINS, MINIONS, BALLOON] = [
   26000000, 26000001, 26000002, 26000005, 26000006,
 ];
@@ -34,7 +36,9 @@ const CARDS: [id: number, name: string, elixirCost: number][] = [
   [BARREL, "Barbarian Barrel", 2],
   [LOG, "The Log", 2],
 ];
-export const STORED = new Map(CARDS.map(([id, name, elixirCost]) => [id, { name, elixirCost }]));
+export const STORED = new Map(
+  CARDS.map(([id, name, elixirCost]) => [id, storedCard(name, elixirCost)]),
+);
 
 /** A card the owner has, `below` levels under its maximum. */
 export const owned = (id: number, below = 0, maxLevel = 16) => ({

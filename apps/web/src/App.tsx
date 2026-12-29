@@ -1,10 +1,12 @@
 import { useEffect, type ReactNode } from "react";
 import { BattlesScreen } from "./components/deck-doctor/BattlesScreen";
-import { DeckDoctorScreen } from "./components/deck-doctor/DeckDoctorScreen";
-import { Layout } from "./components/Layout";
+import { LadderTab } from "./components/deck-doctor/LadderTab";
+import { Tabs } from "./components/deck-doctor/Tabs";
+import { WarTab } from "./components/deck-doctor/WarTab";
+import { Layout, ScreenTitle } from "./components/Layout";
 import { SystemStatus } from "./components/SystemStatus";
 import { TodayScreen } from "./components/today/TodayScreen";
-import { BATTLES_PATH, DECK_DOCTOR_PATH } from "./lib/deck-doctor";
+import { BATTLES_PATH, DECK_DOCTOR_PATH, modeNamed } from "./lib/deck-doctor";
 
 interface Screen {
   /** Of the page. Never the game's or its maker's trademarks (constitution II). */
@@ -16,9 +18,20 @@ interface Screen {
 function screenAt({ pathname, search }: Location): Screen {
   const query = new URLSearchParams(search);
   if (pathname === DECK_DOCTOR_PATH) {
+    const isWar = query.get("tab") === "war";
     return {
       title: "Deck doctor · Elixir Edge",
-      content: <DeckDoctorScreen deck={query.get("deck")} />,
+      content: (
+        <>
+          <ScreenTitle>Deck doctor</ScreenTitle>
+          <Tabs current={isWar ? "war" : "ladder"} />
+          {isWar ? (
+            <WarTab />
+          ) : (
+            <LadderTab answer={query.has("answer") ? Number(query.get("answer")) : null} />
+          )}
+        </>
+      ),
     };
   }
   if (pathname === BATTLES_PATH) {
@@ -26,7 +39,15 @@ function screenAt({ pathname, search }: Location): Screen {
     return {
       title: "Battles · Deck doctor · Elixir Edge",
       content: (
-        <BattlesScreen claim={query.get("claim") ?? ""} deck={query.get("deck")} page={page} />
+        <>
+          <ScreenTitle>Battles</ScreenTitle>
+          <BattlesScreen
+            claim={query.get("claim") ?? ""}
+            deck={query.get("deck")}
+            mode={modeNamed(query.get("mode"))}
+            page={page}
+          />
+        </>
       ),
     };
   }
@@ -41,35 +62,11 @@ function screenAt({ pathname, search }: Location): Screen {
   };
 }
 
-const LINKS = [
-  { href: "/", text: "Today" },
-  { href: DECK_DOCTOR_PATH, text: "Deck doctor" },
-];
-
 export function App() {
   const { title, content } = screenAt(window.location);
-  const inDoctor = window.location.pathname.startsWith(DECK_DOCTOR_PATH);
   useEffect(() => {
     document.title = title;
   }, [title]);
 
-  return (
-    <Layout>
-      <div className="flex flex-col gap-4">
-        <nav aria-label="Screens" className="flex gap-2 text-sm font-semibold">
-          {LINKS.map(({ href, text }) => (
-            <a
-              key={href}
-              href={href}
-              aria-current={inDoctor === (href !== "/") ? "page" : undefined}
-              className="flex min-h-11 items-center rounded-md border border-border px-4 aria-[current=page]:border-current"
-            >
-              {text}
-            </a>
-          ))}
-        </nav>
-        {content}
-      </div>
-    </Layout>
-  );
+  return <Layout pathname={window.location.pathname}>{content}</Layout>;
 }

@@ -61,3 +61,43 @@ export function checkCoverage(deck: readonly number[]): Coverage[] {
     return { item, status, have: cards.length, need, cards };
   });
 }
+
+export type ChipName = "winCondition" | "smallSpell" | "bigSpell" | "airDefence" | "building";
+
+export interface Chip extends Omit<Coverage, "item" | "status"> {
+  chip: ChipName;
+  status: "met" | "gap" | "unknown";
+  /** What a met big spell is met by; null otherwise. */
+  metBy: "bigSpell" | "secondSmallSpell" | null;
+}
+
+/** The chips in specs/006-deck-doctor-v2 FR-018's order, and the check behind each. */
+const CHIPS: readonly [ChipName, CoverageItem][] = [
+  ["winCondition", "winCondition"],
+  ["smallSpell", "smallSpell"],
+  ["bigSpell", "secondSpell"],
+  ["airDefence", "hitsAir"],
+  ["building", "building"],
+];
+
+/** The five chips. A missing building shows as a gap here, though it causes no swap. */
+export function deckChips(deck: readonly number[]): Chip[] {
+  const checks = checkCoverage(deck);
+  return CHIPS.flatMap(([chip, item]) =>
+    checks
+      .filter((check) => check.item === item)
+      .map(({ status, have, need, cards }) => ({
+        chip,
+        status: status === "optional" ? "gap" : status,
+        have,
+        need,
+        cards,
+        metBy:
+          chip !== "bigSpell" || status !== "met"
+            ? null
+            : cards.some((id) => hasRole(id, "bigSpell"))
+              ? "bigSpell"
+              : "secondSmallSpell",
+      })),
+  );
+}

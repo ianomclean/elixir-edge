@@ -10,13 +10,14 @@ export default defineConfig({
     environment: "node",
     include: [
       "test/battles/**/*.test.ts",
+      "test/cards/**/*.test.ts",
       "test/deck-doctor/**/*.test.ts",
       "test/today/{uk-time,freshness,war-day,race-position,rank-movement}.test.ts",
     ],
     exclude: [
       "test/battles/store.test.ts",
       // Through D1 and the routes, so they need workerd.
-      "test/deck-doctor/{overview,deck-view,matchups,evidence,make-up,level-gap,timing,advice}.test.ts",
+      "test/deck-doctor/{routes,evidence,ladder-view,ladder-ideas,war-view}.test.ts",
       "test/deck-doctor/{scale,privacy}.test.ts",
     ],
   },

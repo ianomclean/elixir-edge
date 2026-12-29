@@ -82,7 +82,7 @@ describe("the record since midnight", () => {
     await storeBattles([at("10T12:00", "win", { ownerTag: null })]);
     const { record, lastBattles } = await todayAt(NOW);
     expect(record).toMatchObject({ battles: 0 });
-    expect(lastBattles).toMatchObject({ results: [] });
+    expect(lastBattles).toMatchObject({ battles: [] });
   });
 
   it("US2 AS7: no battles since midnight is a record of 0 battles, not missing data", async () => {
@@ -123,16 +123,22 @@ describe("the last 5 battles", () => {
       at("09T09:00", "loss"),
       at("10T13:00", "win", { ownerTag: null }),
     ]);
-    expect((await todayAt(NOW)).lastBattles).toEqual({
-      status: "ok",
-      results: ["win", "draw", "loss", "loss", "win"],
-      ...FRESH,
-    });
+    const { lastBattles } = await todayAt(NOW);
+    expect(lastBattles).toMatchObject({ status: "ok", ...FRESH });
+    expect(lastBattles.status === "ok" && lastBattles.battles.map((b) => b.result)).toEqual([
+      "win",
+      "draw",
+      "loss",
+      "loss",
+      "win",
+    ]);
   });
 
   it("are fewer when fewer are stored (FR-009)", async () => {
     await storeBattles([at("10T09:00", "loss")]);
-    expect((await todayAt(NOW)).lastBattles).toMatchObject({ results: ["loss"] });
+    expect((await todayAt(NOW)).lastBattles).toMatchObject({
+      battles: [{ result: "loss" }],
+    });
   });
 });
 
@@ -186,8 +192,8 @@ describe("rows read (SC-009)", () => {
     const { db, rowsRead } = countingDb();
     const { record } = await todayAt(NOW, db);
     expect(record).toMatchObject({ status: "ok", battles: 1 });
-    // 30 of the owner's battles, a few rows each; the 570 clanmates' battles must not be read.
+    // 30 of the owner's battles, a few rows each, and the last 5 with their decks; the 570 clanmates' battles must not be read.
     expect(rowsRead()).toBeGreaterThan(0);
-    expect(rowsRead()).toBeLessThan(400);
+    expect(rowsRead()).toBeLessThan(450);
   });
 });

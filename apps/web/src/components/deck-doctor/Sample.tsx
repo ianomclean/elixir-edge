@@ -1,32 +1,34 @@
-import { createContext, use } from "react";
-import { battlesHref, battlesText } from "@/lib/deck-doctor";
+import { createContext, use, type ReactNode } from "react";
+import { battlesHref, battlesText, type Mode } from "@/lib/deck-doctor";
 
-/** The deck whose view is shown, so its claims open its battles only. Null for all decks. */
-export const DeckContext = createContext<string | null>(null);
+/** The deck and mode a tab's claims are about (specs/006-deck-doctor-v2 FR-006). */
+export const ClaimContext = createContext<{ deck: string | null; mode: Mode | null }>({
+  deck: null,
+  mode: null,
+});
 
 interface SampleProps {
   battles: number;
-  /** Names the battles counted (FR-023). */
+  /** Names the battles counted. */
   claim: string;
-  /** Default: the deck shown. */
-  deck?: string | null;
+  /** Default: "14 battles". */
+  children?: ReactNode;
 }
 
-/** The sample size beside every figure (FR-006), "n=14", linked to those battles (FR-023). */
-export function Sample({ battles, claim, deck }: SampleProps) {
-  const shown = use(DeckContext);
+/** The sample size beside every claim, linked to exactly those battles (FR-006, FR-007). */
+export function Sample({ battles, claim, children }: SampleProps) {
+  const about = use(ClaimContext);
   return (
     <a
-      href={battlesHref(claim, deck === undefined ? shown : deck)}
-      className="inline-block min-h-6 whitespace-nowrap underline"
+      href={battlesHref({ claim, ...about })}
+      className="inline-flex min-h-6 items-center underline underline-offset-2"
     >
-      {`n=${String(battles)}`}
-      <span className="sr-only">: see these battles</span>
+      {children ?? battlesText(battles)}
     </a>
   );
 }
 
-/** Said in place of a figure below its minimum sample (FR-006). */
+/** In place of a figure below its minimum sample (FR-006). */
 export function TooFew({ battles, needed }: { battles: number; needed: number }) {
-  return <span>{`${String(battles)} of the ${battlesText(needed)} needed`}</span>;
+  return <span>{`${String(battles)} of ${battlesText(needed)}`}</span>;
 }

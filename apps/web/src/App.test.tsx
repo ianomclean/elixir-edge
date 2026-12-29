@@ -1,17 +1,16 @@
-import { act, cleanup, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "./App";
 import { FAN_CONTENT_NOTICE } from "./components/Footer";
 import { FRESH, todayBody } from "./test/today";
 
 const TITLES = [
-  "War decks today",
-  "River race position",
+  "Clan war",
   "Since midnight",
+  "Today's nemesis",
   "Last 5 battles",
-  "Nemesis card",
-  "UK clan rank",
-  "Latest news",
+  "News",
+  "Clan UK rank",
 ];
 
 type Reply = () => Promise<Response>;
@@ -45,7 +44,7 @@ afterEach(() => {
 });
 
 describe("the Today screen", () => {
-  it("shows the seven panels in FR-001's order, with the system status below", async () => {
+  it("shows the panels in the order of F4b FR-025, with the system status below", async () => {
     render(<App />);
     await settle();
     const headings = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
@@ -74,8 +73,8 @@ describe("the Today screen", () => {
     today = ok(todayBody({ race: { status: "error" } }));
     render(<App />);
     await settle();
-    expect(panel("River race position").getByText("Can't load this right now.")).toBeTruthy();
-    expect(panel("War decks today").queryByText("Can't load this right now.")).toBeNull();
+    expect(panel("Clan war").getByText("Can't load this right now.")).toBeTruthy();
+    expect(panel("Since midnight").queryByText("Can't load this right now.")).toBeNull();
   });
 
   it.each<[string, Reply]>([
@@ -94,19 +93,57 @@ describe("the Today screen", () => {
     expect(notice()).toBe(FAN_CONTENT_NOTICE);
   });
 
-  it("shows when each panel was fetched, in UK time, and marks old data (FR-011)", async () => {
+  it("marks old data without a tap, and says when it was fetched after one (FR-011)", async () => {
     today = ok(
       todayBody({
         war: { status: "training", ...FRESH },
-        race: { status: "no_race", fetchedAt: "2026-12-09T09:45:00.000Z", stale: true },
+        lastBattles: {
+          status: "ok",
+          battles: [],
+          fetchedAt: "2026-12-09T09:45:00.000Z",
+          stale: true,
+        },
       }),
     );
     render(<App />);
     await settle();
-    expect(panel("War decks today").getByText("Fetched 11:45")).toBeTruthy();
-    expect(panel("War decks today").queryByText("Out of date")).toBeNull();
-    expect(panel("River race position").getByText("Fetched 9 Dec, 09:45")).toBeTruthy();
-    expect(panel("River race position").getByText("Out of date")).toBeTruthy();
+    expect(panel("Clan war").queryByText("Out of date")).toBeNull();
+    expect(panel("Last 5 battles").getByText("Out of date")).toBeTruthy();
+    fireEvent.click(
+      panel("Last 5 battles").getByRole("button", { name: "When was this fetched?" }),
+    );
+    expect(panel("Last 5 battles").getByText(/Fetched 9 Dec, 09:45/)).toBeTruthy();
+  });
+});
+
+describe("the tab bar (specs/006-deck-doctor-v2 FR-002)", () => {
+  afterEach(() => {
+    window.history.replaceState(null, "", "/");
+  });
+
+  it.each([
+    ["/", "Today", "Today"],
+    ["/deck-doctor", "Deck doctor", "Deck doctor"],
+    ["/deck-doctor/battles?claim=battles", "Deck doctor", "Battles"],
+  ])("US5 AS1: at %s marks %s, under one title, with the notice", async (path, tab, title) => {
+    window.history.replaceState(null, "", path);
+    render(<App />);
+    const tabs = within(screen.getByRole("navigation", { name: "Screens" })).getAllByRole("link");
+    expect(tabs.map((a) => [a.textContent, a.getAttribute("href")])).toEqual([
+      ["Today", "/"],
+      ["Deck doctor", "/deck-doctor"],
+    ]);
+    const current = tabs.filter((a) => a.getAttribute("aria-current") === "page");
+    expect(current.map((a) => a.textContent)).toEqual([tab]);
+    expect(screen.getAllByRole("heading", { level: 1 }).map((h) => h.textContent)).toEqual([title]);
+    expect(notice()).toBe(FAN_CONTENT_NOTICE);
+    await settle();
+  });
+
+  it("has no Clan tab until there is a Clan screen", async () => {
+    render(<App />);
+    expect(screen.queryByRole("link", { name: "Clan" })).toBeNull();
+    await settle();
   });
 });
 
@@ -150,11 +187,11 @@ describe("coming back to the screen (FR-013)", () => {
     today = ok(todayBody({ war: { status: "training", ...FRESH } }));
     render(<App />);
     await settle();
-    expect(screen.getByText("Fetched 11:45")).toBeTruthy();
+    expect(screen.getByText("No war today")).toBeTruthy();
     today = () => Promise.reject(new TypeError("Failed to fetch"));
     setVisibility("visible");
     await settle();
-    expect(screen.queryByText("Fetched 11:45")).toBeNull();
+    expect(screen.queryByText("No war today")).toBeNull();
     expect(screen.getByRole("alert")).toBeTruthy();
   });
 
@@ -167,7 +204,7 @@ describe("coming back to the screen (FR-013)", () => {
     await settle();
     late(Response.json(todayBody()));
     await settle();
-    expect(screen.getByText("Fetched 11:45")).toBeTruthy();
+    expect(screen.getByText("No war today")).toBeTruthy();
   });
 
   it("tries again from the button after a failure", async () => {

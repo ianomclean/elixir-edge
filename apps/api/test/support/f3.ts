@@ -47,6 +47,9 @@ export interface StoredBattle {
   opponents?: number[][];
   teammate?: boolean;
   ownerCards?: number[];
+  modeClass?: "ladder_pol" | "war" | "other";
+  crowns?: [own: number, opponent: number];
+  trophyChange?: number;
 }
 
 /** Stored cards in battle_player.cards' shape. */
@@ -69,15 +72,31 @@ export function battleStatements(battle: StoredBattle): D1PreparedStatement[] {
   const ownerTag = battle.ownerTag === undefined ? OWNER_TAG : battle.ownerTag;
   const player = (role: string, position: number, tag: string, cards: number[]) =>
     env.DB.prepare(
-      "INSERT INTO battle_player (battle_id, role, position, tag, cards) VALUES (?, ?, ?, ?, ?)",
-    ).bind(id, role, position, tag, storedCards(cards));
-  const crowns = { win: [1, 0], loss: [0, 1], draw: [0, 0] }[battle.result];
+      `INSERT INTO battle_player (battle_id, role, position, tag, cards, trophy_change)
+       VALUES (?, ?, ?, ?, ?, ?)`,
+    ).bind(
+      id,
+      role,
+      position,
+      tag,
+      storedCards(cards),
+      role === "owner" ? (battle.trophyChange ?? null) : null,
+    );
+  const crowns = battle.crowns ?? { win: [1, 0], loss: [0, 1], draw: [0, 0] }[battle.result];
   return [
     env.DB.prepare(
       `INSERT INTO battle (battle_id, battle_time, stored_at, type, game_mode_id, game_mode_name,
          mode_class, owner_crowns, opponent_crowns, result)
-       VALUES (?, ?, ?, ?, 72000006, 'Ladder', 'other', ?, ?, ?)`,
-    ).bind(id, battle.time, battle.time, battle.type ?? "PvP", ...crowns, battle.result),
+       VALUES (?, ?, ?, ?, 72000006, 'Ladder', ?, ?, ?, ?)`,
+    ).bind(
+      id,
+      battle.time,
+      battle.time,
+      battle.type ?? "PvP",
+      battle.modeClass ?? "other",
+      ...crowns,
+      battle.result,
+    ),
     ownerTag === null
       ? player("member", 0, "#PQL00028", deck())
       : player("owner", 0, ownerTag, battle.ownerCards ?? deck()),

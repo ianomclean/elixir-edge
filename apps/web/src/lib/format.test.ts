@@ -61,10 +61,10 @@ describe("words and numbers", () => {
   it.each([
     [0, "less than a minute"],
     [59_999, "less than a minute"],
-    [60_000, "1 min"],
-    [3_599_999, "59 min"],
-    [3_600_000, "1 h"],
-    [19_920_000, "5 h 32 min"],
+    [60_000, "1m"],
+    [3_599_999, "59m"],
+    [3_600_000, "1h"],
+    [19_920_000, "5h 32m"],
   ])("timeLeft(%i) is %s", (ms, expected) => {
     expect(timeLeft(ms)).toBe(expected);
   });
